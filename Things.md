@@ -1,5 +1,6 @@
 
-### 'Things' are objects that can be placed in the game world:
+### 'Things' are objects that can be placed in the game world
+They are comparable to '**Entities**' in QERadiant/Worldcraft or '**Actors**' in Unreal Engine
 
 ----------------------
 
