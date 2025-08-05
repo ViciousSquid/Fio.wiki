@@ -1,6 +1,7 @@
 
-### 'Things' are objects that can be placed in the game world
-They are comparable to '**Entities**' in QERadiant/Worldcraft or '**Actors**' in Unreal Engine
+### `Things` are objects that can be placed in the game world
+They are comparable to '**Entities**' in QERadiant/Worldcraft or '**Actors**' in Unreal Engine.
+As of version 1.0.0.0rc3 there are four different types of `thing`:
 
 ----------------------
 
@@ -16,7 +17,7 @@ Represents a light source, can have a colour/radius assigned and can be triggere
 
 ### Player Start
 
-The Player starts here in play mode
+The Player spawns here in play mode
 
 ------------------------
 
@@ -24,7 +25,7 @@ The Player starts here in play mode
 
 ### Pickup
 
-Represents an object that the player can collect
+Represents an object that the player can collect such as health, ammo or a key
 
 ------------------------
 
