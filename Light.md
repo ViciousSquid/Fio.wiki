@@ -7,4 +7,4 @@
 * Name
 * Radius
 * Show Radius
-* State
+* State - _on/off_
