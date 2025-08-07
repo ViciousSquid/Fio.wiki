@@ -9,7 +9,7 @@ As of version 1.0.0.0rc3 there are four different types of `thing`:
 
 <img width="42" height="42" alt="image" src="https://github.com/user-attachments/assets/9a7ff0ad-8e3a-4810-904c-1bc123df488c" />
 
-### Light
+### [Light](https://github.com/ViciousSquid/RStudio/wiki/Light) 
 
 Represents a light source, can have a colour/radius assigned and can be triggered on and off
 
