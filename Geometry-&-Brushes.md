@@ -1,0 +1,20 @@
+Brushes are the fundamental building blocks of a level. They are solid 3D rectangles used to build floors, walls, ceilings, and interactive volumes.
+
+### Creating and Editing Brushes
+
+1. Drawing: In any 2D view (Top, Front, or Side), simply Left-Click and Drag in an empty space to draw a new brush
+2. Resizing: Select a brush, then click and drag the white square handles on its edges in the 2D view to resize it.
+3. The Spacebar (Context Sensitive): 
+* If you are flying the camera (holding RMB), Space moves you up
+* If you have a brush (or entity) selected, pressing Space will instantly Clone the object.
+
+4. CSG Subtraction: You can hollow out geometry. Select a brush and click the Subtract tool in the top toolbar to carve its shape out of overlapping brushes. You can also use the Hollow tool to instantly turn a solid block into a room.
+
+### Special Brush Types
+
+In the Properties panel, a standard solid brush can be converted into interactive elements:
+
+* Mover: A brush that moves back and forth between two points (great for elevators and moving platforms).
+* Door: A brush that opens when triggered and can be set to require keys
+* Trigger: An invisible volume used to detect the player
+* Shader Brushes: Apply special rendering properties like Glass, Water, Fog
