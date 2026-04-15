@@ -1,6 +1,6 @@
 <img width="300" height="300" alt="image" src="https://github.com/user-attachments/assets/d39826f6-4f00-433c-a6f7-4776590a37a0" />
 
-Brushes are the fundamental building blocks of a level. They are solid 3D rectangles used to build floors, walls, ceilings, and interactive volumes. All geometry in Fio is constructed from right-angled brushes.
+Brushes are the fundamental building blocks of a level. They are solid 3D rectangles used to build floors, walls, ceilings, and interactive volumes. All geometry in Fio is constructed from right-angled brushes. This makes calculations fast and easy.
 
 ### Creating and Editing Brushes
 
