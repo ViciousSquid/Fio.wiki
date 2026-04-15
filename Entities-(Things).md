@@ -9,11 +9,11 @@
 
 ### Available Entity Types
 
-* PlayerStart: Defines where the player spawns when entering Play Mode (F5). You must have one of these to playtest.
-* Light: A dynamic light source.
-* Speaker: Emits 3D or global audio from .wav or .mp3 files
-* Monster: Can be set to 'human' or 'flying'. Monsters can be set to sleep until triggered, or wake on sight.
-* Pickup: Collectible items including Health, Keys (Red, Blue, Yellow, Green), and Weapons (Gun1, Gun2)
+* [PlayerStart](https://github.com/ViciousSquid/Fio/wiki/Player-Start): Defines where the player spawns when entering Play Mode (F5). You must have one of these to playtest.
+* [Light](https://github.com/ViciousSquid/Fio/wiki/Light): A dynamic light source.
+* [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker): Emits 3D or global audio from .wav or .mp3 files
+* [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster): Can be set to 'human' or 'flying'. Monsters can be set to sleep until triggered, or wake on sight.
+* [Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup): Collectible items including Health, Keys (Red, Blue, Yellow, Green), and Weapons (Gun1, Gun2)
 * Model: Imports external .obj 3D models into the scene
-* LevelChanger: Transitions the player to a new .json map when activated.
-* Logic entities like timers, gates and relays
+* [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): Transitions the player to a new .json map when activated.
+* [Logic entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) like timers, gates and relays
