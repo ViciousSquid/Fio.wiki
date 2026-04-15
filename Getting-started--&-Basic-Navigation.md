@@ -8,7 +8,7 @@ This page covers the absolute basics of navigating the viewport and managing you
 
 * **Free Camera / Mouselook:** Hold the Right Mouse Button and use W, A, S, D to fly around the 3D viewport.
 
-* **Vertical Movement:** While holding the Right Mouse Button, press Space to move the camera straight up, and C to move straight down.
+* **Vertical Movement:** Space to move the camera straight up, C to move straight down.
 
 * **Zoom:** Use the Mouse Wheel to zoom in and out in both 2D and 3D views.
 
