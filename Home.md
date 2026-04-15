@@ -10,7 +10,7 @@
 
 
 
-### [Getting started / Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Fio-Wiki:-Home-&-Basic-Navigation) - Begin here
+### [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) - Begin here
 
 ### [Geometry & Brushes](https://github.com/ViciousSquid/Fio/wiki/Geometry-&-Brushes) - the fundamental building blocks of a level
 
