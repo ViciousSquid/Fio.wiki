@@ -22,3 +22,5 @@ This page covers the absolute basics of navigating the viewport and managing you
 * ` (Tilde): _Show the debug Console_
 * T: _Toggle the Asset Browser_
 * Ctrl + Shift + R: _Reset UI layout_
+
+## Next: [Geometry & Brushes](https://github.com/ViciousSquid/Fio/wiki/Geometry-&-Brushes)
