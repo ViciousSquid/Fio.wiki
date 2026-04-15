@@ -1,9 +1,19 @@
-Brushes
+### Fio is a hybrid 2D/3D level editor and engine designed for rapid block-out, logic wiring, and gameplay testing<br> 
 
-Entities (Things)
+<img src="https://github.com/user-attachments/assets/65cb6de0-45ba-4e96-b9e7-2e9a92aa910f" width="300">
 
-Basic Navigation
+#### optimised for mobile processors _(developed on Snapdragon 8CX / OpenGL 3.3 Core Profile)_
 
-Geometry & Brushes
+#### Latest version is [1.2.4.0](https://github.com/ViciousSquid/Fio/releases/tag/1.2.4.0_release) | [changelog](https://github.com/ViciousSquid/Fio/blob/1.2.4.0_Latest/changelog.md)
 
-Triggers & The I/O Logic System
+--------------
+
+
+
+### [Getting started / Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Fio-Wiki:-Home-&-Basic-Navigation) - Begin here
+
+### [Geometry & Brushes](https://github.com/ViciousSquid/Fio/wiki/Geometry-&-Brushes) - the fundamental building blocks of a level
+
+### [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) - Monsters, Weapons, Lights & Speakers
+
+### [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) - make stuff happen in a level
