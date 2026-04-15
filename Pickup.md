@@ -5,4 +5,4 @@
 * Name
 * Type
 * Value
-* Item type (`health` , `ammo` , `armour` , `powerup` , `key` , `message` , `weapon` )
+* Item type (`health` , `key` , `gun1` , `gun2`)
