@@ -22,7 +22,7 @@ There are three ways to wire entities together:
 2. Select a pre-built scenario (e.g., "Button Door", "Ambush Swarm", "Security System").
 3. The wizard will ask you to select which entities fulfill which roles, automatically generating the connections
 
-#### Method 3: The Logic Graph Editor
+#### Method 3: The [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor)
 
 1. Open the Logic Graph (`Ctrl+L` or via the top menu)
 2. This opens a visual node-based editor
