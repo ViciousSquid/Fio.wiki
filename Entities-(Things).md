@@ -9,7 +9,7 @@
 
 ### Available Entity Types
 
-* [PlayerStart](https://github.com/ViciousSquid/Fio/wiki/Player-Start): Defines where the player spawns when entering Play Mode (F5). You must have one of these to playtest.
+* [PlayerStart](https://github.com/ViciousSquid/Fio/wiki/Player-Start): Defines where the player spawns when entering Play Mode
 * [Light](https://github.com/ViciousSquid/Fio/wiki/Light): A dynamic light source.
 * [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker): Emits 3D or global audio from .wav or .mp3 files
 * [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster): Can be set to 'human' or 'flying'. Monsters can be set to sleep until triggered, or wake on sight.
