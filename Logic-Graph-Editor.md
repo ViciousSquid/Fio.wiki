@@ -14,6 +14,10 @@ Mousewheel zooms in and out
 
 * **Logic Flow**: For example, you might drag a line from a "Trigger" node's OnPressed output to a "Door" node's Open input.
 
+```
+NOTE: changes in the graph aren't live until you hit "Apply" (or Ctrl+S),
+```
+
 
 ### Key Visual Features
 
