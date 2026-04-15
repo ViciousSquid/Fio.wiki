@@ -31,7 +31,7 @@ There are three ways to wire entities together:
 5. Click Apply to save the connections to the level
 
 
-### Dedicated Logic Entities
+### Dedicated [Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities)
 
 For complex setups, you can right-click the 2D view and spawn abstract logic "Things"
 
