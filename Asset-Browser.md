@@ -2,8 +2,19 @@
 
 <img src="https://github.com/user-attachments/assets/a7f0bf69-2223-4f8a-b09a-f113fd7cd453" width="500">
 
-### Asset Browser allows selecting and applying textures to entire brushes or individual faces
+### `Textures tab` allows selecting and applying textures to entire brushes or individual faces
 
 * **FIT**: Stretches a texture to fit all brush faces
 * **TILE**: Tiles a texture across all brush faces
 * **FACE**: Apply texture to an individual brush face
+
+--------------------
+
+
+<img src="https://github.com/user-attachments/assets/fd4ea706-55bb-4122-a020-b0554e5a3bc3" width="350">
+
+### `Models tab` allows browsing and importing of some OBJ models
+
+* Wireframe render is displayed for all valid files in `assets/models` folder
+
+
