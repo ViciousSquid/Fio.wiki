@@ -8,4 +8,5 @@ Shows Frame Time and FPS
 * Tris: Total Triangles before and after culling
 * Culled: Current Percentage of the world removed using Frustum culling
 
-Can be dragged around or closed, Toggles on/off with F3
+### * Can be dragged around or closed, 
+### * Toggles on/off with F3
