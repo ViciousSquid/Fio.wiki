@@ -1,0 +1,9 @@
+
+
+<img src="https://github.com/user-attachments/assets/a7f0bf69-2223-4f8a-b09a-f113fd7cd453" width="500">
+
+### Asset Browser allows selecting and applying textures to entire brushes or individual faces
+
+* **FIT**: Stretches a texture to fit all brush faces
+* **TILE**: Tiles a texture across all brush faces
+* **FACE**: Apply texture to an individual brush face
