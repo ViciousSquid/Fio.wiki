@@ -13,4 +13,4 @@
 * Name
 * Type
 * Value
-* Item type (`health` , `key` , `gun1` , `gun2`)
+* Item type (`health` , `key` , `gun1` , `gun2`)<br>ket type can be `blue_key`, red_key` or `yellow_key`
