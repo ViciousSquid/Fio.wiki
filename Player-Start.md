@@ -10,4 +10,4 @@ This is a REQUIRED ENTITY for all levels
 
 * Name
 * Type
-* Angle
+* Angle - currently does not work
