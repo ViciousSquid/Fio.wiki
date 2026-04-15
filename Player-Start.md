@@ -3,7 +3,7 @@
 
 Defines where the player spawns when entering Play Mode (F5).
 
-This is a REQUIRED ENTITY-  You **must** have one of these to playtest.
+This is a REQUIRED ENTITY for all levels
 
 
 -----------------------
