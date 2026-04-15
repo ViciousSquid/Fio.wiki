@@ -14,6 +14,6 @@
 * [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker): Emits 3D or global audio from .wav or .mp3 files
 * [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster): Can be set to 'human' or 'flying'. Monsters can be set to sleep until triggered, or wake on sight.
 * [Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup): Collectible items including Health, Keys (Red, Blue, Yellow, Green), and Weapons (Gun1, Gun2)
-* Model: Imports external .obj 3D models into the scene
+* [Model](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser#models-tab-allows-browsing-and-importing-of-some-obj-models): Imports external .obj 3D models into the scene
 * [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): Transitions the player to a new .json map when activated.
 * [Logic entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) like timers, gates and relays
