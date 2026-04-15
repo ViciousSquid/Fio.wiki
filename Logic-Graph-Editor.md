@@ -1,4 +1,4 @@
-
+## Press CTRL-L to open the Logic Graph Editor
 
 <img src="https://github.com/user-attachments/assets/22283623-21a2-4776-a2ae-71649f5276f0" width="800">
 
