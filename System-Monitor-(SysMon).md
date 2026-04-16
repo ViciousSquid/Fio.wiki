@@ -2,10 +2,10 @@
 
 Shows Frame Time and FPS
 
-* Things: Total number of entities
+* Things: Total number of [entities](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things))
 * Draws: Renderer draw calls
-* Brushes: Total Global Brushes before and after culling
-* Tris: Total Triangles before and after culling
+* Brushes: Total Global [Brushes](https://github.com/ViciousSquid/Fio/wiki/Geometry-&-Brushes) before and after culling
+* Tris: Total Triangles sent to the GPU before and after culling
 * Culled: Current Percentage of the world removed using Frustum culling
 
 ### * Can be dragged around or closed, 
