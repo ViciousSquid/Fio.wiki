@@ -10,3 +10,5 @@ A dynamic source  of light in the world
 * Radius
 * Show Radius
 * State - _on/off_
+
+Lights can be attached (parented) to moving brushes (see `maps/dLight_Test.json` )
