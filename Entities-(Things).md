@@ -1,7 +1,17 @@
-"Things" are non-brush entities. They represent lights, spawn points, monsters, items, and abstract logic controllers.
+"Things" are non-brush entities. They represent lights, spawn points, monsters, items, and abstract logic controllers.<br>
+Analogous to Quake `entities` or Unreal `Actors`
 
-### Spawning Entities
-#### To place an entity:
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/29d6b0bb-5285-4b21-8e04-e230aca0bbbc" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/cd16b58e-d215-4af0-8e57-8ae26089c443" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/5bee9c20-a701-4d9a-b860-a3a6381a4e79" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/e3c10063-cbcf-4e7d-9531-7fb1a22864fb" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/3f8c7df3-b540-43a5-8a54-8c8bf73ae29b" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/c13839a3-4a4a-4ace-a20b-872e3bf3f4c1" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/8ceb4c08-1524-4d53-95cc-5245ce3270df" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/5e794714-b5f9-4a05-a3a8-0af16e819a10" />
+
+### Spawning
+#### To place:
 
 1. Navigate to a 2D view (Top, Front, or Side).
 2. Right-Click on an empty grid space to open the context menu.
