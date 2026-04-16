@@ -3,3 +3,6 @@
 Transitions the player to a new map when activated
 
 Can be activated via a [trigger or the I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System)
+
+
+For examples see `maps/Office_Corridor.json` and `maps/Simple_Map_Test_Extended.json`
