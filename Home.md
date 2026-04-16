@@ -4,7 +4,7 @@
 
 #### optimised for mobile processors _(developed on Snapdragon 8CX / OpenGL 3.3 Core Profile)_
 
-#### Latest version is [1.2.4.0](https://github.com/ViciousSquid/Fio/releases/tag/1.2.4.0_release) | [changelog](https://github.com/ViciousSquid/Fio/blob/1.2.4.0_Latest/changelog.md)
+#### Latest version is [1.2.4.0](https://github.com/ViciousSquid/Fio/releases/tag/1.2.4.0_release) | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
 
 --------------
 
