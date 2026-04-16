@@ -1,4 +1,4 @@
-<img width="42" height="42" alt="image" src="https://github.com/user-attachments/assets/cd16b58e-d215-4af0-8e57-8ae26089c443" />
+<img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/cd16b58e-d215-4af0-8e57-8ae26089c443" />
 
 A dynamic source  of light in the world
 
