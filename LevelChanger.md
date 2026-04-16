@@ -1,6 +1,6 @@
 <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/c13839a3-4a4a-4ace-a20b-872e3bf3f4c1" />
 
-Transitions the player to a new map when activated
+Transitions the player to a new map when activated during Play mode
 
 Can be activated via a [trigger or the I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System)
 
