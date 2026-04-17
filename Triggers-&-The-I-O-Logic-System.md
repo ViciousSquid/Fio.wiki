@@ -2,7 +2,7 @@ Fio uses a powerful Input/Output (I/O) event system, allowing you to chain actio
 
 ### What is a Trigger?
 
-A trigger is an invisible volume of space (created by drawing a brush and checking Is Trigger in the properties). It waits for the player to touch it, or for another entity to send it a signal:
+A trigger is an invisible volume of space (created by drawing a brush and checking `Is Trigger` in the properties). It waits for the player to touch it, or for another entity to send it a signal:
 
 * Inputs: Actions the trigger can receive (e.g., `Enable`, `Disable`).
 * Outputs: Events the trigger fires (e.g., `OnTrigger`, `OnStartTouch`, `OnEndTouch`)
