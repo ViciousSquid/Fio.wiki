@@ -1,0 +1,16 @@
+**PathNodes** are used by Monsters to navigate around geometry and move through the world
+
+They are created by **Right Clicking in the 2D view** and selecting `AI > PathNode`
+
+PathNodes appear as small orange cubes in the world with the following properties:
+
+
+* `Radius` - How close a monster tries to get to the Node (default 256u)
+
+* `Affects Type` - Node only affects monsters of this type: `human`, `flying` or `both`
+
+* `Next Node` - If a monster is following a path of nodes, this is the next one in the path
+
+* `Wait Time` - Monster will wait this amount before continuing to the next node
+
+* `Patrol Speed` - Movement speed multiplier (default 1.00× - normal speed)
