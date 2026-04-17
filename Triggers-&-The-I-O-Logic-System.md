@@ -33,7 +33,7 @@ There are three ways to wire entities together:
 
 ### Dedicated [Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities)
 
-For complex setups, you can right-click the 2D view and spawn abstract logic "Things"
+For complex setups, you can right-click the 2D view and spawn abstract logic ["Things"](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things))
 
 * LogicRelay: Used to chain multiple events together or centralize a single trigger action.
 * LogicTimer: Fires an event repeatedly on a set interval (great for flickering lights or crushing traps).
