@@ -1,6 +1,6 @@
 ### v1.2.5.0
 
-* NEW: Teleport Brush
+* NEW: Teleport Brush (does not work yet)
 * NEW: `PathNode` entity for monster, movers and teleporters
 * NEW: `SpatialGrid` (_console command `sg`_)
 * NEW: Monsters can have `variant` set for different appearance
