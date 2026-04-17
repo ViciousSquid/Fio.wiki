@@ -1,10 +1,14 @@
 ### v1.2.5.0
 
-* NEW: `PathNode` entity - used for Monster navigation, patrol routes etc
+* NEW: Teleport Brush
+* NEW: `PathNode` entity for monster, movers and teleporters
+* NEW: `SpatialGrid` (_console command `sg`_)
 * NEW: Monsters can have `variant` set for different appearance
 * NEW: Real-time 2D view updates during Play Mode
+* NEW: `notarget` console command - player invisible to monsters
 * NEW: `engine/monster_ai.py` file
 * Connections are visible by default
+* Engine Performance optimisations
 
 
 ---------------
