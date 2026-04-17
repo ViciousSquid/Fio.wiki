@@ -14,7 +14,7 @@ This page covers the absolute basics of navigating the viewport and managing you
 
 * Click or SHIFT-Click to select things. ESC to deselect.
 
-* Hold left mouse to drag out a box and click the ROOM button <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/addd994b-0f55-4b68-b3d5-b8a61fc63681" /> to instantly make a room
+* Hold left mouse to drag out a box in he 2D view and click the ROOM button <img width="40" height="40" alt="image" src="https://github.com/user-attachments/assets/addd994b-0f55-4b68-b3d5-b8a61fc63681" /> to instantly make a room
 
 
 ## Global Keyboard Shortcuts
