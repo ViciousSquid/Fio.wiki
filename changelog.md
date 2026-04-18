@@ -1,6 +1,6 @@
 ### v1.2.5.1
 
-* Fix for shader compilation fail preventing init of Renderer VAOs
+* Fix for shader compilation fail preventing init of Renderer VAOs<br>This was crashing on macOS (thanks **zc1036**)
 
 ### v1.2.5.0
 
