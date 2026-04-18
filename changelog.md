@@ -5,6 +5,8 @@
 * Fixed Monster sprite-path resolution caching
 * Fix for shader compilation fail preventing init of Renderer VAOs<br>This was crashing on macOS (thanks **zc1036**)
 
+---------------------------
+
 ### v1.2.5.0
 
 * NEW: Teleport Brush (does not work yet)
