@@ -2,7 +2,7 @@
 
 
 * `clear` — Clear console
-* `help` — Show this help
+* `help` — Show this list of commands
 * `fps` — Toggle FPS display
 * `map` <name> — Load a different map
 ### === Entity / I/O Commands ===
