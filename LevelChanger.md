@@ -6,3 +6,11 @@ Can be activated via a [trigger or the I/O system](https://github.com/ViciousSqu
 
 
 For examples see `maps/Office_Corridor.json` and `maps/Simple_Map_Test_Extended.json`
+
+
+
+* `Delay` - wait (in seconds) before changing map
+* `Fade Time` - fade-out time before changing map
+* `Radius` - unused
+* `Show Radius` - unused
+* `Target Map` - filename of the map to load (Example: `simple_map_test`)  -- no extension
