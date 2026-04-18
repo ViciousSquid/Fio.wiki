@@ -6,7 +6,7 @@ The console displays outputs from the I/O system
 
 * Most console commands are intentionally the same as/similar to their idtech/source equivalent
 
-* Every property of every world brush/entity and the renderer can be fully manipulated via the console
+* Every property of every world brush/entity and the renderer can be manipulated via the console
 
 For a full list of console command [click here](https://github.com/ViciousSquid/Fio/wiki/Console-commands) or type **`help`** in the console
 
