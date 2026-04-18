@@ -1,4 +1,4 @@
-### v1.2.5.1 to 1.2.5.3
+### v1.2.5.1 to 1.2.5.3 |    MILESTONE 1
 
 * Removed duplicate `obj_loader.py`
 * Fixed: Missing drawing calls for Face Mode overlay
@@ -24,7 +24,7 @@
 
 ---------------
 
-### v1.2.4.0 |    MILESTONE 1
+### v1.2.4.0
 
 * NEW: Monster improvements and AI
 * NEW: monster debugging in console
