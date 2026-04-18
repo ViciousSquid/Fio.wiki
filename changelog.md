@@ -1,10 +1,10 @@
-### v1.2.5.1
+### v1.2.5.1 to 1.2.5.3
 
 * Removed duplicate `obj_loader.py`
 * Fixed: Missing drawing calls for Face Mode overlay
 * Fixed: `Monster.get_sprite_path` was doing filesystem stats every render frame
 * Fixed Monster sprite-path resolution caching
-* Fixed: shader compilation fail prevented init of renderer VAOs<br>_This was crashing on macOS (thanks **zc1036**)_
+* Fixed: QT Crashes on macOS (thanks **zc1036**)_
 
 ---------------------------
 
