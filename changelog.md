@@ -1,5 +1,6 @@
 ### v1.2.5.1
 
+* Removed duplicate `obj_loader.py`
 * Fixed: Missing drawing calls for Face Mode overlay
 * Fixed: `Monster.get_sprite_path` was doing filesystem stats every render frame
 * Fixed Monster sprite-path resolution caching
