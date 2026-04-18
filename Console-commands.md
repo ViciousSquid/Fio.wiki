@@ -27,7 +27,7 @@
 * `monster_revive` <name> — Restore a named monster to full health
 * `monster_revive_all` — Restore every monster in the level
 ### Visibility & Tint
-* `hide` <name> — Hide a brush or entity
+* `hide` <name> — Hide a brush or entity - _completely skipped by renderer_
 * `show` <name> — Show a hidden brush or entity
 * `tint` <name> <R> <G> <B> — Set tint colour (0-255) or '[clear](filter:clear)'
 ### Rendering
