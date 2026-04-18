@@ -8,3 +8,4 @@
 * Damage
 * Show Radius `toggle`
 * Type: `human` or `flying`
+* variant - skin
