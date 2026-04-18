@@ -1,3 +1,4 @@
+### Some commands are intentionally the same as idtech/Source to aid productivity
 
 
 * `clear` — Clear console
