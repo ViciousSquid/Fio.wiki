@@ -1,6 +1,6 @@
 <img src="https://github.com/user-attachments/assets/86e1932d-bbda-49bc-b342-ecf08d436d15" width="700">
 
-The console displays outputs from the I/O system
+#### The console displays outputs from the I/O system
 
 * Inputs are accepted just like the Quake/Half-Life console, and the key is the same (tilde or " ~ ") during Play Mode
 
