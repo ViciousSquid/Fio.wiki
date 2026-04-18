@@ -1,3 +1,7 @@
+### v1.2.5.1
+
+* Fix for shader compilation fail preventing init of Renderer VAOs
+
 ### v1.2.5.0
 
 * NEW: Teleport Brush (does not work yet)
