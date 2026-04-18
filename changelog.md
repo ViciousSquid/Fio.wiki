@@ -4,7 +4,7 @@
 * Fixed: Missing drawing calls for Face Mode overlay
 * Fixed: `Monster.get_sprite_path` was doing filesystem stats every render frame
 * Fixed Monster sprite-path resolution caching
-* Fix for shader compilation fail preventing init of Renderer VAOs<br>This was crashing on macOS (thanks **zc1036**)
+* Fixed: shader compilation fail prevented init of renderer VAOs<br>This was crashing on macOS (thanks **zc1036**)
 
 ---------------------------
 
