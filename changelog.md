@@ -13,7 +13,7 @@
 * NEW: Teleport Brush (does not work yet)
 * NEW: `PathNode` entity for monster, movers and teleporters
 * NEW: `SpatialGrid` (_console command `sg`_)
-* NEW: Monsters can have `variant` set for different appearance
+* NEW: `variant` per monster type
 * NEW: Real-time 2D view updates during Play Mode
 * NEW: `notarget` console command - player invisible to monsters
 * NEW: `engine/monster_ai.py` file
