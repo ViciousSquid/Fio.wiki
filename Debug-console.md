@@ -8,7 +8,7 @@ The console displays outputs from the I/O system
 
 * Every property of every world brush/entity and the renderer itself can be manipulated via the console
 
-For a full list of console command [click here](https://github.com/ViciousSquid/Fio/wiki/Console-commands) or type **`help`** in the console
+* Font size can be changed, copy-paste is supported and there is a filter button in the top right
 
+#### For a full list of console command [click here](https://github.com/ViciousSquid/Fio/wiki/Console-commands) or type **`help`** in the console
 
-Font size can be changed, copy-paste is supported and there is a filter button in the top right
