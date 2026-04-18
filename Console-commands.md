@@ -46,4 +46,4 @@
 * `physics` on/off/toggle
 * `setpos` / `teleport` x y z
 ### === Debug ===
-* `sg` — Toggle spatial grid visualisation
+* `sg` — Toggle spatial grid visualisation in the 3D view
