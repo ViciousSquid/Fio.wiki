@@ -4,8 +4,8 @@
 * Fixed: Missing drawing calls for Face Mode overlay
 * Fixed: `Monster.get_sprite_path` was doing filesystem stats every render frame
 * Fixed Monster sprite-path resolution caching
-* Compiled Linux binary
 * Fixed: QT Crashes on macOS (thanks **zc1036**)_
+* Working macOS binary!
 
 ---------------------------
 
