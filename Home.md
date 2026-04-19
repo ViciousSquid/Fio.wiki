@@ -6,7 +6,7 @@
 
 
 --------------
-### Latest version is [1.2.5.3](https://github.com/ViciousSquid/Fio/releases/tag/v1.2.5.3) for Windows, macOS and Linux | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
+### Latest release is [1.2.5.5](https://github.com/ViciousSquid/Fio/releases/tag/v1.2.5.5) for Windows, macOS and Linux | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
 
 --------------
 
