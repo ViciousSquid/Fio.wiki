@@ -16,8 +16,8 @@ PathNodes appear as small orange cubes in the world with the following propertie
 
 * `Affects Type` - Node only affects monsters of this type: `human`, `flying` or `both`
 
-* `Next Node` - If a monster is following a path of nodes, this is the next one in the path
+* `Next Node` - If a monster/mover is following a path of nodes, this is the next one in the path
 
-* `Wait Time` - Monster will wait this amount before continuing to the next node
+* `Wait Time` - Monster/mover will wait this amount before continuing to the next node
 
 * `Patrol Speed` - Movement speed multiplier (default 1.00× - normal speed)
