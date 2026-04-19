@@ -35,4 +35,4 @@ Analogous to Quake `entities` or Unreal `Actors`
 * [Logic entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) like timers, gates and relays
 * [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) - reference points in 3D space
 * [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) - First-person camera that moves along a path (for cutscenes)
-* [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - This is an entity that can create other entities
+* [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - An entity that can create other entities
