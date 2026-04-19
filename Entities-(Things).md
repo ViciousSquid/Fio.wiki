@@ -10,8 +10,14 @@ Analogous to Quake `entities` or Unreal `Actors`
 <img width="45" height="45" alt="Logic Gates" title="Logic Gates" src="https://github.com/user-attachments/assets/8ceb4c08-1524-4d53-95cc-5245ce3270df" />
 <img width="45" height="45" alt="Relays" title="Relays/timers" src="https://github.com/user-attachments/assets/5e794714-b5f9-4a05-a3a8-0af16e819a10" />
 
-### Spawning
-#### To place:
+<img width="45" height="45" alt="Camera" title="Camera" src="https://github.com/user-attachments/assets/c1462757-f244-4df0-a6ab-fe2e1abf2b9b" />
+
+<img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" />
+
+
+
+
+## To place:
 
 1. Navigate to a 2D view (Top, Front, or Side).
 2. Right-Click on an empty grid space to open the context menu.
