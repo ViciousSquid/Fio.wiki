@@ -14,7 +14,7 @@
 * Removed duplicate `obj_loader.py`
 * Fixed: Missing drawing calls for Face Mode overlay
 * Fixed: `Monster.get_sprite_path` was doing filesystem stats every render frame
-* Fixed Monster sprite-path resolution caching
+* Fixed [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster) sprite-path resolution caching
 * Fixed: Qt Crashes on macOS _(thanks **zc1036**)_
 * Working macOS binary!
 
@@ -22,7 +22,6 @@
 
 ### v1.2.5.0
 
-* NEW: Teleport Brush (does not work yet)
 * NEW: [`PathNode`](https://github.com/ViciousSquid/Fio/wiki/PathNodes) entity for monster, movers and teleporters
 * NEW: `SpatialGrid` (_console command `sg`_)
 * NEW: `variant` per monster type
@@ -69,13 +68,13 @@ _Hidden brushes have **zero** render calls_
 
 ### v1.1.0.0
 
-* New `levelchange` entity
+* New [`levelchanger`](https://github.com/ViciousSquid/Fio/wiki/LevelChanger) entity
 * Improved error handling
 * Added renderer-related console commands
 * Refactored level loading system - utilizes signals for safer state transitions
 * Partial implementation of Monster entity
 * Improvements to I/O system robustness
-* FIXED?: Logic gates ([3](https://github.com/ViciousSquid/Fio/issues/3))
+* FIXED?: [Logic gates](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) ([3](https://github.com/ViciousSquid/Fio/issues/3))
 
 ---------------
 
@@ -91,7 +90,7 @@ _Hidden brushes have **zero** render calls_
 
 ### v1.0.16
 
-* NEW: console (~ to toggle)
+* NEW: [console](https://github.com/ViciousSquid/Fio/wiki/Debug-console) (~ to toggle)
 * Stable but needs proper optimisation
 * Summarised all files in /editor and /engine folders
 
