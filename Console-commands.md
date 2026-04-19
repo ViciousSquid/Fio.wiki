@@ -1,5 +1,5 @@
 ```
-Note: Some commands are intentionally the same as their idtech/source equivalents 
+Note: Some commands are intentionally the same as in idtech/source
 ```
 
 * `clear` — Clear console
