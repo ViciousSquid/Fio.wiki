@@ -5,8 +5,9 @@ Transitions the player to a new map when activated during Play mode
 Can be activated via a [trigger or the I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) <br><br>
 
 
-For examples see `maps/Office_Corridor.json` and `maps/Simple_Map_Test_Extended.json` <br><br>
+For examples see `maps/Office_Corridor.json` and `maps/Simple_Map_Test_Extended.json` 
 
+--------------------------
 
 
 * `Delay` - wait (in seconds) before changing map
