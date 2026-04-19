@@ -1,8 +1,11 @@
 ### v1.2.5.5 | MILESTONE 1
 
+
+* NEW: Camera and Spawner entities
 * Stability and performance improvements
+* FIXED: `Preview Movement` button for doors/movers
 * Movers can move between PathNodes
-* Working teleporters!
+* Teleporter brushes are fully working
 
 ---------------------------
 
