@@ -1,7 +1,7 @@
 ### v1.2.5.5
 
-* Movers can move between PathNodes
 * Bug fixes and stability improvements
+* Movers can move between PathNodes
 * Working teleporters!
 
 ---------------------------
