@@ -1,5 +1,11 @@
 ### v1.2.5.1 to 1.2.5.3 |    MILESTONE 1
 
+* Movers can be follow paths between PathNodes
+* Bug fixes and stability improvements
+* Working teleporters!
+
+### v1.2.5.1 to 1.2.5.3 |    MILESTONE 1
+
 * Removed duplicate `obj_loader.py`
 * Fixed: Missing drawing calls for Face Mode overlay
 * Fixed: `Monster.get_sprite_path` was doing filesystem stats every render frame
