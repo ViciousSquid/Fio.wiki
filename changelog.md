@@ -1,4 +1,4 @@
-### v1.2.5.5
+### v1.2.5.5 | MILESTONE 1
 
 * Stability and performance improvements
 * Movers can move between PathNodes
@@ -6,7 +6,7 @@
 
 ---------------------------
 
-### v1.2.5.1 to 1.2.5.3 |    MILESTONE 1
+### v1.2.5.1 to 1.2.5.3
 
 * Removed duplicate `obj_loader.py`
 * Fixed: Missing drawing calls for Face Mode overlay
