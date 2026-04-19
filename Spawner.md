@@ -11,3 +11,5 @@ LogicSpawner
 `Target Node:` - Where to spawn it ([PathNode](https://github.com/ViciousSquid/Fio/wiki/PathNodes))
 
 `Max Sapawn:` - Maximum number of times to spawn
+
+**Must be Triggered via the I/O system**
