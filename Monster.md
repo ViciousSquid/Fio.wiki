@@ -11,11 +11,11 @@
 * `Sprite Height`
 * `Sprite Width`
 
-* ### AI
+ ### AI
 
 * `Sight` - How far monster can see (click the eye to preview)
 
-* ### Behaviour Flags
+ ### Behaviour Flags
 
 * `Trigger` - Monster remains asleep until triggered
 * `Wake when sees player`
