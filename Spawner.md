@@ -1,4 +1,6 @@
+
 <img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" />
+LogicSpawner
 
 #### This is an entity that can create other entities (even itself, ie: another spawner)
 
