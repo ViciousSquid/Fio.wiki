@@ -33,4 +33,6 @@ Analogous to Quake `entities` or Unreal `Actors`
 * [Model](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser#models-tab-allows-browsing-and-importing-of-some-obj-models): Imports external .obj 3D models into the scene
 * [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): Transitions the player to a new .json map when activated.
 * [Logic entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) like timers, gates and relays
-* [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) - Monsters use these for navigation (pathfinding)
+* [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) - reference points in 3D space
+* [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) - First-person camera that moves along a path (for cutscenes)
+* [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - This is an entity that can create other entities
