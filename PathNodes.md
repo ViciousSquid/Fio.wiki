@@ -1,4 +1,4 @@
-**PathNodes** are reference points in 3D space  _(similar to the `info_target` entity in source)_
+**PathNodes** are reference points in 3D space  _(similar to`info_target` in source engine)_
 
 Created by **Right Clicking in the 2D view** and selecting `Nodes > PathNode`
 
