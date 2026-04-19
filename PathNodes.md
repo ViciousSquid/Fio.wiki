@@ -1,6 +1,6 @@
-**PathNodes** are invisible points in 3D space 
+**PathNodes** are invisible points in 3D space  _(similar to the `info_target` entity in source)_
 
-They are created by **Right Clicking in the 2D view** and selecting `Nodes > PathNode`
+Created by **Right Clicking in the 2D view** and selecting `Nodes > PathNode`
 
 
 * Used by Monsters as `waypoints` to navigate through the world
