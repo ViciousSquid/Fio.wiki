@@ -1,10 +1,10 @@
 ### v1.2.5.5 | MILESTONE 1
 
 
-* NEW: Camera and Spawner entities
+* NEW: [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) and [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) entities
 * Stability and performance improvements
 * FIXED: `Preview Movement` button for doors/movers
-* Movers can move between PathNodes
+* Movers can move between [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes)
 * Teleporter brushes are fully working
 
 ---------------------------
@@ -23,7 +23,7 @@
 ### v1.2.5.0
 
 * NEW: Teleport Brush (does not work yet)
-* NEW: `PathNode` entity for monster, movers and teleporters
+* NEW: [`PathNode`](https://github.com/ViciousSquid/Fio/wiki/PathNodes) entity for monster, movers and teleporters
 * NEW: `SpatialGrid` (_console command `sg`_)
 * NEW: `variant` per monster type
 * NEW: Real-time 2D view updates during Play Mode
