@@ -18,16 +18,16 @@ LogicCamera
 
 Inputs:
 
-* Start: Begin the cinematic camera sequence
-* Stop: Abort and return the camera to the player
-* Pause: Freeze the camera at the current chain position
-* Resume: Continue a paused sequence
-* SetSpeed: Override travel speed [float]
+* `Start`: Begin the cinematic camera sequence
+* `Stop`: Abort and return the camera to the player
+* `Pause`: Freeze the camera at the current chain position
+* `Resume`: Continue a paused sequence
+* `SetSpeed`: Override travel speed [float]
 
 
 Outputs:
 
-* OnStart: Fired when the sequence begins
-* OnReachNode: Fired each time the camera arrives at a PathNode
-* OnFinished: Fired when the camera reaches the last node
+* `OnStart`: Fired when the sequence begins
+* `OnReachNode`: Fired each time the camera arrives at a PathNode
+* `OnFinished`: Fired when the camera reaches the last node
 
