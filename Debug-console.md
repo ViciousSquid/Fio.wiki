@@ -5,7 +5,7 @@
 * Anything that **moves**, **thinks**, **triggers** or **errors** will appear here during Play mode
 <br>
 
-* Inputs are accepted like Quake/Half-Life, the key is the same (tilde or " ~ ") during Play Mode
+* Input is accepted: like Quake/Half-Life, the key is the same (tilde or " ~ ") during Play Mode
 
 * Most console commands are intentionally the same as/similar to their idtech/source equivalent
 
