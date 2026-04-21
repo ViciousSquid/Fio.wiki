@@ -12,3 +12,21 @@
 * Sound File
 * Type
 * Volume
+
+-----------------------
+
+Inputs:
+
+* Play: Play the sound
+* Stop: Stop the sound
+* SetVolume: Set the volume [float]
+* SetSoundFile: Change the sound file [string]
+* Show: Show the speaker
+* Hide: Hide the speaker
+* ToggleVisibility: Toggle visibility
+
+
+Outputs:
+
+* OnSoundFinished: Fired when the sound finishes playing
+
