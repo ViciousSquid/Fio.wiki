@@ -19,4 +19,23 @@
 
 
 
+--------------
+
+Inputs:
+
+* Collect: Collect the pickup
+* Respawn: Respawn the pickup
+* Hide: Hide the pickup
+* Show: Show the pickup
+* ToggleVisibility: Toggle visibility
+
+
+Outputs:
+
+* OnCollected: Fired when the pickup is collected
+
+
+
+
+
 
