@@ -19,4 +19,6 @@ In the Properties panel, a standard solid brush can be converted into interactiv
 * Mover: Moves back and forth between two points or can follow a track of [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes)
 * Door: A brush that opens when triggered and can be set to require keys
 * Trigger: An invisible volume used to detect the player
-* Shader Brushes: Apply special rendering properties like Glass, Water, Fog
+* Shader Brushes: Apply special rendering properties like Glass, Water, Fog and Glow (overbright)
+
+Brushes can be non-solid, invisible or both. They can be shown/hidden, deleted and/or change colour by being triggered
