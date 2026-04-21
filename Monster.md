@@ -21,3 +21,26 @@
 * `Wake when sees player`
 * `Dead`
 * `Non-hostile`
+
+
+
+-------------------------------
+
+Inputs:
+
+* Activate: Activate the monster
+* Deactivate: Deactivate the monster
+* SetTarget: Set the target for the monster [string]
+* SetState: Set the monster state [string]
+* Kill: Kill the monster
+* Hide: Hide the monster
+* Show: Show the monster
+* ToggleVisibility: Toggle visibility
+
+
+Outputs:
+
+* OnDeath: Fired when the monster dies
+* OnSeePlayer: Fired when the monster sees the player
+* OnLosePlayer: Fired when the monster loses sight of the player
+
