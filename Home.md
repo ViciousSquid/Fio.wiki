@@ -14,6 +14,8 @@
 
 ### [Geometry & Brushes](https://github.com/ViciousSquid/Fio/wiki/Geometry-&-Brushes) - the fundamental building blocks of a level
 
+### [Toolbar](https://github.com/ViciousSquid/Fio/wiki/Toolbar) - Quick Actions, show and hide the UI, Start/Stop Play Mode
+
 ### [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) - Monsters, Weapons, Lights & Speakers
 
 ### [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) - make stuff happen in a level
