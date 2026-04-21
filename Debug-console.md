@@ -8,6 +8,8 @@
 
 * Every property of every world brush/entity and the renderer itself can be manipulated via the console
 
+* Anything that moves, thinks, triggers or errors will appear here during Play mode
+
 * Font size can be changed, copy-paste is supported and there is a filter button in the top right
 
 #### For a full list of console command [click here](https://github.com/ViciousSquid/Fio/wiki/Console-commands) or type **`help`** in the console
