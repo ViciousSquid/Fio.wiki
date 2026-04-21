@@ -3,6 +3,7 @@
 LogicCamera
 
 #### First-person camera that moves along a path (for cutscenes)
+Takes control away from the player
 
 ---------------------
 
