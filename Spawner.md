@@ -12,7 +12,7 @@ LogicSpawner
 
 `Max Sapawn:` - Maximum number of times to spawn
 
-**Triggered via the I/O system**
+
 
 
 
