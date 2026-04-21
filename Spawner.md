@@ -6,6 +6,10 @@ LogicSpawner
 
 ---------------------
 
+_Target this entity with a trigger or call it via the I/O system_
+
+---------------------
+
 `Spawn Type:` - What to spawn 
 
 `Target Node:` - Where to spawn it ([PathNode](https://github.com/ViciousSquid/Fio/wiki/PathNodes))
