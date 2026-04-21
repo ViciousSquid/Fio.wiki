@@ -12,4 +12,23 @@ LogicSpawner
 
 `Max Sapawn:` - Maximum number of times to spawn
 
-**Must be Triggered via the I/O system**
+**Triggered via the I/O system**
+
+
+
+-------------------------
+
+
+Inputs:
+
+* Spawn: Spawn one entity at the target PathNode
+* Enable: Allow spawning
+* Disable: Prevent spawning
+* SetTargetNode: Change spawn location to a different PathNode [string]
+
+
+Outputs:
+
+* OnSpawn: Fired each time an entity is spawned
+* OnMaxReached: Fired when the max_spawn limit is hit
+
