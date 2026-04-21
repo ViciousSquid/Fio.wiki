@@ -11,3 +11,24 @@ A dynamic source  of light in the world
 * **State** : _on/off_
 
 Lights can be attached (parented) to moving brushes (see `maps/dLight_Test.json` )
+
+
+-------------------------
+
+Inputs:
+
+* Toggle: Toggle the light on/off
+* SetColor: Set the light color [color]
+* SetIntensity: Set the light intensity [float]
+* SetRadius: Set the light radius [float]
+* Show: Show the light
+* Hide: Hide the light
+* ToggleVisibility: Toggle visibility
+* SetTint: Set tint color [color]
+* ClearTint: Remove tint override
+
+
+Outputs:
+
+OnLightChanged: Fired when the light properties change
+
