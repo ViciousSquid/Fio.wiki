@@ -18,3 +18,17 @@ For examples see `maps/Office_Corridor.json` and `maps/Simple_Map_Test_Extended.
 * `Radius` - unused
 * `Show Radius` - unused
 * `Target Map` - filename of the map to load (Example: `simple_map_test`)  -- no extension
+
+
+-----------------------
+
+Inputs:
+
+* `Trigger`: Trigger the level change
+* `ChangeLevel`: Change to the target map [string]
+
+
+Outputs:
+
+* `OnLevelChanged`: Fired when the level changes
+
