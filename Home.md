@@ -22,4 +22,6 @@
 
 ### [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser) - Textures and Models
 
-### [System Monitor ](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon))- Frame times and frustum culling
+### [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) - Settings & Flags
+
+### [System Monitor ](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon))- Frame times & frustum culling
