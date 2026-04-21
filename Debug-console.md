@@ -3,6 +3,7 @@
 #### The console displays outputs from the I/O system
 
 * Anything that **moves**, **thinks**, **triggers** or **errors** will appear here during Play mode
+<br>
 
 * Inputs are accepted like Quake/Half-Life, the key is the same (tilde or " ~ ") during Play Mode
 
