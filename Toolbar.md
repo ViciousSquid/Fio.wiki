@@ -1,4 +1,4 @@
-<img width="1122" height="111" alt="image" src="https://github.com/user-attachments/assets/4bd7e619-cf73-4b0a-a7ae-429c294d0700" />
+<img src="https://github.com/user-attachments/assets/4bd7e619-cf73-4b0a-a7ae-429c294d0700" width="800">
 
 
 ## 1. Room<br>
