@@ -2,13 +2,13 @@
 
 #### The console displays outputs from the I/O system
 
+* Anything that **moves**, **thinks**, **triggers** or **errors** will appear here during Play mode
+
 * Inputs are accepted just like the Quake/Half-Life console, and the key is the same (tilde or " ~ ") during Play Mode
 
 * Most console commands are intentionally the same as/similar to their idtech/source equivalent
 
 * Every property of every world brush/entity and the renderer itself can be manipulated via the console
-
-* Anything that moves, thinks, triggers or errors will appear here during Play mode
 
 * Font size can be changed, copy-paste is supported and there is a filter button in the top right
 
