@@ -4,8 +4,8 @@
 
 ### `Textures tab` allows selecting and applying textures to entire brushes or individual faces
 
-* **FIT**: Stretches a texture to fit all brush faces
-* **TILE**: Tiles a texture across all brush faces
+* **FIT**: Stretches a texture to fit all selected brush faces
+* **TILE**: Tiles a texture across all selected brush faces
 * **FACE**: Apply texture to an individual brush face
 
 --------------------
