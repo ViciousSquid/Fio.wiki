@@ -40,3 +40,12 @@ Outputs:
 * * OnWaitStart: Fired when a monster begins waiting at this node
 * * OnWaitEnd: Fired when a monster finishes waiting and advances to the next node
 
+
+-----------------------------
+
+
+<img src="https://github.com/user-attachments/assets/9a9603f0-a1cb-4547-98e6-f6bdb125d33d" width="500">
+
+The monster is trying to get to PathNode_6 but will be blocked by the pink brush.<br>
+Placing PathNodes around the brush allows the monster to navigate around
+
