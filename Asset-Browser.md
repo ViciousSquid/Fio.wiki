@@ -8,6 +8,8 @@
 * **TILE**: Tiles a texture across all selected brush faces
 * **FACE**: Apply texture to an individual brush face
 
+Apply NODRAW to a brush/face and rendering will be skipped during Play Mode
+
 --------------------
 
 
