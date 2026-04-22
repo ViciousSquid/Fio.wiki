@@ -10,6 +10,10 @@
 
 Apply NODRAW to a brush/face and rendering will be skipped during Play Mode
 
+```
+Drop new texture folders into `assets/textures`
+```
+
 --------------------
 
 
@@ -18,5 +22,9 @@ Apply NODRAW to a brush/face and rendering will be skipped during Play Mode
 ### `Models tab` allows browsing and importing of some OBJ models
 
 * Wireframe render is displayed for all valid files in `assets/models` folder
+
+```
+Drop new texture folders into `assets/models`
+```
 
 
