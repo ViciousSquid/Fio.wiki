@@ -1,5 +1,6 @@
 ## Press CTRL-L to open the Logic Graph Editor
 
+
 ### Manage Inputs and Outputs (I/O) between game objects.
 
 #### * Mousewheel zooms in and out
