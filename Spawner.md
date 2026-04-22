@@ -28,7 +28,7 @@ Inputs:
 * `Spawn`: Spawn one entity at the target PathNode
 * `Enable`: Allow spawning
 * `Disable`: Prevent spawning
-* `SetTargetNode`: Change spawn location to a different PathNode [string]
+* `SetTargetNode`: Set spawn location to PathNode [string]
 
 
 Outputs:
