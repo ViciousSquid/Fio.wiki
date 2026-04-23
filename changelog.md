@@ -2,7 +2,6 @@
 
 
 * NEW: [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) and [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) entities
-* Stability and performance improvements
 * FIXED: `Preview Movement` button for doors/movers
 * Movers can move between [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes)
 * Teleporter brushes are fully working
