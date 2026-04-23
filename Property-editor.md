@@ -4,6 +4,10 @@
 
 ### Context-sensitive depending on what is selected
 
+----------------------
+
+### The I/O tab controls the [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System)
+
 
 ------------------------
 
