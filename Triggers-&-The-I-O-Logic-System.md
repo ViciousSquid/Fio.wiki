@@ -9,12 +9,7 @@ A trigger is an invisible volume of space (created by drawing a brush and checki
 
 ### How to Trigger a Brush or Entity
 
-There are three ways to wire entities together:
-
-#### Method 1: Quick Wire (2D View)
-
-1. Hold Ctrl and Left-Click + Drag from a Trigger brush to your target entity (like a Door or Light) in a 2D view.
-2. A visual connection line will appear.
+# Use the [property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) 'I/O' tab
 
 #### Method 2: The Logic Wizard
 
