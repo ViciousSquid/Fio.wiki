@@ -21,7 +21,7 @@ Drop new texture folders into `assets/textures`
 
 ### `Models tab` allows browsing and importing of some OBJ models
 
-## NOTE: Model support is in beta
+## NOTE: Model support is early alpha
 
 * Wireframe render is displayed for all valid files in `assets/models` folder
 
