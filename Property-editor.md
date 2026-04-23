@@ -9,5 +9,8 @@
 ### The I/O tab controls the [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System)
 
 
+`I/O Tab` wiki page is coming soon
+
+
 ------------------------
 
