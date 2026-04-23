@@ -12,6 +12,7 @@ For examples see `maps/Office_Corridor.json` and `maps/Simple_Map_Test_Extended.
 
 --------------------------
 
+* _All fields are optional except `Target Map`_<br><br>
 
 * `Delay` - wait (in seconds) before changing map
 * `Fade Time` - fade-out time before changing map
