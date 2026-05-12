@@ -22,6 +22,7 @@
 * `Dead`
 * `Non-hostile`
 
+Note: The `dead` flag does not reset when exiting Play Mode
 
 
 -------------------------------
