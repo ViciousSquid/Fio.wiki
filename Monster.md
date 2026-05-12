@@ -22,7 +22,7 @@
 * `Dead`
 * `Non-hostile`
 
-Note: The `dead` flag does not reset when exiting Play Mode
+Note: If a monster is killed in Play Mode, the `dead` flag will remain when returning to editor mode
 
 
 -------------------------------
