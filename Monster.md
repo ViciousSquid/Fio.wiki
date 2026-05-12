@@ -18,7 +18,7 @@
  ### Behaviour Flags
 
 * `Trigger` - Monster remains asleep until triggered
-* `Wake when sees player`
+* `Wake when sees player` (Default behaviour)
 * `Dead`
 * `Non-hostile`
 
