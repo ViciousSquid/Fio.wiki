@@ -1,6 +1,8 @@
 The spatial grid is a performance optimization tool used by the physics engine (defined in `engine/physics.py`). <br>
 It divides the 3D game world into a series of uniform mathematical buckets or "cells."
 
+The grid can be viewed (during Play Mode) using the [console](https://github.com/ViciousSquid/Fio/wiki/Debug-console) command: `sg`
+
 Instead of performing a "narrow-phase" collision check between every single object in the scene—which would be computationally expensive (O(N^2))—the engine uses the grid for a "broad-phase" check. It only calculates collisions for objects that occupy the same or adjacent grid cells.
 
 
