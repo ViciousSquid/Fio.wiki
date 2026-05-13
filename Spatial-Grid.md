@@ -9,4 +9,4 @@ Instead of performing a "narrow-phase" collision check between every single obje
 
 * **Dynamic Updates**: As entities move, they are removed from their old cell and registered into a new one. Toggling sg allows you to verify that these updates are happening correctly and that objects aren't "leaking" out of the partitioning system.
 
-* **Command Registration**: In editor/console_commands.py, the command is mapped to the toggle_spatial_grid method, which interacts directly with the Physics class.
+* **Command Registration**: In `editor/console_commands.py`, the command is mapped to the `toggle_spatial_grid` method, which interacts directly with the Physics class.
