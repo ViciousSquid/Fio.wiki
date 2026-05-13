@@ -28,5 +28,5 @@ Inputs:
 
 Outputs:
 
-* OnSoundFinished: Fired when the sound finishes playing
+* `OnSoundFinished`: Fired when the sound finishes playing
 
