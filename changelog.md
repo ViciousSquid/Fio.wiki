@@ -1,7 +1,7 @@
 
 ### v1.2.6.0
 
-* BETA: **World Portal** entity (Prey 2006 style) for Non-Euclidean shenanigans! 
+* BETA: **World [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)** entity (Prey 2006 style) for Non-Euclidean shenanigans! 
 * `Portal_Test.json` map to demonstrate new functionality
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
