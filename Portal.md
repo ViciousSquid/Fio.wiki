@@ -1,7 +1,7 @@
 
 #### World portal for non-Euclidean environmental design
 
-Inspired by _Humanhead Prey (2006) rather than Valve Portal_
+_Prey (2006) style_
 
 ```
 Introduced in Beta with version 1.2.6.0
