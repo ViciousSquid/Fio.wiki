@@ -6,6 +6,8 @@
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
 
+#### PreRelease due to Flickering HUD during Play mode
+
 ---------------------------
 
 
