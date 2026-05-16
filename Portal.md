@@ -1,0 +1,40 @@
+
+#### World portal for non-Euclidean environmental design
+```
+Introduced in Beta with version 1.2.6.0
+```
+<br>
+Portal A will show what Portal B sees (when linked via `Portal Target` field)<br>
+Create a link both ways to allow for two-way travel
+
+_**BUG:** Portal B does not show what Portal A sees (camera is one-way)_ <br> This will be fixed in a future build
+
+---------------------
+
+`Portal Target`: Name of the paired Portal entity
+
+`Width`: Aperture width in world units (default 128)
+
+`Height`: Aperture height in world units (default 256)
+
+`Rotation`: orientation
+
+`Active` - True/False - when False the portal acts as a solid wall
+
+`Color`: [r, g, b] 0-255 rim/glow tint (default white)
+
+----------------
+
+Inputs:
+
+* `Enable`: Sets active = True and fires OnActivate
+* `Disable`: Sets active = False and fires OnDeactivate
+* `Toggle`: Flips the active state
+
+
+Outputs:
+
+* `OnPlayerEnter`: Fired once per transit when the player passes through
+* `OnActivate`: Fired when the portal is enabled
+* `OnDeactivate`: Fired when the portal is disabled
+
