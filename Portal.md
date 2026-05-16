@@ -21,7 +21,7 @@ Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio
 
 `Height`: Aperture height in world units (default 256)
 
-`Rotation`: orientation
+`Rotation` (Angle): orientation
 
 `Active` - True/False - when False the portal acts as a solid wall
 
