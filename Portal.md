@@ -6,8 +6,10 @@ Introduced in Beta with version 1.2.6.0
 <br>
 Portal A will show what Portal B sees (when linked via `Portal Target` field)<br>
 Create a link both ways to allow for two-way travel
+<br>
+<br>
 
-_**BUG:** Portal B does not show what Portal A sees (camera is one-way)_ <br> This will be fixed in a future build
+_**BUG:** Portal B does not show what Portal A sees (camera is one-way)_ - This will be fixed in a future build
 
 ---------------------
 
