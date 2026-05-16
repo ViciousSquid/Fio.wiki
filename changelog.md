@@ -2,8 +2,9 @@
 ### v1.2.6.0
 
 * BETA: **World Portal** entity (Prey 2006 style) for Non-Euclidean shenanigans! 
-* `Portal_Test.json` map to demonstrate Portal usage
-* Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge 5x
+* `Portal_Test.json` map to demonstrate new functionality
+* Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
+* 2D view camera now updates during Play mode
 
 ---------------------------
 
@@ -32,7 +33,7 @@
 ### v1.2.5.0
 
 * NEW: [`PathNode`](https://github.com/ViciousSquid/Fio/wiki/PathNodes) entity for monster, movers and teleporters
-* NEW: `SpatialGrid` (_console command `sg`_)
+* NEW: [`SpatialGrid`](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) (_console command `sg`_)
 * NEW: `variant` per monster type
 * NEW: Real-time 2D view updates during Play Mode
 * NEW: `notarget` console command - player invisible to monsters
