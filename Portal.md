@@ -5,9 +5,10 @@ Introduced in Beta with version 1.2.6.0
 ```
 <br>
 Portal A will show what Portal B sees (when linked via `Portal Target` field)<br>
-Create a link both ways to allow for two-way travel
 <br>
-<br>
+use this to make endless corridors or similar confusing designs.<br>
+Height and width can be customised but make sure both portals are the same.
+<br><br>
 
 _**BUG:** Portal B does not show what Portal A sees (camera is one-way)_ - This will be fixed in a future build
 
