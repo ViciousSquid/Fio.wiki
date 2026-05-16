@@ -1,5 +1,8 @@
 
 #### World portal for non-Euclidean environmental design
+
+Humanhead Prey 2006 style rather than Valve Portal style
+
 ```
 Introduced in Beta with version 1.2.6.0
 ```
