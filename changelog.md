@@ -1,7 +1,7 @@
 
 ### v1.2.6.0
 
-* Work in progress: **World Portal** entity for Non-Euclidean shenanigans! (and `Portal_Test.json` map)
+* BETA: **World Portal** entity for Non-Euclidean shenanigans! (and `Portal_Test.json` map)
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge 5x
 * The 'customise sprites' button for monsters now allows custom 2D icons
 
