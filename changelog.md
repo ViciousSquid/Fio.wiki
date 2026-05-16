@@ -7,8 +7,7 @@
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
 * Increased performance during Play Mode on Adreno GPU
-
-#### PreRelease due to Flickering HUD during Play mode
+* Fixed HUD flickering on Adreno GPU
 
 ---------------------------
 
