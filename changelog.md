@@ -1,12 +1,10 @@
 
-### v1.2.6.0 | [Canary Branch](https://github.com/ViciousSquid/Fio/tree/Canary) (In development)
+### v1.2.6.0
 
 * NEW: **World Portal** entity for Non-Euclidean shenanigans! (and `Portal_Test.json` map)
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge 5x
 * The 'customise sprites' button for monsters now allows custom 2D icons
 
----------------------------
----------------------------
 ---------------------------
 
 
