@@ -2,7 +2,8 @@
 ### v1.2.6.0
 
 * BETA: **World [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)** entity (Prey 2006 style) for Non-Euclidean shenanigans! 
-* `Portal_Test.json` map to demonstrate new functionality
+* Portals can be attached to movers in the same way Lights can
+* `Portal_Test` and `Portal_Test_dynamic` maps to demonstrate new functionality
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
 
