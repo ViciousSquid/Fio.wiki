@@ -1,3 +1,13 @@
+
+### v1.2.6.0 | [Canary Branch](https://github.com/ViciousSquid/Fio/tree/Canary) (In development)
+
+* NEW: World Portals
+
+---------------------------
+---------------------------
+---------------------------
+
+
 ### v1.2.5.5 | MILESTONE 1
 
 
