@@ -5,8 +5,7 @@ Introduced in Beta with version 1.2.6.0
 ```
 <br>
 Portal A will show what Portal B sees (when linked via `Portal Target` field)<br>
-<br>
-use this to make endless corridors or similar confusing designs.<br>
+Portals act as doorways which the player can step through. Use this to make endless corridors or similar confusing designs.<br>
 Height and width can be customised but make sure both portals are the same.
 <br><br>
 
