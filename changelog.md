@@ -1,7 +1,7 @@
 
 ### v1.2.6.0 | [Canary Branch](https://github.com/ViciousSquid/Fio/tree/Canary) (In development)
 
-* NEW: World Portals [[?](https://github.com/ViciousSquid/Fio/wiki/Console-commands#portals-1260)]
+* NEW: World Portals and Portal_Test map
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge 5x
 * The 'customise sprites' button for monsters now allows custom 2D icons
 
