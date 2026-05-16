@@ -9,6 +9,8 @@ Portals act as doorways which the player can step through. Use this to make endl
 Height and width can be customised - Portals A and B should be the same.
 <br><br>
 
+Portal features are demonstrated in `maps/Portal_Test.json` and `maps/Portal_Test_dynamioc.json`
+
 _**BUG:** Portal B does not show what Portal A sees (camera is one-way)_ - This will be fixed in a future build
 
 Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#portals-1260)
