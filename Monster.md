@@ -45,3 +45,6 @@ Outputs:
 * `OnSeePlayer`: Fired when the monster sees the player
 * `OnLosePlayer`: Fired when the monster loses sight of the player
 
+
+see also: [Monster-related console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#monsters)
+
