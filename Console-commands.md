@@ -54,7 +54,7 @@ Note: Some commands are intentionally the same as in idtech/source
 * `portal_link` [name] [target] — Link an existing portal to another
 * `portal_color` [name] [R] [G] [B] — Set rim colour (0-255)
 * `portal_enable` [name] — Activate a portal
-* `portal_disable` [name — Deactivate a portal
+* `portal_disable` [name] — Deactivate a portal
 * `portal_delete` [name] [and_pair] — Remove portal(s)
 
 ### Debug
