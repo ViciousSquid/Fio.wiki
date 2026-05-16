@@ -1,7 +1,8 @@
 
 ### v1.2.6.0
 
-* BETA: **World Portal** entity for Non-Euclidean shenanigans! (and `Portal_Test.json` map)
+* BETA: **World Portal** entity (Prey 2006 style) for Non-Euclidean shenanigans! 
+* `Portal_Test.json` map to demonstrate Portal usage
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge 5x
 
 ---------------------------
