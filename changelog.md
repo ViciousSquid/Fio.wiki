@@ -158,7 +158,7 @@ _Hidden brushes have **zero** render calls_
 ```
 
 I remember waiting for hours to run BSP, VIS and RAD on a map, 
-Goal: brute-force frustum culling (every frame) with Snapdragon/Adreno 8CX
+Goal: brute-force it in real time using Snapdragon/Adreno 8CX
 
 
 ```
