@@ -12,6 +12,8 @@ Height and width can be customised but make sure both portals are the same.
 
 _**BUG:** Portal B does not show what Portal A sees (camera is one-way)_ - This will be fixed in a future build
 
+Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#portals-1260)
+
 ---------------------
 
 `Portal Target`: Name of the paired Portal entity
@@ -40,4 +42,6 @@ Outputs:
 * `OnPlayerEnter`: Fired once per transit when the player passes through
 * `OnActivate`: Fired when the portal is enabled
 * `OnDeactivate`: Fired when the portal is disabled
+
+
 
