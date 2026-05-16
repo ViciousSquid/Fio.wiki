@@ -1,7 +1,7 @@
 
 ### v1.2.6.0 | [Canary Branch](https://github.com/ViciousSquid/Fio/tree/Canary) (In development)
 
-* NEW: World Portals
+* NEW: World Portals [[?](https://github.com/ViciousSquid/Fio/wiki/Console-commands#portals-1260)]
 
 ---------------------------
 ---------------------------
