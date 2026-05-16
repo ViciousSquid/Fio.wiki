@@ -23,6 +23,9 @@ Analogous to Quake `entities` or Unreal `Actors`
 2. Right-Click on an empty grid space to open the context menu.
 3. Select the desired entity type from the list. It will snap to the grid at your cursor's location
 
+<img src="https://github.com/user-attachments/assets/4f6f0b7d-025a-41b2-83b8-653a4326d6d5" width="120">
+
+
 ### Available Entity Types
 
 * [PlayerStart](https://github.com/ViciousSquid/Fio/wiki/Player-Start): Defines where the player spawns when entering Play Mode
@@ -36,3 +39,4 @@ Analogous to Quake `entities` or Unreal `Actors`
 * [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) - reference points in 3D space
 * [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) - First-person camera that moves along a path (for cutscenes)
 * [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - An entity that can create other entities
+* [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) - Connected doorway/window through space
