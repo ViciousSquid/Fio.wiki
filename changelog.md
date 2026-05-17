@@ -10,7 +10,6 @@
 * `Portal_Test` and `Portal_Test_dynamic` maps to demonstrate new functionality
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
-* Increased performance during Play Mode on Adreno GPU
 * Fixed HUD flickering on Adreno GPU
 * Fixed mover distances decreasing by 'lip' value each cycle
 * Improved monster hit detection
