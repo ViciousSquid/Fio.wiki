@@ -1,5 +1,5 @@
 
-### v1.2.6.0
+### v1.2.6.0 | MILESTONE 2
 
 * NEW: Fullscreen mode (F12 during Play mode)
 * NEW: Levels and assets can be packaged into a `.fiopak` archive for sharing
