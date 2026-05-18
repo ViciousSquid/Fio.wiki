@@ -1,3 +1,8 @@
+### v1.2.7.0 | Canary Branch
+
+* NEW: **Deferred Renderer**<br>
+Hot-switch between FORWARD or DEFERRED at will
+---------------------------
 
 ### v1.2.6.0 | MILESTONE 2
 
