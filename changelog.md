@@ -9,6 +9,7 @@ Hot-switch between FORWARD or DEFERRED at will
 * NEW: Fullscreen mode (F12 during Play mode)
 * NEW: Levels and assets can be packaged into a `.fiopak` archive for sharing
 * NEW: File menu option "Play Game Package" for launching `.fiopack` archives
+* NEW: Toggle between Deferred and Forward renderers
 * NEW: `tools/fio_to_map.py` converts Fio .json levels to Quake/Valve 220 map format
 * BETA: **World [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)** entity _(Prey 2006 style)_ for Non-Euclidean level design
 * Portals can be attached to movers in the same way Lights can
