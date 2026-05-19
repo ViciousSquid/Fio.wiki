@@ -48,7 +48,7 @@ Note: Some commands are intentionally the same as in idtech/source
 * `setpos` / `teleport` x y z
 
 
-### Portals (1.2.6.0)
+### Portals
 * `portal_list` — List all portals and their links
 * `portal_create` [name1] [name2] [x y z] — Create a linked portal pair
 * `portal_link` [name] [target] — Link an existing portal to another
