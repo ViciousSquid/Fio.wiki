@@ -7,7 +7,7 @@
 * NEW: `tools/fio_to_map.py` converts Fio .json levels to Quake/Valve 220 map format
 * BETA: **World [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)** entity _(Prey 2006 style)_ for Non-Euclidean level design
 * Portals can be attached to movers in the same way Lights can
-* `Portal_Test` and `Portal_Test_dynamic` maps to demonstrate new functionality
+* `Portal_Test_X` maps to demonstrate new functionality
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
 * Fixed HUD flickering on Adreno GPU
