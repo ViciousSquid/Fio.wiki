@@ -20,17 +20,21 @@ Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio
 
 ---------------------
 
-`Portal Target`: Name of the paired Portal entity
+* `Active` - Portal starts active
+* `Angle` - Facing direction
+* `Color` - Portal Border R G B
+* `Height` - Aperture Height
+* `Parent Local Pos`
+* `Parent Local Yaw`
+* `Parent Mover`
+* `Parent Offset`
+* ****`Portal Target` - Name of Portal partner to link****
+* `Visible`
+* `Width` - Aperture Width
 
-`Width`: Aperture width in world units (default 128)
+> The following fields are automatically filled by the engine when a Portal is attached to a mover:
+> `Parent Local Pos` , `Parent Local Yaw` , `Parent Mover` , `Parent Offset`
 
-`Height`: Aperture height in world units (default 256)
-
-`Rotation` (Angle): orientation
-
-`Active` - True/False - when False the portal acts as a solid wall
-
-`Color`: [r, g, b] 0-255 rim/glow tint (default white)
 
 ----------------
 
