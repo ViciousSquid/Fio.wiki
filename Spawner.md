@@ -17,7 +17,9 @@ _Target this entity with a trigger or call it via the I/O system_
 `Max Spawn:` - Maximum number of times to spawn (0 = unlimited)
 
 
-
+```
+If a Target Node is not specified then the position of the Spawner will be used
+```
 
 
 -------------------------
