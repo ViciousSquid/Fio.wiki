@@ -1,3 +1,7 @@
+### v1.2.6.1
+
+* Fixed: LogicSpawner was not spawning Monsters
+
 ### v1.2.6.0 | MILESTONE 2
 
 * NEW: Fullscreen mode (F12 during Play mode)
