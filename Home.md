@@ -2,7 +2,7 @@
 
 <img src="https://github.com/user-attachments/assets/65cb6de0-45ba-4e96-b9e7-2e9a92aa910f" width="300">
 
-#### optimised for mobile processors _(developed on Snapdragon 8CX / OpenGL 3.3 Core Profile)_
+#### optimised for mobile processors _(developed on Snapdragon 8CX / Adreno / OpenGL 3.3 Core Profile)_
 
 
 --------------
