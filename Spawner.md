@@ -4,6 +4,8 @@ LogicSpawner
 
 #### This is an entity that can create other entities (even itself!)
 
+> See example map `Spawner_Test.json`
+
 ---------------------
 
 _Target this entity with a trigger or call it via the I/O system_
