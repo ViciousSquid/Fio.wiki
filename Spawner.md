@@ -12,9 +12,9 @@ _Target this entity with a trigger or call it via the I/O system_
 
 `Spawn Type:` - What to spawn 
 
-`Target Node:` - Where to spawn it ([PathNode](https://github.com/ViciousSquid/Fio/wiki/PathNodes))
+`Target Node:` (optional) - Where to spawn it ([PathNode](https://github.com/ViciousSquid/Fio/wiki/PathNodes))
 
-`Max Spawn:` - Maximum number of times to spawn
+`Max Spawn:` - Maximum number of times to spawn (0 = unlimited)
 
 
 
