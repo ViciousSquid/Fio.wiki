@@ -29,7 +29,7 @@ Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio
 * `Parent Mover`
 * `Parent Offset`
 * ****`Portal Target` - Name of Portal partner to link****
-* `Visible`
+* `Visible` - If false, Portal is invisible
 * `Width` - Aperture Width
 
 > The following fields are automatically filled by the engine when a Portal is attached to a mover:
