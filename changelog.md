@@ -1,6 +1,7 @@
 ### v1.2.6.2
 
 * Fixed a bug where .fiopak files sometimes became corrupted on export
+* Partial implementation of split-screen mode (coming soon)
 
 ---------------------------
 
