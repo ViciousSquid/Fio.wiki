@@ -1,7 +1,15 @@
+### v1.2.6.2
+
+* Fixed a bug where .fiopackages sometimes became corrupted on export
+
+---------------------------
+
 ### v1.2.6.1
 
 * Fixed: LogicSpawner was not spawning Monsters
 * Added `Spawner_Test` map
+
+---------------------------
 
 ### v1.2.6.0 | MILESTONE 2
 
