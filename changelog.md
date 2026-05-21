@@ -1,6 +1,6 @@
 ### v1.2.6.2
 
-* Fixed a bug where .fiopackages sometimes became corrupted on export
+* Fixed a bug where .fiopak files sometimes became corrupted on export
 
 ---------------------------
 
