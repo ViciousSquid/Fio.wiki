@@ -46,6 +46,7 @@ Note: Some commands are intentionally the same as in idtech/source
 * `notarget` — Toggle notarget (monsters ignore the player)
 * `physics` on/off/toggle
 * `setpos` / `teleport` x y z
+* `ss` - Toggle split-screen (in Play Mode)
 
 
 ### Portals
