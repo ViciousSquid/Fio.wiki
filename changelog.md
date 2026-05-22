@@ -1,7 +1,7 @@
 ### v1.2.6.3
 
 * NEW: Split-screen mode in Play Mode (console command `ss` or press F9)<br>
-_Cursor arrow keys or attached gamepad controls Player2_
+_Attached gamepad controls Player2_
 
 ---------------------------
 
