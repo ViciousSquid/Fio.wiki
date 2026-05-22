@@ -1,3 +1,9 @@
+### v1.2.6.3
+
+* NEW: Split-screen mode in Play Mode (console command `ss` or press F9)
+
+---------------------------
+
 ### v1.2.6.2
 
 * Fixed a bug where .fiopak files sometimes became corrupted on export
