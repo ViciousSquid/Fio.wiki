@@ -1,6 +1,7 @@
 ### v1.2.6.31
 
-* NEW: Procedural Liminal map generator (Tools Menu)
+* NEW: Procedural Liminal map generator (Tools Menu)<br>
+_Automatically makes playable maps with one click!_
 
 -------------------------
 
