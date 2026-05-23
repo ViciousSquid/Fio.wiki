@@ -30,7 +30,7 @@ Note: Some commands are intentionally the same as in idtech/source
 ### Visibility & Tint
 * `hide` [name] — Hide a brush or entity - _completely skipped by renderer_
 * `show` [name] — Show a hidden brush or entity
-* `tint` [name] [R] [G] [B] — Set tint colour (0-255) or '[clear](filter:clear)'
+* `tint` [name] [R G B] — Set tint colour (0-255) or '[clear](filter:clear)'
 ### Rendering
 * `r_list` — Show all current render settings
 * `r_wireframe` / `wireframe` — Toggle wireframe mode
@@ -38,7 +38,7 @@ Note: Some commands are intentionally the same as in idtech/source
 * `r_fog` / `fog` — Toggle volumetric fog
 * `r_lighting` / `lighting` — Toggle real-time lighting
 * `r_reloadshaders` — Hot-reload all shaders
-* r_clearcolor r g b — Set background colour
+* `r_clearcolor` [R G B] — Set background colour
 ### Movement & Physics
 * `noclip` — Toggle noclip
 * `god` — Toggle invincibility
