@@ -7,7 +7,7 @@ _Automatically makes playable maps with one click!_
 
 ### v1.2.6.30
 
-* NEW: Split-screen mode in Play Mode (console command `ss` or press F9)<br>
+* NEW: Split-screen during Play Mode (console command `ss` or press F9)<br>
 _Player 2 is controlled with the cursor keys or attached gamepad_
 
 ---------------------------
