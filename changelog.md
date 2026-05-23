@@ -1,7 +1,13 @@
-### v1.2.6.3
+### v1.2.6.31
+
+* NEW: Procedural Liminal map generator (Tools Menu)
+
+-------------------------
+
+### v1.2.6.30
 
 * NEW: Split-screen mode in Play Mode (console command `ss` or press F9)<br>
-_Attached gamepad controls Player2_
+_Player 2 is controlled with the cursor keys or attached gamepad_
 
 ---------------------------
 
