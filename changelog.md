@@ -1,13 +1,13 @@
 ### v1.2.6.31
 
-* NEW: Procedural Liminal map generator (Tools Menu)<br>
+* NEW: [Procedural Liminal map generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator) (Tools Menu)<br>
 _Automatically makes playable maps with one click!_
 
 -------------------------
 
 ### v1.2.6.30
 
-* NEW: Split-screen during Play Mode (console command `ss` or press F9)<br>
+* NEW: [Split-screen](https://github.com/ViciousSquid/Fio/wiki/Split%E2%80%90Screen) during Play Mode (console command `ss` or press F9)<br>
 _Player 2 is controlled with the cursor keys or attached gamepad_
 
 ---------------------------
