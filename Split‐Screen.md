@@ -1,6 +1,8 @@
 During Play mode, press F9 or use the console command `ss` to toggle Split-screen mode
 
-Player 2 is controlled via an attached gamepad or via the cursor arrow keys
+_Player 2 is controlled via the cursor arrow keys or an attached gamepad (via PyGame)_
+
+---------------------
 
 
 Current limitations:
