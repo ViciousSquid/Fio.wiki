@@ -26,7 +26,7 @@ Drop new texture folders into `assets/textures`
 * Wireframe render is displayed for all valid files in `assets/models` folder
 
 ```
-Drop new texture folders into `assets/models`
+Drop new models into `assets/models`
 ```
 
 
