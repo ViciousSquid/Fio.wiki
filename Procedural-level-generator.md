@@ -5,4 +5,4 @@
 
 Procedurally generates **fully-playable liminal spaces** with customisable size, rooms and monsters
 
-Completely unique every time the "Generate" button is clicked... Just click the PLAY button!
+Completely unique every time the "Generate" button is clicked... Just click the PLAY button to play!
