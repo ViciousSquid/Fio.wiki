@@ -9,4 +9,8 @@ Current limitations:
 
 * Pickups are global
 * Monsters only target player 1
-* Players are invisible to each other
+* Players are invisible to each other<br><br><br><br><br><br>
+
+
+
+_Thanks to StarlitWolf for suggesting this feature_
