@@ -14,7 +14,7 @@ Height and width can be customised - Portals A and B should be the same.
 
 * Portals can be attached to moving brushes and will move/rotate with them (see example maps below)
 
-> Portal features are demonstrated in `maps/Portal_Test.json` and `maps/Portal_Test_dynamic.json` <br>
+> `maps/Portal_Test.json` and `maps/Portal_Test_dynamic.json` <br>
 
 > _**BUG:** Portal B does not show what Portal A sees (camera is one-way)_ - This will be fixed in a future build<br>
 
