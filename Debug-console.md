@@ -13,7 +13,7 @@
 
 * Font size can be changed, copy-paste is supported and there is a filter button in the top right
 
-* Don't forget to switch to the console tab BEFORE entering play mode!
+* Debug console is always visible during Play Mode
 
 #### For a full list of console command [click here](https://github.com/ViciousSquid/Fio/wiki/Console-commands) or type **`help`** in the console
 
