@@ -8,6 +8,9 @@ This is a REQUIRED ENTITY for all levels
 
 -----------------------
 
-* Name
-* Type
-* Angle - currently does not work
+* `Name`
+* `Angle` - direction spawned player will face
+
+outputs:
+
+`onPlayerSapwn` - fires as soon as the player spawns
