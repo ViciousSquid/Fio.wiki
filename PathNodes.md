@@ -14,7 +14,7 @@ PathNodes appear as small orange cubes in the world with the following propertie
 
 * `Radius` - How close a monster tries to get to the Node (default 256u)
 
-* `Affects Type` - Node only affects monsters of this type: `human`, `flying` or `both`
+* `Affects Type` - Node only affects monsters of this type: `human`, `flying` or `both`<br> _(Movers ignore this)_
 
 * `Next Node` - If a monster/mover is following a path of nodes, this is the next one in the path
 
