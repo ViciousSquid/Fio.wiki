@@ -58,9 +58,6 @@ Common texture conventions:
 |---|---|
 | `default.png` | Standard visible surface |
 | `nodraw.jpg` | Invisible/non-rendered surface |
-| `trigger.png` | Trigger volume visualisation |
-| `water.png` | Water surface |
-| `glass.png` | Transparent/refractive surface |
 
 ---
 
@@ -128,7 +125,6 @@ Entities represent gameplay objects, logic systems, lights, monsters, pickups, a
 | `monster` | AI enemy |
 | `levelchanger` | Loads another map |
 | `portal` | Linked teleport/portal system |
-| `trigger` | Scripted trigger volume |
 
 ---
 
@@ -206,7 +202,7 @@ Positions are stored in world units as floating point values.
 |---|---|
 | `1` | One engine unit |
 | `64` | Typical wall thickness |
-| `128` | Standard room height |
+| `128` | Player/Human enemy height |
 | `256+` | Large structures |
 
 ---
