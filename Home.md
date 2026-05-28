@@ -25,3 +25,5 @@
 ### [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) - Settings & Flags
 
 ### [System Monitor ](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon))- Frame times & frustum culling
+
+### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - plain UTF-8 JSON files with custom structure
