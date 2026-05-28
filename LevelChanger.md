@@ -18,7 +18,10 @@ Can be activated via a [trigger or the I/O system](https://github.com/ViciousSqu
 * `Fade Time` - fade-out time before changing map
 * `Radius` - unused
 * `Show Radius` - unused
-* `Target Map` - filename of the map to load (Example: `simple_map_test`)  -- no extension
+* `Target Map` - filename of the map to load (Example: `maps/simple_map_test.json`)
+
+* Usable - If checked, player can press E to "use" the Levelchanger
+otherwise it must be triggered via I/O or a trigger
 
 
 -----------------------
