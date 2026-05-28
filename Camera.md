@@ -7,7 +7,7 @@ Takes control away from the player, returns it when stopped
 
 ---------------------
 
-`Path Target:` PathNode to start at
+`Path Target:` [PathNode](https://github.com/ViciousSquid/Fio/wiki/PathNodes) to start at
 
 `Speed:` camera movement speed
 
