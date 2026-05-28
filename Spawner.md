@@ -29,7 +29,7 @@ If a Target Node is not specified then the position of the Spawner will be used
 
 Inputs:
 
-* `Spawn`: Spawn one entity at the target PathNode
+* `Spawn`: Spawn one entity
 * `Enable`: Allow spawning
 * `Disable`: Prevent spawning
 * `SetTargetNode`: Set spawn location to PathNode [string]
