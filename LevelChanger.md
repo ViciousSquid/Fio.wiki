@@ -20,7 +20,7 @@ Can be activated via a [trigger or the I/O system](https://github.com/ViciousSqu
 * `Show Radius` - unused
 * `Target Map` - filename of the map to load (Example: `maps/simple_map_test.json`)
 
-* Usable - If checked, player can press E to "use" the Levelchanger
+* `Usable` - If checked, player can press E to "use" the Levelchanger
 otherwise it must be triggered via I/O or a trigger
 
 
