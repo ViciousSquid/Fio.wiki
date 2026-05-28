@@ -10,7 +10,7 @@ Completely unique every time the "Generate" button is clicked... Just click the 
 
 ----
 
-### The CLI version (`tools/procedural_map_gen.py`) runs without a GUI and saves the map directly.
+#### The CLI version (`tools/procedural_map_gen.py`) runs without a GUI and saves the map directly.
 
 Basic example:
 
