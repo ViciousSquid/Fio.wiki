@@ -1,5 +1,6 @@
 ### v1.2.6.50
 
+* `Fiopak` import and export is now fully working
 * Improved performance of property editor
 * Small bug fixes and code cleanup
 * UI and UX improvements
