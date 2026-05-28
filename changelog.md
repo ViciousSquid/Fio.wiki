@@ -1,6 +1,7 @@
 ### v1.2.6.50
 
 * `Fiopak` import and export is now fully working
+* Added Terrain Editor to Tools menu
 * Improved performance of property editor
 * Small bug fixes and code cleanup
 * UI and UX improvements
