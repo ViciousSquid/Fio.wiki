@@ -11,6 +11,11 @@ This is a REQUIRED ENTITY for all levels
 * `Name`
 * `Angle` - direction spawned player will face
 
+
+inputs:
+
+This entity has NO inputs
+
 outputs:
 
 `onPlayerSapwn` - fires as soon as the player spawns
