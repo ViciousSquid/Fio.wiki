@@ -1,4 +1,4 @@
-### v1.2.6.50
+### v1.2.6.50 | MILESTONE 3
 
 * `Fiopak` import and export is now fully working
 * Added Terrain Editor to Tools menu
