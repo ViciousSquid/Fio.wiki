@@ -1,3 +1,11 @@
+### v1.2.6.50
+
+* Improved performance of property editor
+* Small bug fixes and code cleanup
+* UI and UX improvements
+
+-----------
+
 ### v1.2.6.31
 
 * NEW: [Procedural Liminal map generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator) (Tools Menu)<br>
