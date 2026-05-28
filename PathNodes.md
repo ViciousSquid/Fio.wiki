@@ -28,17 +28,17 @@ PathNodes appear as small orange cubes in the world with the following propertie
 
 Inputs:
 
-* * Enable: Allow monsters to patrol to this node
-* * Disable: Prevent monsters from patrolling to this node
-* * Toggle: Toggle whether this node accepts patrolling monsters
+* `Enable`: Allow monsters to patrol to this node
+* `Disable`: Prevent monsters from patrolling to this node
+* `Toggle`: Toggle whether this node accepts patrolling monsters
 
 
 Outputs:
 
-* * OnMonsterArrived: Fired when a patrolling monster enters this node's radius
-* * OnMonsterLeft: Fired when a patrolling monster leaves this node's radius
-* * OnWaitStart: Fired when a monster begins waiting at this node
-* * OnWaitEnd: Fired when a monster finishes waiting and advances to the next node
+* `OnMonsterArrived`: Fired when a patrolling monster enters this node's radius
+* `OnMonsterLeft`: Fired when a patrolling monster leaves this node's radius
+* `OnWaitStart`: Fired when a monster begins waiting at this node
+* `OnWaitEnd`: Fired when a monster finishes waiting and advances to the next node
 
 
 -----------------------------
