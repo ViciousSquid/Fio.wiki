@@ -255,8 +255,8 @@ Positions are stored in world units as floating point values.
 ------------------
 
 #### Version history
-v1 – _v0.16 onwards_ - original format, no I/O connections, legacy target property.
+v1 –  original format, no I/O connections, legacy target property.
 
-v2 – _v1.1.0.0 onwards_ -introduced io_connections and per‑entity id.
+v2 – introduced `io_connections` and per‑entity id.
 
-v3 – _v1.2.2.0 onwards_ -added `logic_graph`, `lightmap_scene_hash`, `terrain and portal properties`, `shader` brush fields.
+v3 – added `logic_graph`, `lightmap_scene_hash`, `terrain and portal properties`, `shader` brush fields.
