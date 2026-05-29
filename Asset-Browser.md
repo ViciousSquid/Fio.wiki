@@ -29,4 +29,11 @@ Drop new texture folders into `assets/textures`
 Drop new models into `assets/models`
 ```
 
+--------------------
+
+### `Maps tab`
+
+Shows all maps in the /maps folder. Double click to load a map.
+
+Can be switched to ['Packages'](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) - Double click to launch a package
 
