@@ -35,4 +35,8 @@ AI pathfinding keeps monsters a minimum distance of `100` units away from walls 
 | `MONSTER_TERMINAL_VEL` | `-500.0` | $\text{units/sec}$ | Absolute downward velocity cap for active monsters. |
 | `MONSTER_DEAD_FALL_SPEED`| `300.0` | $\text{units/sec}$ | Constant rate at which a monster sprite drops to the ground upon death. |
 
-Note on Signs: The player physics uses a positive number and subtracts gravity (`-GRAVITY`), while the monster physics uses a negative number and adds gravity (`+GRAVITY`). Both pull entities downward at different math steps.
+Note on Signs: The player physics uses a positive number and subtracts gravity (`-GRAVITY`), while the monster physics uses a negative number and adds gravity (`+GRAVITY`). Both pull entities downward at different math steps:
+
+* `player.py` handles user input and immediate physics.
+
+* `monster_ai.py` (with constants in `monster_constants.py`) handles behaviour trees, vision checks, state machines, and a light weight physics wrapper.
