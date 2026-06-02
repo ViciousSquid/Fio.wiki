@@ -18,8 +18,8 @@ The map geometry and placement tools are built around standard grid cells known 
 
 > NOTE: Individual dimensions can be customized within the editor
 
-`human` type: 192 units (default)
-`flying` type: 160 units (default)
+* `human` type: 192 units (default)
+* `flying` type: 160 units (default)
 
 AI pathfinding keeps monsters a minimum distance of `100` units away from walls to prevent clipping issues.
 
