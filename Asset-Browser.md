@@ -1,12 +1,15 @@
 
 
-<img src="https://github.com/user-attachments/assets/a7f0bf69-2223-4f8a-b09a-f113fd7cd453" width="500">
+
+<img src="https://github.com/user-attachments/assets/e704ad61-8b03-4a9d-ace3-a96146ac9a44" width="500">
+
+
 
 ### `Textures tab` allows selecting and applying textures to entire brushes or individual faces
 
+* **FACE**: Apply texture to an individual brush face
 * **FIT**: Stretches a texture to fit all selected brush faces
 * **TILE**: Tiles a texture across all selected brush faces
-* **FACE**: Apply texture to an individual brush face
 
 Apply NODRAW to a brush/face and rendering will be skipped during Play Mode
 
@@ -30,6 +33,9 @@ Drop new models into `assets/models`
 ```
 
 --------------------
+
+
+<img src="https://github.com/user-attachments/assets/3ecabc99-2b3f-46ac-b06e-3d3ff670db81" width="350">
 
 ### `Maps tab`
 
