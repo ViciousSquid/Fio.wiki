@@ -28,6 +28,4 @@
 
 ### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
 
-### [Engine Scale, Dimensions & Physics](https://github.com/ViciousSquid/Fio/wiki/Engine-Scale,-Dimensions-&-Physics) - World units
-
 #### Current [Limitations](https://github.com/ViciousSquid/Fio/wiki/Limitations) - What doesn't work yet
