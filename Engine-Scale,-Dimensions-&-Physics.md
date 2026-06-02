@@ -2,7 +2,7 @@
 
 **1 Fio world unit is equal to 1 inch**
 
-The map geometry and placement tools are built around standard grid cells known as **Tiles**.
+The map geometry and placement tools are built around standard grid cells known as **Tiles** defined in `engine/constants.py` :
 
 ### `TILE_SIZE` = `64 world units` (64 inches / 5.4 feet)
 <br><br>
