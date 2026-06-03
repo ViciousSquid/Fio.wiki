@@ -39,7 +39,9 @@ This page covers the absolute basics of navigating the viewport and managing you
 
 # Toolbar
 
-<img src="https://github.com/user-attachments/assets/4bd7e619-cf73-4b0a-a7ae-429c294d0700" width="800">
+<img src="https://github.com/user-attachments/assets/718a6f7c-38b3-4957-8944-39bcdde6998a" width="800">
+
+
 
 
 ## 1. Room<br>
@@ -60,14 +62,15 @@ Subtract the selected brush from any brushes that touch it (CSG subtraction)
 ## 6. Tint<br>
 Apply a tint to the selected brush
 
-## 7. Terrain<br>
-Open the Terrain Editor
+## 7. Tools menu<br>
+* Visual Scripting Wizards
+* Logic Validator
+* Terrain Generator
+* Procedural level generator
 
-## 8. Asset Browser<br>
-Show/Hide the [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser)
 
-## 9. 3D Grid<br>
+## 8. 3D Grid<br>
 Show/Hide the 3D Grid
 
-## 10. PLAY<br>
+## 9. PLAY<br>
 Launch into Play Mode
