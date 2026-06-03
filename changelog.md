@@ -48,7 +48,7 @@ _Player 2 is controlled with the cursor keys or attached gamepad_
 * NEW: `tools/fio_to_map.py` converts Fio .json levels to Quake/Valve 220 map format
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
-* Fixed HUD flickering on Adreno GPU
+* Fixed HUD flickering on Adreno GPU with dual monitors
 * Fixed mover distances decreasing by 'lip' value each cycle
 * Improved monster hit detection
 ---------------------------
