@@ -1,6 +1,8 @@
 <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/5bee9c20-a701-4d9a-b860-a3a6381a4e79" />Speaker
 
 #### An audio source in the world
+
+> See example map `speaker_test.json`
 --------------
 
 
