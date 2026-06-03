@@ -12,3 +12,10 @@ Instead of performing a "narrow-phase" collision check between every single obje
 * **Dynamic Updates**: As entities move, they are removed from their old cell and registered into a new one. Toggling sg allows you to verify that these updates are happening correctly and that objects aren't "leaking" out of the partitioning system.
 
 * **Command Registration**: In `editor/console_commands.py`, the command is mapped to the `toggle_spatial_grid` method, which interacts directly with the Physics class.
+<br>
+
+### The default grid size is 512.
+
+- **Increasing it** will lower memory usage and speed up map loading, but it will degrade collision performance by crowding too many objects into the same cell, forcing the engine to check irrelevant brushes.
+
+- **Decreasing it** will optimize short-range collision queries by narrowing down candidate brushes, but it will increase memory footprint, slow down map loading, and create more processing overhead for line-of-sight raycasts.
