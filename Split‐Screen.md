@@ -1,8 +1,11 @@
 During Play mode, press F9 or use the console command `ss` to toggle Split-screen mode
 
+> Example: Enter Play Mode, then F12 to enter Full-screen and then F9 to enter split-screen
+
+
 _Player 2 is controlled via the cursor arrow keys or an attached gamepad (via PyGame)_
 
-> Sensitivity is adjusted via File Menu > Settings > Split-Screen
+> Sensitivity is adjusted via File Menu > Settings > Split-Screen<br>
 
 ---------------------
 
