@@ -5,6 +5,8 @@ Defines where the player spawns when entering Play Mode (F5).
 
 This is a REQUIRED ENTITY for all levels
 
+> BUG: Player sometimes for no reason, on some maps, spawns facing opposite the `angle` direction (180 degree rotation)
+
 
 -----------------------
 
