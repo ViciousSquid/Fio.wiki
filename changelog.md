@@ -1,7 +1,7 @@
 ### v1.2.6.50 | MILESTONE 3
 
 * [`Fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) import and export is now fully working
-* Added Terrain Editor to Tools menu
+* New Tools menu
 * Improved Asset Browser with `Maps` tab
 * Improved performance of property editor
 * Bug fixes and code cleanup
