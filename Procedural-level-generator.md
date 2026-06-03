@@ -89,7 +89,7 @@ The generator uses a grid‑based room placement algorithm:
 
      - Player start point.
 
-     - Exit portal (level changer).
+     - Exit portal (level changer) - _(currently broken)_
 
       - Optional monsters (flying or humanoid).
 
