@@ -12,6 +12,7 @@ _Player 2 is controlled via the cursor arrow keys or an attached gamepad (via Py
 
 Current limitations:
 
+* Work in progress (proof of concept)
 * Pickups are global
 * Monsters only target player 1
 * Players are invisible to each other<br><br><br><br><br><br>
