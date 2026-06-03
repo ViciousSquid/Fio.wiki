@@ -17,3 +17,7 @@
 
 #### For a full list of console command [click here](https://github.com/ViciousSquid/Fio/wiki/Console-commands) or type **`help`** in the console
 
+-------------------------------
+
+The Properties tab switches to [Property Editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor)
+
