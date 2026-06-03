@@ -1,4 +1,5 @@
-# Map format v3
+#### `Version 3` (June 2026)
+
 
 V3 Fio Map files are stored in `.json` format containing two main sections:
 
