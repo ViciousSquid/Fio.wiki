@@ -8,6 +8,7 @@ Procedurally generates **fully-playable liminal spaces** with customisable size,
 Completely unique every time the "Generate" button is clicked... 
 
 - Click the PLAY button to play instantly
+<br>or<br>
 - Edit the map as you like (add/remove entities and brushes)
 
 
