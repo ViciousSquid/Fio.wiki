@@ -14,3 +14,4 @@
 
 ------------------------
 
+The `Debug Console` tab switches to [Debug Console](https://github.com/ViciousSquid/Fio/wiki/Debug-console)
