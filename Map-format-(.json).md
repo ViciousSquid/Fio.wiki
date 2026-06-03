@@ -3,8 +3,8 @@
 
 V3 Fio Map files are stored in `.json` format containing two main sections:
 
-- `brushes` — Constructive solid geometry (world geometry)
-- `things` — Gameplay entities and logic objects
+- [`brushes`](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) — Constructive solid geometry (world geometry)
+- [`things`](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) — Gameplay entities and logic objects
 
 ---
 
