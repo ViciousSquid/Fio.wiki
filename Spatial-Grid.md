@@ -1,5 +1,5 @@
 The spatial grid is a performance optimization tool used by the physics engine (defined in `engine/physics.py`). <br>
-It divides the 3D game world into a series of uniform mathematical buckets or "cells."
+It divides the 3D game world into a series of uniform "cells."
 
 The grid can be viewed (during Play Mode) using the [console](https://github.com/ViciousSquid/Fio/wiki/Debug-console) command: `sg`
 
@@ -14,8 +14,8 @@ Instead of performing a "narrow-phase" collision check between every single obje
 * **Command Registration**: In `editor/console_commands.py`, the command is mapped to the `toggle_spatial_grid` method, which interacts directly with the Physics class.
 <br>
 
-### The default grid size is 512.
+### The default grid size is 512
 
-- **Increasing it** will lower memory usage and speed up map loading, but it will degrade collision performance by crowding too many objects into the same cell, forcing the engine to check irrelevant brushes.
+- **Increasing it** _(e.g., 1024 or 2048)_ will lower memory usage and speed up map loading, but it will degrade collision performance by crowding too many objects into the same cell, forcing the engine to check irrelevant brushes.
 
-- **Decreasing it** will optimize short-range collision queries by narrowing down candidate brushes, but it will increase memory footprint, slow down map loading, and create more processing overhead for line-of-sight raycasts.
+- **Decreasing it** _(e.g., 128 or 256)_ will optimize short-range collision queries by narrowing down candidate brushes, but it will increase memory footprint, slow down map loading, and create more processing overhead for line-of-sight raycasts.
