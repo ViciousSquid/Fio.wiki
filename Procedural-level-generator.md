@@ -5,7 +5,10 @@
 
 Procedurally generates **fully-playable liminal spaces** with customisable size, rooms and monsters
 
-Completely unique every time the "Generate" button is clicked... Just click the PLAY button to play!
+Completely unique every time the "Generate" button is clicked... 
+
+- Click the PLAY button to play instantly
+- Edit the map as you like (add/remove entities and brushes)
 
 
 ----
