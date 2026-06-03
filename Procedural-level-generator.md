@@ -21,7 +21,7 @@ python tools/procedural_map_gen.py -o my_map.json --size large --room-count 18
 ```
 All options:
 
-```python
+```
 usage: procedural_map_gen.py -o OUTPUT [options]
 
 Required:
