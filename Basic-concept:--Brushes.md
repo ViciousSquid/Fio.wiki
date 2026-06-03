@@ -3,6 +3,7 @@
 Brushes are the fundamental building blocks of a level. They are solid 3D rectangles used to build floors, walls, ceilings, and interactive volumes. 
 
 **All  Fio geometry is constructed from right-angled brushes**. _This makes collision maths (AABB) fast & easy._
+<br> Ramps/angled surfaces are not supported.
 
 ### Creating and Editing Brushes
 
