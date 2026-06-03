@@ -19,5 +19,5 @@
 
 -------------------------------
 
-The Properties tab switches to [Property Editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor)
+The `Properties` tab switches to [Property Editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor)
 
