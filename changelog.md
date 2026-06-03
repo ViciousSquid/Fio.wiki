@@ -40,12 +40,12 @@ _Player 2 is controlled with the cursor keys or attached gamepad_
 
 ### v1.2.6.0 | MILESTONE 2
 
-* NEW: Fullscreen mode (F12 during Play mode)
-* NEW: Levels and assets can be packaged into a `.fiopak` archive for sharing
-* NEW: "Play Game Package" for launching `.fiopak` archives
-* NEW: `tools/fio_to_map.py` converts Fio .json levels to Quake/Valve 220 map format
 * BETA: **World [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)** entity _(Prey 2006 style)_ for Non-Euclidean level design
 * `Portal_Test` maps to demonstrate new functionality
+* NEW: Fullscreen mode (F12 during Play mode)
+* NEW: Levels and assets can be packaged into a [`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) archive for sharing
+* NEW: "Play Game Package" for launching `.fiopak` archives
+* NEW: `tools/fio_to_map.py` converts Fio .json levels to Quake/Valve 220 map format
 * Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
 * 2D view camera now updates during Play mode
 * Fixed HUD flickering on Adreno GPU
