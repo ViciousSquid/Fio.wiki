@@ -12,6 +12,33 @@ Completely unique every time the "Generate" button is clicked...
 - Edit the map as you like (add/remove entities and brushes)
 
 
+------
+
+
+### Algorithm overview:
+
+The generator uses a grid‑based room placement algorithm:
+
+1. Divide the world into cells of size 64×64 units.
+
+2. Randomly place rectangular rooms of varying sizes.
+
+3. Connect rooms using A* pathfinding with optional waypoints and dead‑ends.
+
+4. Build geometry brushes (walls, floors, ceilings, corner pillars) with nodraw optimisation.
+
+5. Populate the map with:
+
+     - Ambient lights in each room.
+
+     - Player start point.
+
+     - Exit portal (level changer) - _(currently broken)_
+
+      - Optional monsters (flying or humanoid).
+
+      - Optional health pickups (placed away from monsters).
+
 ----
 
 #### The CLI version (`tools/procedural_map_gen.py`) runs without a GUI and saves the map directly.
@@ -71,30 +98,6 @@ python tools/procedural_map_gen.py -o map_seed123.json \
     --seed 123
 ```
 
+------------
+
 Information on the structure of map files is available on the [map format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) page
-
-------
-
-### Algorithm overview:
-
-The generator uses a grid‑based room placement algorithm:
-
-1. Divide the world into cells of size 64×64 units.
-
-2. Randomly place rectangular rooms of varying sizes.
-
-3. Connect rooms using A* pathfinding with optional waypoints and dead‑ends.
-
-4. Build geometry brushes (walls, floors, ceilings, corner pillars) with nodraw optimisation.
-
-5. Populate the map with:
-
-     - Ambient lights in each room.
-
-     - Player start point.
-
-     - Exit portal (level changer) - _(currently broken)_
-
-      - Optional monsters (flying or humanoid).
-
-      - Optional health pickups (placed away from monsters).
