@@ -6,7 +6,7 @@
 * Improved Asset Browser with `Maps` and `Packages` view
 * Improved performance of property editor
 * Bug fixes and code cleanup
-* OBJ model loader improvements
+* OBJ loader improvements
 
 -----------
 
