@@ -6,6 +6,7 @@ Created by **Right Clicking in the 2D view** and selecting `Nodes > PathNode`
 * Used by Monsters as `waypoints` to navigate through the world
 * Used by moving brushes as 'coordinates' to move to/between
 * Used by teleporters as a destination<br><br>
+* Used by the cutscene Camera entity
 
 
 PathNodes appear as small orange cubes in the world with the following properties: <br> <br>
