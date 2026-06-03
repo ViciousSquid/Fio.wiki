@@ -5,6 +5,8 @@ Brushes are the fundamental building blocks of a level. They are solid 3D rectan
 **All  Fio geometry is constructed from right-angled brushes**. _This makes collision maths (AABB) fast & easy._
 <br> Ramps/angled surfaces are not supported.
 
+> NOTE: STEPS are supported, see example maps `Simple_Map_Test_Extended.json` and `Maze.json` 
+
 ### Creating and Editing Brushes
 
 1. Drawing: In any 2D view (Top, Front, or Side), simply Left-Click and Drag in an empty space to draw a new brush
