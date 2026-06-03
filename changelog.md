@@ -4,7 +4,8 @@
 * Added Terrain Editor to Tools menu
 * Improved Asset Browser with `Maps` tab
 * Improved performance of property editor
-* Small bug fixes and code cleanup
+* Bug fixes and code cleanup
+* OBJ model loader improvements
 * UI and UX improvements
 
 -----------
