@@ -22,21 +22,14 @@ Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio
 
 ---------------------
 
-* `Active` - Portal starts active
-* `Angle` - Facing direction
-* `Color` - Portal Border R G B
-* `Height` - Aperture Height
-* `Width` - Aperture Width
-* `Parent Local Pos`
-* `Parent Local Yaw`
-* `Parent Mover`
-* `Parent Offset`
-* ****`Portal Target` - Name of Portal partner to link****
-* `Visible` - If false, Portal is invisible
-
-
-> The following fields are automatically filled by the engine when a Portal is attached to a mover:
-> `Parent Local Pos` , `Parent Local Yaw` , `Parent Mover` , `Parent Offset`
+* `Attach to mover`
+* `Portal Target`
+* `Active`
+* `Angle`
+* `Color`
+* `Height`
+* `Visible`
+* `Width`
 
 
 ----------------
