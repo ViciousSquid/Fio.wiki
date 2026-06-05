@@ -1,4 +1,5 @@
 > **Scope:** `engine/renderer_core.py`, `engine/renderer_F.py`, `editor/qt_game_view.py`
+
 > **OpenGL target:** 3.3 Core Profile · **Platform baseline:** Snapdragon 8CX / Adreno
 
 ---
