@@ -28,8 +28,6 @@
 
 ### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
 
------------
-
-### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) - Architecture, Threading and Back-ends
+### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) - Architecture
 
 ### Current [Limitations](https://github.com/ViciousSquid/Fio/wiki/Limitations) - What doesn't work yet
