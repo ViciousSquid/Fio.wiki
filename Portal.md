@@ -14,7 +14,7 @@ Height and width can be customised
 
 * Portals can be attached to moving brushes and will move/rotate with them (see example maps below)
 
-> `maps/Portal_Test.json` and `maps/Portal_Test_dynamic.json` <br>
+> `maps/Portal_Test.json` , `maps/Portal_Test_dynamic.json` and `maps/Portal_Test_dynamic2.json` <br>
 
 
 Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#portals-1260)
