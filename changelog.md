@@ -5,9 +5,9 @@
 * Optimised Renderer _(improved batching to optimise drawcalls)_
 * Selecting `<None>` as shader type will now properly revert a brush
 * Fixed an issue where the Play button could show wrong state
-* Monster AI improved and **runs in separate thread**
-* Increased size of monster hitboxes
-* Flying monsters shoot projectiles
+* Monster AI improved and **runs in separate thread**:
+  * Increased size of monster hitboxes
+  * Flying monsters shoot projectiles
 * Improved Asset and Model Browsing with `☰` button
 * Improved Property editor (faster)
 * Enhanced 2D view with labels
