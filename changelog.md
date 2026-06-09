@@ -8,6 +8,7 @@
 * Monster AI improved and **runs in separate thread**:
   * Increased size of monster hitboxes
   * Flying monsters shoot projectiles
+  * Monsters will sometimes move towards gunfire
 * Improved Asset and Model Browsing with `☰` button
 * Improved Property editor (faster)
 * Enhanced 2D view with labels
