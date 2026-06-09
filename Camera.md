@@ -5,6 +5,8 @@ LogicCamera
 #### First-person camera that moves along a path (for cutscenes)
 Takes control away from the player, returns it when stopped
 
+> See example map: maps/Maze.json
+
 ---------------------
 
 `Path Target:` [PathNode](https://github.com/ViciousSquid/Fio/wiki/PathNodes) to start at
