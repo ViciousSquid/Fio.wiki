@@ -9,7 +9,7 @@
 * Improved Asset and Model Browsing with `☰` button
 * Improved Property editor (faster)
 * Enhanced 2D view with labels
-* Improved procedural level generator
+* Improved procedural level generator algorithm
 * "Save layout" , "Restore layout", "Reset layout"
 * Taskbar and Dock icons for Mac/Windows binaries
 * GLB support
