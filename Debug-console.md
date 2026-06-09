@@ -1,4 +1,4 @@
-<img src="https://github.com/user-attachments/assets/86e1932d-bbda-49bc-b342-ecf08d436d15" width="700">
+<img src="https://github.com/user-attachments/assets/86e1932d-bbda-49bc-b342-ecf08d436d15" width="800">
 
 #### The console displays outputs from the I/O system
 
