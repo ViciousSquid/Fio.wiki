@@ -11,6 +11,7 @@
 * Improved Property editor (faster)
 * Enhanced 2D view with labels
 * Improved procedural level generator
+* "Save layout" , "Restore layout", "Reset layout"
 * GLB support
 
 
