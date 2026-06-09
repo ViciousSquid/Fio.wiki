@@ -13,8 +13,10 @@
 
  ### AI
 
-* `Sight` - How far monster can see (click the eye to preview)
-
+* `Range` - Range of monster senses (sight and hearing)
+* `Can hear gunfire` - Will investigate gunshots within range
+* `Team` - Monsters on different teams are enemies and will infight
+* `Patrol` - Monster follows a path whilst remaining alert
  ### Behaviour Flags
 
 * `Trigger` - Monster remains asleep until triggered
