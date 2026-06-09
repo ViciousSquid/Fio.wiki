@@ -24,8 +24,6 @@ Inputs:
 * `Show`: Show the light
 * `Hide`: Hide the light
 * `ToggleVisibility`: Toggle visibility
-* `SetTint`: Set tint color [color] _(RGB 255 255 255)_
-* `ClearTint`: Remove tint override
 
 
 Outputs:
