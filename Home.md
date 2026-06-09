@@ -16,13 +16,19 @@
 
 ### [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) - make stuff happen in a level
 
+## UI:
+
 ### [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) - Visual Scripting system
 
 ### [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser) - Textures and Models
 
 ### [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) - Settings & Flags
 
+### [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) - Lists everything in a level
+
 ### [System Monitor ](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon))- Frame times & frustum culling
+
+## Technical:
 
 ### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
 
