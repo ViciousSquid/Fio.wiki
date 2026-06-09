@@ -1,7 +1,7 @@
 ### v1.3.0.0 | MILESTONE 4
 
 * NEW: [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) Tool
-* Now using PyGame for audio and gamepad
+* PyGame now handles audio and gamepad
 * Optimised Renderer _(improved batching to optimise drawcalls)_
 * Selecting `<None>` as shader type will now properly revert a brush
 * Fixed an issue where the Play button could show wrong state
