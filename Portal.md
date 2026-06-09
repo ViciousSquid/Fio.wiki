@@ -1,7 +1,6 @@
 
-#### World portal for non-Euclidean environmental design
+#### World portal for non-Euclidean environmental design -  _Inspired by Prey (2006)_
 
-Brute-force stencil implementation without a PVS  -- _Inspired by Prey (2006)_
 
 > # Buggy: Still in development
 
