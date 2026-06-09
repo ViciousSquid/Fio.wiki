@@ -1,4 +1,4 @@
-### A tree view of all [brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) + entities [(things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things))
+### A tree view of all [brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) + [entities (things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things))
 <img width="169" height="568" alt="image" src="https://github.com/user-attachments/assets/0dfad4c8-d0e1-4f52-a8c5-d9835e973bd3" />
 
 <br>
