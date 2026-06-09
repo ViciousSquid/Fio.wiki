@@ -8,30 +8,30 @@
 
 
 
-### [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) - Begin here
+#### [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) - Begin here
 
-### [Basic-concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) - the fundamental building blocks of a level
+#### [Basic-concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) - the fundamental building blocks of a level
 
-### [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) - Monsters, Weapons, Lights & Speakers
+#### [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) - Monsters, Weapons, Lights & Speakers
 
-### [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) - make stuff happen in a level
+#### [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) - make stuff happen in a level
 
 ## UI:
 
-### [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) - Visual Scripting system
+#### [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) - Visual Scripting system
 
-### [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser) - Textures and Models
+#### [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser) - Textures and Models
 
-### [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) - Settings & Flags
+#### [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) - Settings & Flags
 
-### [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) - Lists everything in a level
+#### [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) - Tree view of all brushes + entities
 
-### [System Monitor ](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon))- Frame times & frustum culling
+#### [System Monitor ](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon))- Frame times & frustum culling
 
 ## Technical:
 
-### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
+#### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
 
-### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) - Architecture
+#### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) - Architecture
 
-### Current [Limitations](https://github.com/ViciousSquid/Fio/wiki/Limitations) - What doesn't work yet
+#### Current [Limitations](https://github.com/ViciousSquid/Fio/wiki/Limitations)
