@@ -22,9 +22,9 @@ Drop new texture folders into `assets/textures`
 
 <img src="https://github.com/user-attachments/assets/fd4ea706-55bb-4122-a020-b0554e5a3bc3" width="350">
 
-### `Models tab` allows browsing and importing of some OBJ models
+### `Models tab` allows browsing and importing of (some) OBJ/GLB models
 
-## NOTE: Model support is early alpha
+## NOTE: Model support is still under development
 
 * Wireframe render is displayed for all valid files in `assets/models` folder
 
