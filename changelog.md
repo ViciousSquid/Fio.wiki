@@ -12,6 +12,7 @@
 * Improved procedural level generator algorithm
 * "Save layout" , "Restore layout", "Reset layout"
 * Taskbar and Dock icons for Mac/Windows binaries
+* Fixed a bug causing CSG subtractions to fail
 * GLB support
 
 
