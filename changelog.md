@@ -1,4 +1,4 @@
-### v1.3.0 | MILESTONE 4
+### v1.3.0.0 | MILESTONE 4
 
 * NEW: [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) Tool
 * Optimised Renderer _(improved batching to optimise drawcalls)_
