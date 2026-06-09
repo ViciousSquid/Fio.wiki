@@ -2,13 +2,11 @@
 
 <img src="https://github.com/user-attachments/assets/65cb6de0-45ba-4e96-b9e7-2e9a92aa910f" width="300">
 
-#### optimised for mobile processors _(developed on Snapdragon 8CX / Adreno / OpenGL 3.3 Core Profile)_
 
-
---------------
 #### Latest release is [1.3.0.0 M4](https://github.com/ViciousSquid/Fio/releases/tag/v1.3.0.0) for Windows, macOS and Linux | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
+<br>
 
---------------
+
 
 ### [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) - Begin here
 
