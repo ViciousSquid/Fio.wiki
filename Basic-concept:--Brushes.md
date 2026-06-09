@@ -27,3 +27,18 @@ In the Properties panel, a standard solid brush can be converted into interactiv
 * `Shader`: Apply special surface properties like Glass, Water, Fog and Glow (overbright)
 
 Brushes can be non-solid, invisible or both. They can be shown/hidden, deleted and/or change colour by being [triggered](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System)
+
+
+
+------------------
+### Brushes can accept inputs from the I/O system:
+
+
+Inputs:
+
+* `Show`
+* `Hide`
+* `Solid`
+* `Nonsolid`
+* `SetTint`: Set tint colour [color] _(RGB 255 255 255)_
+* `ClearTint`: Remove tint
