@@ -1,7 +1,6 @@
 ### UPCOMING v1.3.0 | MILESTONE 4 _(DevBranch)_
 
 * Optimised Renderer _(batching & removal of redundant drawcalls)_
-* Taskbar and Dock icons for Mac and Windows Nuitka builds
 * Selecting `<None>` as shader type will now properly revert a brush
 * Fixed an issue where the Play button could show wrong state
 * Monster AI improved and runs in separate thread
@@ -12,6 +11,7 @@
 * Enhanced 2D view with labels
 * Improved procedural level generator
 * "Save layout" , "Restore layout", "Reset layout"
+* Taskbar and Dock icons for Mac and Windows Nuitka builds
 * GLB support
 
 
