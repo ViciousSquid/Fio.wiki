@@ -3,6 +3,6 @@
 
 <br>
 
-#### Right click on a brush to show/hide/lock or tag:
+#### Right click on any list item to show/hide/lock or tag:
 
 tags can be used to keep track of specific brushes or geometry groups
