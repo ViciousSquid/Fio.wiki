@@ -1,0 +1,8 @@
+### Scene Hierarchy shows a list of all brushes and entities (things)
+<img width="169" height="568" alt="image" src="https://github.com/user-attachments/assets/0dfad4c8-d0e1-4f52-a8c5-d9835e973bd3" />
+
+<br>
+
+#### Right click on a brush to show/hide/lock or tag:
+
+tags can be used to keep track of specific brushes or geometry groups
