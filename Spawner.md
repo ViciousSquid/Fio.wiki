@@ -4,7 +4,7 @@ LogicSpawner
 
 #### This is an entity that can create other entities (even itself!)
 
-> See example map `Spawner_Test.json`
+> ### Demonstrated in  example map: `maps/Spawner_Test.json`
 
 ---------------------
 
