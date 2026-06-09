@@ -1,19 +1,20 @@
 ### v1.3.0.0 | MILESTONE 4
 
 * NEW: [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) Tool
-* PyGame now handles audio and gamepad
 * Optimised Renderer _(improved batching to optimise drawcalls)_
 * Selecting `<None>` as shader type will now properly revert a brush
 * Fixed an issue where the Play button could show wrong state
 * Monster AI improved and **runs in separate thread**:
   * Increased size of monster hitboxes
-* Improved Asset and Model Browsing with `☰` button
-* Improved Property editor (faster)
-* Enhanced 2D view with labels
-* Improved procedural level generator algorithm
+* **Improved** Asset and Model Browsing with `☰` button
+* **Improved** Property editor (faster)
+* **Improved** scene hierarchy with Overview
+* **Improved** 2D view with better labels
+* **Improved** procedural level generator algorithm
 * "Save layout" , "Restore layout", "Reset layout"
 * Taskbar and Dock icons for Mac/Windows binaries
 * Fixed a bug causing CSG subtractions to fail
+* PyGame now handles audio and gamepad
 * GLB support
 
 
