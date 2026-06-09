@@ -32,6 +32,7 @@ Note: Some commands are intentionally the same as in idtech/source
 * `show` [name] — Show a hidden brush or entity
 * `tint` [name] [R G B] — Set tint colour (0-255) or '[clear](filter:clear)'
 ### Rendering
+* `ss` - Toggle split-screen (in Play Mode)
 * `r_list` — Show all current render settings
 * `r_wireframe` / `wireframe` — Toggle wireframe mode
 * `r_shadows` / `shadows` — Toggle shadows
@@ -40,13 +41,8 @@ Note: Some commands are intentionally the same as in idtech/source
 * `r_reloadshaders` — Hot-reload all shaders
 * `r_clearcolor` [R G B] — Set background colour
 ### Movement & Physics
-* `noclip` — Toggle noclip
-* `god` — Toggle invincibility
-* `buddha` — Toggle buddha mode (health cannot go below 2)
-* `notarget` — Toggle notarget (monsters ignore the player)
 * `physics` on/off/toggle
 * `setpos` / `teleport` x y z
-* `ss` - Toggle split-screen (in Play Mode)
 
 
 ### Portals
@@ -59,3 +55,7 @@ Note: Some commands are intentionally the same as in idtech/source
 
 ### Debug
 * `sg` — Toggle spatial grid visualisation in the 3D view
+* `noclip` — Toggle noclip
+* `god` — Toggle invincibility
+* `buddha` — Toggle buddha mode (health cannot go below 2)
+* `notarget` — Toggle notarget (monsters ignore the player)
