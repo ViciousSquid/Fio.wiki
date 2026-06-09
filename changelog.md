@@ -11,7 +11,7 @@
 * Enhanced 2D view with labels
 * Improved procedural level generator
 * "Save layout" , "Restore layout", "Reset layout"
-* Taskbar and Dock icons for Mac and Windows Nuitka builds
+* Taskbar and Dock icons for Mac/Windows binaries
 * GLB support
 
 
