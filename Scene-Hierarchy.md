@@ -1,4 +1,4 @@
-### Scene Hierarchy shows a list of all brushes and entities (things)
+### Scene Hierarchy shows a tree view of all brushes + entities (things)
 <img width="169" height="568" alt="image" src="https://github.com/user-attachments/assets/0dfad4c8-d0e1-4f52-a8c5-d9835e973bd3" />
 
 <br>
