@@ -1,4 +1,4 @@
-### UPCOMING v1.3.0 | MILESTONE 4 _(DevBranch)_
+### v1.3.0 | MILESTONE 4
 
 * Optimised Renderer _(batching & removal of redundant drawcalls)_
 * Selecting `<None>` as shader type will now properly revert a brush
