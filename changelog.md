@@ -48,7 +48,7 @@ _Player 2 is controlled with the cursor keys or attached gamepad_
 
 ### v1.2.6.2
 
-* Fixed a bug where .fiopak files sometimes became corrupted on export
+* Fixed a bug where `.fiopak` files sometimes became corrupted on export
 * Partial implementation of split-screen mode (coming soon)
 
 ---------------------------
