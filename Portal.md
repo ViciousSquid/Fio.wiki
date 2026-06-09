@@ -1,13 +1,11 @@
 
 #### World portal for non-Euclidean environmental design
 
-> ## Buggy: Still in development
-
 Brute-force stencil implementation without a PVS  -- _Inspired by Prey (2006)_
 
-```
-Introduced in Beta with version 1.2.6.0
-```
+> # Buggy: Still in development
+
+
 <br>
 Portal A will show what Portal B sees (when linked via `Portal Target` field)<br>
 Portals act as doorways which the player can step through. Use this to make endless corridors or similar confusing designs.<br>
