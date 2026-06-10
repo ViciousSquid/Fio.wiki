@@ -1,7 +1,7 @@
 ### Tools > Autocaulk
 
 
-Any faces that are obscured by other faces are textured with `textures/nodraw` so they are not rendered
+Scans every brush face; any faces that are obscured by other faces are textured with `textures/nodraw` so they are not rendered
 
 This concept is identical to implementations used by Radiant and Hammer
 
