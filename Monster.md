@@ -1,6 +1,6 @@
 <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/e3c10063-cbcf-4e7d-9531-7fb1a22864fb" />
 
-A monster that can see and hear
+A hostile NPC that can see and hear
 
 > ### See example maps: `MomsterTest.json` , `Simple_map_test_extended.json` and `spawn_test.json`
 
@@ -19,7 +19,7 @@ A monster that can see and hear
 
 * `Range` - Range of monster senses (sight and hearing)
 * `Can hear gunfire` - Will investigate gunshots within range
-* `Team` - Monsters on different teams are enemies and will infight
+* `Team` - Monsters on different teams are enemies and will fight
 * `Patrol` - Monster follows a path whilst remaining alert
  ### Behaviour Flags
 
