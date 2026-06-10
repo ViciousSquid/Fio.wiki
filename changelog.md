@@ -8,7 +8,7 @@
   * Increased size of monster hitboxes
 * **Improved** Asset and Model Browsing with `☰` button
 * **Improved** Property editor (faster)
-* **Improved** scene hierarchy with Overview
+* **Improved** [scene hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) with Overview
 * **Improved** 2D view with better labels
 * **Improved** procedural level generator algorithm
 * "Save layout" , "Restore layout", "Reset layout"
