@@ -3,10 +3,10 @@
 
 Scans every brush face; any faces that are obscured by other faces are textured with `textures/nodraw` so they are not rendered
 
-This concept is identical to implementations used by Radiant and Hammer
-
 
 --------------
+
+The concept of nodraw is identical to quake/source implementations
 
 Consider a room made from 6 brushes (walls, floor and ceiling) :
 The following faces are always invisible to the player:
