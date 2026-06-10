@@ -5,4 +5,7 @@
 
 #### Right click on any list item to show/hide/lock or tag:
 
+<img width="266" height="266" alt="image" src="https://github.com/user-attachments/assets/7c551a43-73f0-415f-ab27-ae5eb38cab79" />
+
+
 tags can be used to keep track of specific brushes/things
