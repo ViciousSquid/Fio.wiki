@@ -13,6 +13,8 @@
 
 Apply NODRAW to a brush/face and rendering will be skipped during Play Mode
 
+> See also: [Autocaulk tool](https://github.com/ViciousSquid/Fio/wiki/Autocaulk)
+
 ```
 Drop new texture folders into `assets/textures`
 ```
