@@ -1,5 +1,6 @@
 **PathNodes** are reference points in 3D space  _(similar to`info_target` in source engine)_
 
+
 Created by **Right Clicking in the 2D view** and selecting `Nodes > PathNode`
 
 
@@ -7,6 +8,8 @@ Created by **Right Clicking in the 2D view** and selecting `Nodes > PathNode`
 * Used by moving brushes as 'coordinates' to move to/between
 * Used by teleporters as a destination
 * Used by the cutscene Camera entity
+
+> ### See example maps: `maps/Maze.json` and `maps/MonsterTest.json`
 
 ---------------------
 
