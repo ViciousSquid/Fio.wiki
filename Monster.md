@@ -2,7 +2,7 @@
 
 A hostile NPC that can see and hear
 
-> ### See example maps: `MomsterTest.json` , `Simple_map_test_extended.json` and `spawn_test.json`
+> #### Example maps: `MonsterTest.json` , `Simple_map_test_extended.json` and `spawn_test.json`
 
 --------------
 
