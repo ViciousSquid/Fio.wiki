@@ -4,6 +4,8 @@
 
 Portals act as windows which the player can step through. Use this to make endless corridors or similar confusing designs.
 
+> Renderer intensive, use sparingly
+
 > ### Demonstrated in `maps/Portal_Test.json`
 
 
