@@ -18,19 +18,20 @@ Takes control away from the player, returns it when stopped
 `Look at next node` - True/False - as the camera moves, should it focus on the next PathNode?
 
 ----------------
+### Inputs
 
-Inputs:
+| Input | Description |
+| :--- | :--- |
+| `Start` | Begin the cinematic camera sequence |
+| `Stop` | Abort and return the camera to the player |
+| `Pause` | Freeze the camera at the current chain position |
+| `Resume` | Continue a paused sequence |
+| `SetSpeed` | Override travel speed [float] |
 
-* `Start`: Begin the cinematic camera sequence
-* `Stop`: Abort and return the camera to the player
-* `Pause`: Freeze the camera at the current chain position
-* `Resume`: Continue a paused sequence
-* `SetSpeed`: Override travel speed [float]
+### Outputs
 
-
-Outputs:
-
-* `OnStart`: Fired when the sequence begins
-* `OnReachNode`: Fired each time the camera arrives at a PathNode
-* `OnFinished`: Fired when the camera reaches the last node
-
+| Output | Description |
+| :--- | :--- |
+| `OnStart` | Fired when the sequence begins |
+| `OnReachNode` | Fired each time the camera arrives at a PathNode |
+| `OnFinished` | Fired when the camera reaches the last node |
