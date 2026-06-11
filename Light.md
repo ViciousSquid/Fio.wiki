@@ -15,18 +15,21 @@ A dynamic source  of light in the world
 
 -------------------------
 
-Inputs:
+### Inputs
 
-* `Toggle`: Toggle the light on/off
-* `SetColor`: Set the light color  _[RGB value] example: 255,255,255_
-* `SetIntensity`: Set the light intensity [float]
-* `SetRadius`: Set the light radius [float]
-* `Show`: Show the light
-* `Hide`: Hide the light
-* `ToggleVisibility`: Toggle visibility
+| Input | Description |
+| :--- | :--- |
+| `Toggle` | Toggle the light on/off |
+| `SetColor` | Set the light color [RGB value] example: 255,255,255 |
+| `SetIntensity` | Set the light intensity [float] |
+| `SetRadius` | Set the light radius [float] |
+| `Show` | Show the light |
+| `Hide` | Hide the light |
+| `ToggleVisibility` | Toggle visibility |
 
+### Outputs
 
-Outputs:
-
-`OnLightChanged`: Fired when the light properties change
+| Output | Description |
+| :--- | :--- |
+| `OnLightChanged` | Fired when the light properties change |
 
