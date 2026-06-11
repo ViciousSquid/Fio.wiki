@@ -24,19 +24,21 @@ Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio
 
 
 ----------------
+### Inputs
 
-Inputs:
+| Input | Description |
+| :--- | :--- |
+| `Enable` | Sets `active` to `True` and triggers the `OnActivate` event |
+| `Disable` | Sets `active` to `False` and triggers the `OnDeactivate` event |
+| `Toggle` | Flips the current `active` state |
 
-* `Enable`: Sets active = True and fires OnActivate
-* `Disable`: Sets active = False and fires OnDeactivate
-* `Toggle`: Flips the active state
+### Outputs
 
-
-Outputs:
-
-* `OnPlayerEnter`: Fired once per transit when the player passes through
-* `OnActivate`: Fired when the portal is enabled
-* `OnDeactivate`: Fired when the portal is disabled
+| Output | Description |
+| :--- | :--- |
+| `OnPlayerEnter` | Fired once per transit when the player passes through |
+| `OnActivate` | Fired when the portal is enabled |
+| `OnDeactivate` | Fired when the portal is disabled |
 
 
 
