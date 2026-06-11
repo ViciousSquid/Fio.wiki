@@ -27,16 +27,19 @@ If a Target Node is not specified then the position of the Spawner will be used
 -------------------------
 
 
-Inputs:
+### Inputs
 
-* `Spawn`: Spawn one entity
-* `Enable`: Allow spawning
-* `Disable`: Prevent spawning
-* `SetTargetNode`: Set spawn location to PathNode [string]
+| Input | Description |
+| :--- | :--- |
+| `Spawn` | Spawn one entity |
+| `Enable` | Allow spawning |
+| `Disable` | Prevent spawning |
+| `SetTargetNode` | Set spawn location to PathNode [string] |
 
+### Outputs
 
-Outputs:
-
-* `OnSpawn`: Fired each time an entity is spawned
-* `OnMaxReached`: Fired when the max_spawn limit is hit
+| Output | Description |
+| :--- | :--- |
+| `OnSpawn` | Fired each time an entity is spawned |
+| `OnMaxReached` | Fired when the max_spawn limit is hit |
 
