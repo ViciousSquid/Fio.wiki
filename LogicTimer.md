@@ -14,15 +14,18 @@ Used for time-based logic in the game, such as:
 
 Can be activated via a [trigger or the I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) <br><br>
 
-Inputs:
+### Inputs
 
-* `Start`: Start the timer
-* `Stop`: Stop the timer
-* `Reset`: Reset the timer
-* `SetTime`: Set the timer duration [float]
+| Input | Description |
+| :--- | :--- |
+| `Start` | Start the timer |
+| `Stop` | Stop the timer |
+| `Reset` | Reset the timer |
+| `SetTime` | Set the timer duration [float] |
 
+### Outputs
 
-Outputs:
-
-* `OnTimerEnd`: Fired when the timer ends
+| Output | Description |
+| :--- | :--- |
+| `OnTimerEnd` | Fired when the timer ends |
 
