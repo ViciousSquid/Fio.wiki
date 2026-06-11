@@ -1,7 +1,7 @@
 ### Tools > Autocaulk
 
 
-Scans every brush face; any faces that are obscured by other faces are textured with `textures/nodraw` so they are not rendered
+Scans all brush faces; any faces that are obscured by other faces are textured with `textures/nodraw` so they are not rendered
 
 
 --------------
