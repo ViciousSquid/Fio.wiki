@@ -26,13 +26,15 @@ otherwise it must be triggered via I/O or a trigger
 
 -----------------------
 
-Inputs:
+### Inputs
 
-* `Trigger`: Trigger the level change
-* `ChangeLevel`: Change to the target map [string]
+| Input | Description |
+| :--- | :--- |
+| `Trigger` | Trigger the level change |
+| `ChangeLevel` | Change to the target map [string] |
 
+### Outputs
 
-Outputs:
-
-* `OnLevelChanged`: Fired when the level changes
-
+| Output | Description |
+| :--- | :--- |
+| `OnLevelChanged` | Fired when the level changes |
