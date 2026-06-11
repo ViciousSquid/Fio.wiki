@@ -46,6 +46,13 @@ Note: If a monster is killed in Play Mode, the `dead` flag will be **True** when
 | `Show` | Show the monster |
 | `ToggleVisibility` | Toggle visibility |
 
+### Outputs
+
+| Output | Description |
+| :--- | :--- |
+| `OnDeath` | Fired when the monster dies |
+| `OnSeePlayer` | Fired when the monster sees the player |
+| `OnLosePlayer` | Fired when the monster loses sight of the player |
 
 see also: [Monster-related console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#monsters)
 
