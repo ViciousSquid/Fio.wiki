@@ -2,17 +2,9 @@
 #### World portal for non-Euclidean environmental design -  _Inspired by Prey (2006)_
 
 
-> # Buggy: Still in development
+Portals act as windows which the player can step through. Use this to make endless corridors or similar confusing designs.
 
-* Can be attached to moving brushes and will move/rotate with them (see these example maps:)
-
-> `maps/Portal_Test.json` , `maps/Portal_Test_dynamic.json` and `maps/Portal_Test_dynamic2.json` <br>
-
-<br>
-Portal A will show what Portal B sees (when linked via `Portal Target` field)<br>
-Portals act as doorways which the player can step through. Use this to make endless corridors or similar confusing designs.<br>
-Height and width can be customised
-<br><br>
+> ### Demonstrated in `maps/Portal_Test.json`
 
 
 Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#portals-1260)
