@@ -6,7 +6,7 @@ Scans all brush faces; any faces that are obscured by other faces are textured w
 
 --------------
 
-Fio borrows the concept of nodraw from quake/source implementations
+### Fio shares the concept of nodraw from quake/source implementations
 
 Consider a room made from 6 brushes (walls, floor and ceiling) :
 The following faces are always invisible to the player:
