@@ -5,11 +5,7 @@
 * Anything that **moves**, **thinks**, **triggers** or **errors** will appear here during Play mode
 <br>
 
-* Input is accepted: like Quake/Half-Life, the key is the same (tilde or " ~ ") during Play Mode
-
-* Every property of every world brush/entity and the renderer can be manipulated via the console
-
-* Font size can be changed, copy-paste is supported and filters can be applied in the top right
+* Press (tilde or " ~ ") during Play Mode to enter commands
 
 * **Debug console is always visible during Play Mode**
 
