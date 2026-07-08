@@ -1,4 +1,9 @@
-### v1.3.0.0 | MILESTONE 4
+### v1.3.1.0 | MILESTONE 4
+
+* NEW: [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - stores data across level changes<br>
+(Global values - Allows events in one map to affect another map)
+
+### v1.3.0.0
 
 * NEW: [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) Tool
 * Optimised Renderer _(improved batching, less drawcalls)_
