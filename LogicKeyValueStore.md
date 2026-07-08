@@ -2,7 +2,7 @@
 <img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
 LogicKeyValueStore
 
-#### Stores global key/value pairs that survive level changes
+#### Stores up to 25 global key/value pairs that survive level changes
 Allows events in one map to affect another map
 
 ## Inputs
