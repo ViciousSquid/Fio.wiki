@@ -41,4 +41,7 @@ Also see: [portal-specific console commands](https://github.com/ViciousSquid/Fio
 | `OnDeactivate` | Fired when the portal is disabled |
 
 
+<img src="https://raw.githubusercontent.com/ViciousSquid/Fio/1.3.0.0_Latest/assets/__portal.gif" width="800">
+
+
 
