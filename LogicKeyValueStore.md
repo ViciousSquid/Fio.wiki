@@ -57,7 +57,7 @@ Then later, another trigger can:
 [Trigger] OnTrigger ──► [LogicKeyValueStore_1] GetValue ──► "door_unlocked"
                                               │
                                               ▼
-                                    [LogicKeyValueStore_1] OnValueRead ──► [LogicGate] Trigger
+                                    [LogicKeyValueStore_1] OnValueRead ──► Unlock the door
 ```
 
 ## Cross-Level Persistence
