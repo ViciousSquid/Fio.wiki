@@ -1,8 +1,7 @@
 ### v1.3.1.0 | MILESTONE 4
 
 * NEW: [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - stores data across level changes<br>
-(Global values - Allows events in one map to affect another map)
-
+_Store up to 25 key/pairs in any map, load them back in another map_
 ### v1.3.0.0
 
 * NEW: [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) Tool
