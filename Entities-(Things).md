@@ -14,6 +14,8 @@ Analogous to Quake `entities` or Unreal `Actors`
 
 <img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" />
 
+<img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
+
 
 
 
@@ -40,3 +42,4 @@ Analogous to Quake `entities` or Unreal `Actors`
 * [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) - First-person camera that moves along a path (for cutscenes)
 * [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - An entity that can create other entities
 * [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) - Connected doorway/window through space
+* [KeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - Stores key/value pairs that survive level changes
