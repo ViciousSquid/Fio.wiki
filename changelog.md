@@ -10,6 +10,7 @@ _Store up to 25 key/pairs in any map, load them back in another map_
 * AI now iterates a precomputed monster list/id-map instead of scanning every entity in the level each tick
 * Batched spatial-grid/monster-ray debug draws into one draw call instead of one per edge/ray.
 * Memoized monster sprite texture-key strings instead of rebuilding the same string every frame.
+* NumPy-vectorized bounding-sphere-vs-frustum test  for Portals (respects Frustum culling)
 
 
 ### v1.3.0.0
