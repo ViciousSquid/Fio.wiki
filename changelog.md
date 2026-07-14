@@ -2,6 +2,16 @@
 
 * NEW: [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - stores data across level changes<br>
 _Store up to 25 key/pairs in any map, load them back in another map_
+
+* Vectorized brush frustum culling with NumPy instead of a per-brush Python loop
+* Cached the collision-brush list instead of rebuilding it every tick 
+* Precomputed trigger/pickup/level-changer/monster entity lists instead of rescanning all brushes/things every tick
+* Cached mover/door brush lists and normalized direction vectors once instead of every tick
+* AI now iterates a precomputed monster list/id-map instead of scanning every entity in the level each tick
+* Batched spatial-grid/monster-ray debug draws into one draw call instead of one per edge/ray.
+* Memoized monster sprite texture-key strings instead of rebuilding the same string every frame.
+
+
 ### v1.3.0.0
 
 * NEW: [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) Tool
