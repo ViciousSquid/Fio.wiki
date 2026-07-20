@@ -2,7 +2,7 @@
 
 * Dynamic lights cast cubemap shadows
 * Improved water physics
-* Improved terrain generation speed
+* Improved terrain generation speed via NumPy batching
 * Fixed a crash when editing terrain
 * NPCs can hear sounds and will investigate them
 
