@@ -6,7 +6,7 @@
 * Fixed a crash when editing terrain
 * NPCs can hear nearby sounds and will investigate them
 * Fixed: Linked Portal yaw/pitch/roll orientation
-* Fixed: Portal frustum culling (FPS gains)
+* Portals now use frustum culling (FPS gains)
 
 
 ---------
