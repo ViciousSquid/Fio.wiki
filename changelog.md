@@ -1,8 +1,9 @@
 ### v1.3.2.0 | MILESTONE 5
 
 
-* Improved water
+* Improved water physics
 * Fixed a crash when editing terrain
+* Increased terrain generation speed
 
 
 ---------
