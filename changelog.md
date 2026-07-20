@@ -5,7 +5,7 @@
 * Improved terrain generation speed via NumPy batching
 * Fixed a crash when editing terrain
 * NPCs can hear nearby sounds and will investigate them
-* Fixed: Portal yaw/pitch/roll orientation
+* Fixed: Linked Portal yaw/pitch/roll orientation
 * Fixed: Portal frustum culling (FPS gains)
 
 
