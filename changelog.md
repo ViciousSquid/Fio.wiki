@@ -1,4 +1,13 @@
-### v1.3.1.0 | MILESTONE 4 (rev3)
+### v1.3.2.0 | MILESTONE 5
+
+
+* Improved water
+* Fixed a crash when editing terrain
+
+
+---------
+
+### v1.3.1.0 | MILESTONE 4
 
 * NEW: [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - stores data across level changes<br>
 _Store up to 25 key/value pairs in any map, load them back in other maps_
