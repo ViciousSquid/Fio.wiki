@@ -1,6 +1,6 @@
 ### v1.3.2.0 | MILESTONE 5
 
-
+* Dynamic lights now use cubemap shadows
 * Improved water physics
 * Fixed a crash when editing terrain
 * Increased terrain generation speed
