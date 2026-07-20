@@ -1,10 +1,10 @@
 ### v1.3.2.0 | MILESTONE 4
 
 * Dynamic lights cast cubemap shadows
-* Improved water physics
+* New: water physics
 * Improved terrain generation speed via NumPy batching
 * Fixed a crash when editing terrain
-* NPCs can hear sounds and will investigate them
+* NPCs can hear nearby sounds and will investigate them
 * Fixed: Portal yaw/pitch/roll orientation
 * Fixed: Portal frustum culling (FPS gains)
 
