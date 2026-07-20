@@ -1,7 +1,7 @@
 ### v1.3.2.0 | MILESTONE 4
 
 * Dynamic lights cast cubemap shadows
-* New: water physics
+* New: water volume physics
 * Improved terrain generation speed via NumPy batching
 * Fixed a crash when editing terrain
 * NPCs can hear nearby sounds and will investigate them
