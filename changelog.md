@@ -4,6 +4,7 @@
 * Improved water physics
 * Fixed a crash when editing terrain
 * Increased terrain generation speed
+* NPCs can hear sounds and will investigate them
 
 
 ---------
