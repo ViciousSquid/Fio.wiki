@@ -2,8 +2,8 @@
 
 * Dynamic lights now use cubemap shadows
 * Improved water physics
+* Improved terrain generation speed
 * Fixed a crash when editing terrain
-* Increased terrain generation speed
 * NPCs can hear sounds and will investigate them
 
 
