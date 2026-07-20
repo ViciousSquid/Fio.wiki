@@ -3,7 +3,7 @@
 * Dynamic lights cast cubemap shadows
 * New: water volume physics
 * Improved terrain generation speed via NumPy batching
-* Fixed a crash when editing terrain
+* Fixed OpenGL crash when loading/generating terrain
 * NPCs can hear nearby sounds and will investigate them
 * Fixed: Linked Portal yaw/pitch/roll orientation
 * Portals now use frustum culling (FPS gains)
