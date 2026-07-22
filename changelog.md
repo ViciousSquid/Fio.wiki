@@ -1,3 +1,11 @@
+### v2.0.0.0 | MILESTONE 5
+
+* New: Convex polyhedra Brushes
+* New: Per-face surface inspector
+
+
+
+---------
 ### v1.3.2.0 | MILESTONE 4
 
 * Dynamic lights cast cubemap shadows
