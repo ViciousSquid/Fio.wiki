@@ -1,7 +1,6 @@
 Here is a list of (current) limitations:
 
-- Angled brushes are not supported
-- Maximum of 16 lights per level
+- Maximum of 16 lights per level (including up to 4 dynamic lights with shadows)
 - Rotating Brushes have static collision boxes
 - Corner inside edges are invisible in map generator (nodraw)
 - Player sometimes spawns opposite facing direction to playerstart "angle"
