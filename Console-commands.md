@@ -57,5 +57,5 @@ Note: Some commands are intentionally the same as in idtech/source
 * `sg` — Toggle spatial grid visualisation in the 3D view
 * `noclip` — Toggle noclip
 * `god` — Toggle invincibility
-* `buddha` — Toggle buddha mode (health cannot go below 2)
-* `notarget` — Toggle notarget (monsters ignore the player)
+* `buddha` — Toggle (health cannot go below 2)
+* `notarget` — Toggle (monsters ignore the player)
