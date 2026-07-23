@@ -2,10 +2,6 @@
 
 Brushes are the fundamental building blocks of a level. They are solid 3D rectangles used to build floors, walls, ceilings, and interactive volumes. 
 
-**All  Fio geometry is constructed from right-angled brushes**. _This makes collision maths (AABB) fast & easy._
-<br> Ramps/angled surfaces are not supported.
-
-> NOTE: STEPS are supported, see example maps `Simple_Map_Test_Extended.json` and `Maze.json` 
 
 ### Creating and Editing Brushes
 
@@ -13,9 +9,11 @@ Brushes are the fundamental building blocks of a level. They are solid 3D rectan
 2. Resizing: Select a brush, then click and drag the white square handles on its edges in the 2D view to resize it.
 3. The Spacebar (Context Sensitive): 
 * If you are flying the camera (holding RMB), Space moves you up
-* If you have a brush (or entity) selected, pressing Space will instantly Clone the object.
+* With a brush (or entity) selected, pressing Space will instantly Clone the object.
 
 4. CSG Subtraction: You can hollow out geometry. Select a brush and click the Subtract tool in the top toolbar to carve its shape out of overlapping brushes. You can also use the Hollow tool to instantly turn a solid block into a room.
+
+5. Scissor tool - press X to scissor brushes at any angle, decide which side of the vut to keep, press ENTER to cut.
 
 ### Special Brush Types
 
