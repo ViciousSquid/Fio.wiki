@@ -1,6 +1,6 @@
 ### v2.0.0.0 | MILESTONE 5
 
-* New: Convex polyhedra Brushes
+* New: Convex polyhedra Brushes and scissor (clip) tool
 * New: Per-face surface inspector
 * New: `cig` pickup
 * All hot code paths optimised to fuck
