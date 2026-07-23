@@ -3,6 +3,7 @@
 * New: Convex polyhedra Brushes and scissor (clip) tool
 * New: Per-face surface inspector
 * New: `cig` pickup
+* Fixed: Portal rendering bug
 * All hot code paths optimised to fuck
 
 
