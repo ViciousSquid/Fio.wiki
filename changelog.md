@@ -2,6 +2,7 @@
 
 * New: Convex polyhedra Brushes
 * New: Per-face surface inspector
+* New: `cig` pickup
 * All hot code paths optimised to fuck
 
 
