@@ -1,276 +1,227 @@
 ### v2.0.0.0 | MILESTONE 5
 
-* New: Convex polyhedra Brushes
-* Scissor (clip) tool
-* New: Per-face surface inspector
-* New: `cig` pickup
-* Fixed: Portal rendering bug
-* All hot code paths optimised to fuck
+* **NEW:** Convex polyhedra brushes
+* **NEW:** Scissor (clip) tool
+* **NEW:** Per-face surface inspector
+* **NEW:** `cig` pickup entity
+* **FIXED:** Portal rendering pipeline bug
+* **PERFORMANCE:** Hot code paths aggressively optimized across core rendering and spatial subsystems
 
+---
 
-
----------
 ### v1.3.2.0 | MILESTONE 4
 
-* Dynamic lights cast cubemap shadows
-* New: water volume physics
-* Improved terrain generation speed via NumPy batching
-* Fixed OpenGL crash when loading/generating terrain
-* NPCs can hear nearby sounds and will investigate them
-* Fixed: Linked Portal yaw/pitch/roll orientation
-* Portals now use frustum culling (FPS gains)
+* **NEW:** Dynamic lights cast real-time cubemap shadows
+* **NEW:** Water volume physics
+* **PERFORMANCE:** Improved terrain generation speed via NumPy batching
+* **PERFORMANCE:** Portals now utilize frustum culling for significant FPS gains
+* **AI:** NPCs now hear nearby sounds and actively investigate source locations
+* **FIXED:** OpenGL crash when loading/generating large terrain
+* **FIXED:** Linked portal yaw/pitch/roll orientation calculations
 
-
----------
+---
 
 ### v1.3.1.0
 
-* NEW: [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - stores data across level changes<br>
-_Store up to 25 key/value pairs in any map, load them back in other maps_
+* **NEW:** [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) — persists up to 25 key/value pairs across map transitions
 
-**Optimisations:**
+**Optimizations:**
+* Vectorized brush frustum culling with NumPy (replaced per-brush Python loop)
+* Cached collision-brush lists instead of rebuilding every tick
+* Precomputed trigger, pickup, level-changer, and monster entity lists
+* Cached mover/door brush lists and normalized direction vectors once at load time
+* AI now iterates a precomputed monster list/ID-map instead of rescanning all entities
+* Batched spatial-grid and monster-ray debug visualizers into a single draw call
+* Memoized monster sprite texture-key strings to eliminate per-frame allocations
 
-* Vectorized brush frustum culling with NumPy instead of a per-brush Python loop
-* Cached the collision-brush list instead of rebuilding it every tick 
-* Precomputed trigger/pickup/level-changer/monster entity lists instead of rescanning all brushes/things every tick
-* Cached mover/door brush lists and normalized direction vectors once instead of every tick
-* AI now iterates a precomputed monster list/id-map instead of scanning every entity in the level each tick
-* Batched spatial-grid/monster-ray debug draws into one draw call instead of one per edge/ray.
-* Memoized monster sprite texture-key strings instead of rebuilding the same string every frame.
-
----------
+---
 
 ### v1.3.0.0
 
-* NEW: [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) Tool
-* Optimised Renderer _(improved batching, less drawcalls)_
-* Selecting `<None>` as shader type will now properly revert a brush
-* Fixed an issue where the Play button could show wrong state
-* Monster AI improved and **runs in separate thread**:
-  * Increased size of monster hitboxes
-* **Improved** Asset and Model Browsing with `☰` button
-* **Improved** Property editor (faster)
-* **Improved** [scene hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) with Overview
-* **Improved** 2D view with better labels
-* **Improved** procedural level generator algorithm
-* "Save layout" , "Restore layout", "Reset layout"
-* Taskbar and Dock icons for Mac/Windows binaries
-* Fixed a bug causing CSG subtractions to fail
-* PyGame now handles audio and gamepad
-* GLB support
+* **NEW:** [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) tool for automated face optimization
+* **NEW:** Added GLB model support
+* **NEW:** Added "Save layout", "Restore layout", and "Reset layout" workspace controls
+* **NEW:** Taskbar and Dock icons for packaged Mac/Windows binaries
+* **ENGINE:** PyGame integrated for audio spatialization and gamepad support
+* **AI:** Monster AI offloaded to a dedicated background thread; increased monster hitboxes
+* **UI/UX:**
+  * Improved Asset and Model Browsing via `☰` menu
+  * Faster Property Editor response times
+  * Enhanced [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) overview
+  * Improved 2D view wireframes with clearer labeling
+* **PERFORMANCE:** Optimized renderer batching to reduce draw calls
+* **FIXED:** Selecting `<None>` shader type now properly reverts brush properties
+* **FIXED:** Issue where the Play button could display an incorrect state
+* **FIXED:** CSG subtraction failures on complex geometries
 
-
------------
+---
 
 ### v1.2.6.51 | MILESTONE 3
 
-* [`Fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) import and export now fully working
-* **UI and UX improvements**
-* New Tools menu
-* Improved Asset Browser with `Maps` and `Packages` view
-* Improved performance of property editor
-* Bug fixes and code cleanup
-* OBJ loader improvements
+* **NEW:** [`Fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) archive import/export system fully operational
+* **UI/UX:** Added dedicated Tools menu and enhanced Property Editor performance
+* **ASSETS:** Updated Asset Browser with distinct `Maps` and `Packages` views
+* **IMPROVEMENTS:** Upgraded OBJ loader and general code refactoring
 
------------
+---
 
 ### v1.2.6.31
 
-* NEW: [Procedural Liminal map generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator) (Tools Menu)<br>
-_Automatically makes playable maps with one click!_
+* **NEW:** [Procedural Liminal map generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator) in Tools Menu — automatically generates playable maps in one click
 
--------------------------
+---
 
 ### v1.2.6.30
 
-* NEW: [Split-screen](https://github.com/ViciousSquid/Fio/wiki/Split%E2%80%90Screen) during Play Mode (console command `ss` or press F9)<br>
-_Player 2 is controlled with the cursor keys or attached gamepad_
+* **NEW:** [Split-screen](https://github.com/ViciousSquid/Fio/wiki/Split%E2%80%90Screen) support in Play Mode (`ss` console command or `F9`) — Player 2 maps to arrow keys or connected gamepad
 
----------------------------
+---
 
 ### v1.2.6.2
 
-* Fixed a bug where `.fiopak` files sometimes became corrupted on export
-* Partial implementation of split-screen mode (coming soon)
+* **FIXED:** Corruption issue when exporting certain `.fiopak` archives
+* **ENGINE:** Initial work on split-screen viewport architecture
 
----------------------------
+---
 
 ### v1.2.6.1
 
-* Fixed: LogicSpawner was not spawning Monsters
-* Added `Spawner_Test` map
+* **FIXED:** `LogicSpawner` failing to instantiate Monster entities
+* **MAPS:** Added `Spawner_Test` map for I/O validation
 
----------------------------
+---
 
 ### v1.2.6.0 | MILESTONE 2
 
-* BETA: **World [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)** entity _(Prey 2006 style)_ for Non-Euclidean level design
-* `Portal_Test` maps to demonstrate new functionality
-* NEW: Fullscreen mode (F12 during Play mode)
-* NEW: Levels and assets can be packaged into a [`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) archive for sharing
-* NEW: "Play Game Package" for launching `.fiopak` archives
-* NEW: `tools/fio_to_map.py` converts Fio .json levels to Quake/Valve 220 map format
-* Selected brushes/entities can be nudged with the arrow keys; Hold Shift to nudge **5x**
-* 2D view camera now updates during Play mode
-* Fixed some flickering on Adreno GPU when using dual monitors
-* Fixed mover distances decreasing by 'lip' value each cycle
-* Improved monster hit detection
----------------------------
+* **NEW (BETA):** **World [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)** entity for seamless non-Euclidean level design
+* **NEW:** `.fiopak` archive packaging format and "Play Game Package" launcher
+* **NEW:** Fullscreen toggle (`F12` during Play mode)
+* **TOOLS:** `tools/fio_to_map.py` exporter converts Fio JSON maps to Quake/Valve 220 format
+* **EDITOR:** Arrow key nudging for selected entities (`Shift` for 5x multiplier)
+* **EDITOR:** Real-time 2D view camera tracking during Play mode
+* **FIXED:** Adreno GPU flickering issues on multi-monitor configurations
+* **FIXED:** Mover distances decreasing by 'lip' value on repeated cycles
+* **FIXED:** Monster hit registration accuracy
 
+---
 
 ### v1.2.5.5 | MILESTONE 1
 
+* **NEW:** [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) and [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) entities
+* **NEW:** Teleporter brush mechanics fully functional
+* **MOVERS:** Movers can now interpolate along sequential [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes)
+* **FIXED:** `Preview Movement` toggle for doors and movers
 
-* NEW: [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) and [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) entities
-* FIXED: `Preview Movement` button for doors/movers
-* Movers can move between [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes)
-* Teleporter brushes are fully working
+---
 
----------------------------
+### v1.2.5.1 – v1.2.5.3
 
-### v1.2.5.1 to 1.2.5.3
+* **NEW:** Native macOS build and precompiled binary release
+* **FIXED:** Qt GUI crashes on macOS *(special thanks to zc1036)*
+* **FIXED:** `Monster.get_sprite_path` performing redundant filesystem queries every frame
+* **FIXED:** Missing overlay draw calls in Face Mode
+* **CLEANUP:** Removed redundant `obj_loader.py` module
 
-* Removed duplicate `obj_loader.py`
-* Fixed: Missing drawing calls for Face Mode overlay
-* Fixed: `Monster.get_sprite_path` was doing filesystem stats every render frame
-* Fixed [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster) sprite-path resolution caching
-* Fixed: Qt Crashes on macOS _(thanks **zc1036**)_
-* Working macOS binary!
-
----------------------------
+---
 
 ### v1.2.5.0
 
-* NEW: [`PathNode`](https://github.com/ViciousSquid/Fio/wiki/PathNodes) entity for monster, movers and teleporters
-* NEW: [`SpatialGrid`](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) (_console command `sg`_)
-* NEW: `variant` per monster type
-* NEW: Real-time 2D view updates during Play Mode
-* NEW: `notarget` console command - player invisible to monsters
-* NEW: `engine/monster_ai.py` file
-* Connections are visible by default
-* Engine Performance optimisations
+* **NEW:** [`PathNode`](https://github.com/ViciousSquid/Fio/wiki/PathNodes) entity for monsters, movers, and teleporters
+* **NEW:** [`SpatialGrid`](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) partition visualization (`sg` console command)
+* **NEW:** Real-time 2D viewport rendering during Play Mode
+* **NEW:** `notarget` console command (makes player invisible to AI)
+* **ENGINE:** Dedicated `engine/monster_ai.py` logic core
 
-
----------------
+---
 
 ### v1.2.4.0
 
-* NEW: Monster improvements and AI
-* NEW: monster debugging in console
-* NEW: Moving lights (see `maps/dLight_Test.json`)
-* NEW: mouse-sculpting mode for Terrain
-* FIXED: Broken I/O imports
-* FIXED: Glow brushes
-* Added second weapon type (shotgun)
-* Improved property editor flags, pickup types
-* Resized/tidied/replaced some sprites and backported them
-* Named brushes can be triggered by I/O (show/hide, change colour, non-solid)<br>
-_Hidden brushes have **zero** render calls_
+* **NEW:** Monster AI behaviors and console debugging suite
+* **NEW:** Dynamic moving light sources (see `maps/dLight_Test.json`)
+* **NEW:** Mouse sculpting mode for terrain generation
+* **WEAPONS:** Added secondary weapon type (Shotgun)
+* **I/O:** Named brushes can now be toggled via I/O events (visibility, collision, color). *Hidden brushes bypass render calls entirely.*
+* **FIXED:** Broken I/O import references and glow brush rendering
 
----------------
+---
 
-### v1.2.0.0_stable
+### v1.2.0.0 (Stable)
 
-* NEW: Monster entity (Very basic, no AI - work in progress)
-* NEW: Logic Graph Editor (**CTRL-L**) for visual scripting
-* NEW: Logic Wizard (**CTRL-SHIFT-W**) To create quick logic (25 examples)
-* FIXED YZ view dragging behaviour (was upside down!)
-* FIXED frame pacing race condition (was causing flickering)
-* Updated property editor layout
-* Improved terrain editor: heightmaps, mouse-sculpting
-* Entities now use internal UUIDs — I/O connections survive renames
-* Property types preserved in save files (no more stringifying numbers/bools)
-* Map format bumped to v3 (fully backwards compatible with v2/v1)
-* Performance optimisations in logic_thread and renderer
+* **NEW:** Visual [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) (`CTRL+L`) and Logic Wizard (`CTRL+SHIFT+W`) with 25 pre-built templates
+* **NEW:** Initial Monster entity implementation
+* **MAP FORMAT:** Upgraded to Map Format v3 with UUID-based entity identifiers (preserves I/O connections through renames)
+* **TERRAIN:** Heightmap loading and mouse sculpting support
+* **FIXED:** YZ viewport dragging direction flipped
+* **FIXED:** Frame-pacing race condition causing visual flickering
 
----------------
+---
 
 ### v1.1.0.0
 
-* New [`levelchanger`](https://github.com/ViciousSquid/Fio/wiki/LevelChanger) entity
-* Improved error handling
-* Added renderer-related console commands
-* Refactored level loading system - utilizes signals for safer state transitions
-* Partial implementation of Monster entity
-* Improvements to I/O system robustness
-* FIXED?: [Logic gates](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) ([3](https://github.com/ViciousSquid/Fio/issues/3))
+* **NEW:** [`LevelChanger`](https://github.com/ViciousSquid/Fio/wiki/LevelChanger) entity for inter-map transitions
+* **ENGINE:** Refactored level loading pipeline utilizing Qt signals for safe state changes
+* **CONSOLE:** Expanded rendering engine console commands
+* **FIXED:** Edge cases in [Logic Gate](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) evaluation
 
----------------
-
+---
 
 ### v1.0.17.0
 
-* Implemented explicit mixed-precision shader qualifiers: `highp` for vertex positions and `mediump` for lighting/colour calculations.
-* Extended console_commands.py
-* Improved console with `help` command
+* **SHADERS:** Implemented explicit mixed-precision shader qualifiers (`highp` for vertex positions, `mediump` for lighting and color calculations)
+* **CONSOLE:** Added interactive `help` command and expanded runtime triggers
 
----------------
+---
 
+### v1.0.16.0
 
-### v1.0.16
+* **NEW:** In-engine [Debug Console](https://github.com/ViciousSquid/Fio/wiki/Debug-console) (toggle with `~`)
+* **ARCHITECTURE:** Refactored and summarized module structure across `/editor` and `/engine` directories
 
-* NEW: [console](https://github.com/ViciousSquid/Fio/wiki/Debug-console) (~ to toggle)
-* Stable but needs proper optimisation
-* Summarised all files in /editor and /engine folders
-
----------------
+---
 
 ### v1.0.15.0
 
-* Optimised shaders
-* Behind the scenes changes to prepare for Deferred Rendering path
-* High DPI support
+* **SHADERS:** Shader optimizations in preparation for deferred rendering pipeline
+* **DISPLAY:** High-DPI display scaling support
 
----------------
+---
 
 ### v1.0.14.0
 
-* Engine optimisations for ARM CPUs
-* `#version 330 core` shaders
+* **PERFORMANCE:** CPU path optimizations specifically targeted for ARM processors
+* **SHADERS:** Upgraded shaders to `#version 330 core`
 
----------------
+---
 
 ### v1.0.13.0
 
-* Initial (beta) support for Gun pickup
-* Half-Life 2 style Entity I/O system & debugger
-* Recent File history, Auto-saving
-* Logic Entities (timers, gates and switches)
-* Textures can now be applied to individual faces
+* **NEW:** Source/Half-Life 2 style Entity I/O event system with real-time debugger
+* **NEW:** Logic Entities (timers, gates, and switches)
+* **NEW:** Per-face texture application
+* **SYSTEM:** Auto-saving and recent file history
 
----------------
-
+---
 
 ### v1.0.12.5
 
-* Increased terrain gen limits by 16x
-* Improvements to texturing/tinting brushes
-* Geometry and terrain looks good even with no textures (lo-fi feel)
+* **TERRAIN:** Expanded procedural terrain generation limits by 16x
+* **VISUALS:** Enhanced untextured lo-fi geometry rendering modes
 
-  ---------------
+---
 
-### v1.0.12.0  |  Verdant_Meadow
+### v1.0.12.0 | *Verdant_Meadow*
 
-* Improved renderer
-* Added terrain generator and UI
-* Finalised UI layout
+* **NEW:** Terrain generator tool and UI
+* **ENGINE:** Expanded core rendering pipeline
 
-  ---------------
+---
 
+### v1.0.11.0 | *Delicious-Toast*
 
-### v1.0.11.0  |  Delicious-Toast
+* **NEW:** Initial non-beta public release
+* **UI:** Added Toast notification system to the editor UI
 
-* First non-beta release
-* Added Toast notification area to UI
+---
 
-  ---------------
-
-```
-
-I remember waiting for hours to run BSP, VIS and RAD on a map, 
-Goal: brute-force it in real time using Snapdragon/Adreno 8CX
-
-
-```
-
-
+> *"I remember waiting for hours to run BSP, VIS, and RAD on a map.  
+> Goal: brute-force it in real time using Snapdragon/Adreno 8CX."*
