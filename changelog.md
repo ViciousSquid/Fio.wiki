@@ -1,6 +1,7 @@
 ### v2.0.0.0 | MILESTONE 5
 
-* New: Convex polyhedra Brushes and scissor (clip) tool
+* New: Convex polyhedra Brushes
+* Scissor (clip) tool
 * New: Per-face surface inspector
 * New: `cig` pickup
 * Fixed: Portal rendering bug
