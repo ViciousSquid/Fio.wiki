@@ -1,3 +1,10 @@
+### v2.0.1.0
+
+* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.0.1.0_Latest/player) - plays exported packages
+* No changes to `editor` or `engine`
+
+---
+
 ### v2.0.0.0 | MILESTONE 5
 
 * **NEW:** Convex polyhedra brushes
