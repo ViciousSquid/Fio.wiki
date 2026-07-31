@@ -1,4 +1,4 @@
-Fio is a brush-based CSG game engine inspired by Radiant and Hammer, designed around instant iteration with no BSP, VIS or RAD compile step.
+Fio is a brush-based CSG game engine inspired by Radiant and Hammer, designed for **instant iteration** 
 ## Major Features
 
 ### 🛠️ Editor
