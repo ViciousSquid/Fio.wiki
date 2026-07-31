@@ -1,6 +1,32 @@
+Fio is a brush-based CSG game engine inspired by Radiant and Hammer, designed around instant iteration with no BSP, VIS or RAD compile step.
+## Major Features
+
+### 🛠️ Editor
+- ✔ Brush CSG
+- ✔ Convex Polyhedra
+- ✔ Terrain Editor
+- ✔ Logic Graph Editor
+
+### 🎮 Engine
+- ✔ Dynamic Lights
+- ✔ Real-Time Cubemap Shadows
+- ✔ Water Physics
+- ✔ Portal Rendering
+- ✔ AI System
+
+### 📦 Deployment
+- ✔ Package Export (.fiopak)
+- ✔ Android Runtime
+- ✔ Split-Screen Multiplayer
+
+
+-----------
+
+
+
 ### v2.0.1.0
 
-* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.0.1.0_Latest/player) - plays exported packages
+* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.0.1.0_Latest/player) - Export once. Play on desktop or Android.
 * No changes to `editor` or `engine`
 
 ---
@@ -230,5 +256,4 @@
 
 ---
 
-> *"I remember waiting for hours to run BSP, VIS, and RAD on a map.  
-> Goal: brute-force it in real time using Snapdragon/Adreno 8CX."*
+> "Fio was born from a simple frustration: waiting hours for BSP, VIS and RAD just to test a level. Every design decision follows one principle—edit, press Play, and iterate instantly."
