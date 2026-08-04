@@ -20,12 +20,14 @@ Fio is a brush-based CSG game engine inspired by Radiant and Hammer, designed fo
 - ✔ Split-Screen Multiplayer
 
 
------------
+---
 
 ### v2.1.0.0 | MILESTONE 6
 
 * **NEW:** **Plugin system** and example plugin `Tidy` for creating "sort all the objects" games
 * **NEW:** Improved package map discovery and ensured plugin metadata is not treated as playable maps.
+
+---
 
 
 ### v2.0.1.0
