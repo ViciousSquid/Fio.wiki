@@ -25,7 +25,7 @@ Fio is a brush-based CSG game engine inspired by Radiant and Hammer, designed fo
 ### v2.1.0.0 | MILESTONE 6
 
 * **NEW:** **Plugin system**
-* **NEW:** `Tidy` Plugin for building "put everything away" games
+* **NEW:** [`Tidy`](https://github.com/ViciousSquid/Fio/tree/2.1.0.0_Latest/plugins/tidy) Plugin for building "put everything away" games
 * **FIXED:** Improved package map discovery and ensured plugin metadata is not treated as playable maps.
 
 ---
