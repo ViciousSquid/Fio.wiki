@@ -16,7 +16,6 @@ Fio is a brush-based CSG game engine inspired by Radiant and Hammer, designed fo
 
 ### 📦 Deployment
 - ✔ Package Export (.fiopak)
-- ✔ Android Runtime
 - ✔ Split-Screen Multiplayer
 
 
