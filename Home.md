@@ -32,6 +32,8 @@ Latest release is [2.1.0.0](https://github.com/ViciousSquid/Fio/releases/tag/v2.
 
 ## Technical:
 
+#### [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API) - Create Plugins to extend functionality
+
 #### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
 
 #### [`.fiopak` archive](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) format for sharing created worlds
