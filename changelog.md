@@ -1,29 +1,8 @@
-Fio is a brush-based CSG game engine inspired by Radiant and Hammer, designed for **instant iteration** 
-## Major Features
 
-### 🛠️ Editor
-- ✔ Brush CSG
-- ✔ Convex Polyhedra
-- ✔ Terrain Editor
-- ✔ Logic Graph Editor
-
-### 🎮 Engine
-- ✔ Dynamic Lights
-- ✔ Real-Time Cubemap Shadows
-- ✔ Water Physics
-- ✔ Portal Rendering
-- ✔ AI System
-
-### 📦 Deployment
-- ✔ Package Export (.fiopak)
-- ✔ Split-Screen Multiplayer
-
-
----
 
 ### v2.1.0.0 | MILESTONE 6
 
-* **NEW:** **Plugin system**
+* **NEW:** Everything is extendable via **Plugin** API v1.3 ([Documented here](https://github.com/ViciousSquid/Fio/wiki/Plugin-API)) 
 * **NEW:** [`Tidy`](https://github.com/ViciousSquid/Fio/tree/2.1.0.0_Latest/plugins/tidy) Plugin for building "put everything away" games
 * **FIXED:** Improved package map discovery and ensured plugin metadata is not treated as playable maps.
 * ****I/O System:****
