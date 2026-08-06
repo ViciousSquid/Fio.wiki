@@ -15,7 +15,7 @@
 
 ### v2.0.1.0
 
-* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.0.1.0_Latest/player) - Export once. Play on desktop or Android.
+* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.0.1.0_Latest/player) - (under development)
 * No changes to `editor` or `engine`
 
 ---
