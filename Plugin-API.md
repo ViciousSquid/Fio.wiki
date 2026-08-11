@@ -5,9 +5,9 @@ startup. The same plugin runs in the editor's Play mode, the standalone
 `.fiopak` desktop player, and the Android build.
 
 This page is the reference for plugin authors. For a guided introduction see the
-in-repo [`plugins/README.md`](https://github.com/ViciousSquid/Fio/blob/2.1.0.0_Latest/plugins/README.md);
+in-repo [`plugins/README.md`](https://github.com/ViciousSquid/Fio/blob/2.2.0.0_Latest/plugins/README.md);
 for the fully-documented source of every class and method see
-[`plugins/api.py`](https://github.com/ViciousSquid/Fio/blob/2.1.0.0_Latest/plugins/api.py).
+[`plugins/api.py`](https://github.com/ViciousSquid/Fio/blob/2.2.0.0_Latest/plugins/api.py).
 
 > **API version: 1.3.0** (`plugins.api.API_VERSION`). Everything on this page
 > ships today. A plugin can declare the minimum API it needs via `api_version`;
