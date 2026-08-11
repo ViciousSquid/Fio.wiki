@@ -1,4 +1,8 @@
+### v2.2.0.0
 
+* **NEW:** `Topdown` camera mode (work in progress)
+
+---
 
 ### v2.1.0.0 | MILESTONE 6
 
