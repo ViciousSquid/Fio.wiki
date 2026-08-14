@@ -16,7 +16,7 @@
 ### v2.1.0.0 | MILESTONE 6
 
 * **NEW:** Everything is extendable via **Plugin** API v1.3 ([Documented here](https://github.com/ViciousSquid/Fio/wiki/Plugin-API)) 
-* **NEW:** [`Tidy`](https://github.com/ViciousSquid/Fio/tree/2.1.0.0_Latest/plugins/tidy) Plugin for building "put everything away" games
+* **NEW:** [`Tidy`](https://github.com/ViciousSquid/Fio/tree/2.2.0.0_Latest/plugins/tidy) Plugin for building "put everything away" games
 * **FIXED:** Improved package map discovery and ensured plugin metadata is not treated as playable maps.
 * ****I/O System:****
   * **FIXED:** Added missing inputs/outputs in IO manager
@@ -28,7 +28,7 @@
 
 ### v2.0.1.0
 
-* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.0.1.0_Latest/player) - (under development)
+* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.2.0.0_Latest/player) - (under development)
 * No changes to `editor` or `engine`
 
 ---
@@ -83,7 +83,7 @@
   * Improved Asset and Model Browsing via `☰` menu
   * Faster Property Editor response times
   * Enhanced [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) overview
-  * Improved 2D view wireframes with clearer labeling
+  * Improved 2D view wireframes with clearer labelling
 * **PERFORMANCE:** Optimized renderer batching to reduce draw calls
 * **FIXED:** Selecting `<None>` shader type now properly reverts brush properties
 * **FIXED:** Issue where the Play button could display an incorrect state
