@@ -4,7 +4,7 @@
 * Improved random level generator
 * **NEW:** `Topdown` camera mode (work in progress)
 * **FIXED:** Keyboard nudging was serialising the entire scene
-* **PERFORMANCE:** Persistent play-mode cull cache (_build_cull_cache). Built once at play-start:
+* **PERFORMANCE:** Persistent play-mode cull cache (`_build_cull_cache`). Built once at play-start:
 
    - (N,3) NumPy arrays of brush AABB centers and half-sizes
    - an object array of per-brush render refs
