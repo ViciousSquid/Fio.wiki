@@ -1,4 +1,4 @@
-### v2.2.0.0 | MILESTONE 7
+### v2.2.0.0
 
 * Improved random level generator
 * Various UI/UX enhancements to feel more like Radiant/Hammer
