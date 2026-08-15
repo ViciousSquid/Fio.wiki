@@ -2,7 +2,6 @@
 
 * Improved random level generator
 * Various UI/UX enhancements to feel more like Radiant/Hammer
-* Raised `MAX_LIGHTS` and `MAX_DYNAMIC_LIGHTS` per level to 32 and 8 (was 16 and 4)
 * **NEW:** `Topdown` camera mode and assets (work in progress)
 * **FIXED:** Keyboard nudging was re-serialising the entire scene every keypress
 * **PERFORMANCE:** Persistent play-mode cull cache (`_build_cull_cache`). Built once at play-start:
