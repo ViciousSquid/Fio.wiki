@@ -5,10 +5,10 @@
 * **NEW:** `Topdown` camera mode and assets (work in progress)
 * **FIXED:** Keyboard nudging was re-serialising the entire scene every keypress
 * **PERFORMANCE:** Persistent play-mode cull cache (`_build_cull_cache`). Built once at play-start:
-   - (N,3) NumPy arrays of brush AABB centers and half-sizes
-   - an object array of per-brush render refs
-   - the list of mover/door row indices (the only brushes that move)
-   - Per frame, the fast path now does almost no Python!
+   - _(N,3) NumPy arrays of brush AABB centers and half-sizes_
+   - _an object array of per-brush render refs_
+   - _the list of mover/door row indices (the only brushes that move)_
+   - Per frame, the fast path now does **almost no Python!**
 
 ---
 
