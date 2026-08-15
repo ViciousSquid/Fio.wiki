@@ -1,4 +1,4 @@
-### v2.2.0.0
+### v2.2.0.1508
 
 * Improved random level generator
 * Various UI/UX enhancements to feel more like Radiant/Hammer
