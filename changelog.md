@@ -1,9 +1,9 @@
-### v2.2.0.0
-
+### v2.2.0.0 | MILESTONE 7
 
 * Improved random level generator
-* **NEW:** `Topdown` camera mode (work in progress)
-* **FIXED:** Keyboard nudging was serialising the entire scene
+* Various UI/UX enhancements to feel more like Radiant/Hammer
+* **NEW:** `Topdown` camera mode and assets (work in progress)
+* **FIXED:** Keyboard nudging was re-serialising the entire scene every keypress
 * **PERFORMANCE:** Persistent play-mode cull cache (`_build_cull_cache`). Built once at play-start:
 
    - (N,3) NumPy arrays of brush AABB centers and half-sizes
