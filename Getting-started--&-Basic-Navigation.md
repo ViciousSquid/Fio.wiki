@@ -69,12 +69,9 @@ Shortcut: `x` - Click to place two points then slice a brush along that plane
 ## 9. Tint<br>
 Apply a tint to the selected brush
 
-## 10. Tools menu<br>
-* Visual Scripting Wizards
-* Logic Validator
+## 10. Procedural Tools<br>
 * Terrain Generator
 * Procedural level generator
-
 
 ## 11. 3D Grid<br>
 Show/Hide the 3D Grid
