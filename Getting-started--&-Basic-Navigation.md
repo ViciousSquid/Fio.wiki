@@ -39,38 +39,45 @@ This page covers the absolute basics of navigating the viewport and managing you
 
 # Toolbar
 
-<img src="https://github.com/user-attachments/assets/718a6f7c-38b3-4957-8944-39bcdde6998a" width="800">
+<img src="https://github.com/user-attachments/assets/1c98a6a8-731e-440c-a0c9-a9dbd60ad309" width="700">
 
 
+## 1. SELECT tool<br>
+For selecting entities and brushes
 
+## 2. BRUSH tool<br>
+For creating/resizing brushes
 
-## 1. Room<br>
+## 3. Room<br>
 Create a room from the selected brush. Light entities will be placed automatically.
 
-## 2. Hollow<br>
+## 4. Hollow<br>
 Hollow the selected brush (with specified wall thickness)
 
-## 3. Clone<br>
+## 5. Clone<br>
 Duplicate the selected brush _(keyboard shortcut: SPACE)_
 
-## 4. Rotate<br>
-Rotate the selected brush 90 degrees (relative to the current 2D view)
+## 6. Rotate<br>
+Rotate the selected brush 15 degrees (relative to the current 2D view)
 
-## 5. Subtract<br>
+## 7. Subtract<br>
 Subtract the selected brush from any brushes that touch it (CSG subtraction)
 
-## 6. Tint<br>
+## 8. Scissor<br>
+Shortcut: `x` - Click to place two points then slice a brush along that plane
+
+## 9. Tint<br>
 Apply a tint to the selected brush
 
-## 7. Tools menu<br>
+## 10. Tools menu<br>
 * Visual Scripting Wizards
 * Logic Validator
 * Terrain Generator
 * Procedural level generator
 
 
-## 8. 3D Grid<br>
+## 11. 3D Grid<br>
 Show/Hide the 3D Grid
 
-## 9. PLAY<br>
+## 12. PLAY<br>
 Launch into Play Mode
