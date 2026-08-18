@@ -1,7 +1,7 @@
-### v2.2.0.1508
+### v2.2.0.1508 | MILESTONE 7
 
 * Improved random level generator
-* Various UI/UX enhancements to feel more like Radiant/Hammer
+* Property editor now exposes UUIDs and the I/O system can reference them
 * **NEW:** `Topdown` camera mode and assets (work in progress)
 * **FIXED:** Keyboard nudging was re-serialising the entire scene every keypress
 * **PERFORMANCE:** Persistent play-mode cull cache (`_build_cull_cache`). Built once at play-start:
