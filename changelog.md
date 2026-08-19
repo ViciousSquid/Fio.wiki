@@ -1,4 +1,13 @@
-### v2.2.0.1508 | MILESTONE 7
+### v2.2.0.1908 | MILESTONE 7
+
+* UI fixes and performance enhancements
+* MAX_LIGHTS increased per-level to 128
+* MAX_DYNAMIC_LIGHTS per-level increased to 8
+* **NEW:** [`BigWorld`](https://github.com/ViciousSquid/Fio/tree/2.2.0.1908_Latest/plugins/bigworld) Plugin for worlds with hundreds of thousands of brushes while streaming only the area around the player.
+
+---
+
+### v2.2.0.1508
 
 * Improved random level generator
 * Property editor now exposes UUIDs and the I/O system can reference them
@@ -15,7 +24,7 @@
 ### v2.1.0.0 | MILESTONE 6
 
 * **NEW:** Everything is extendable via **Plugin** API v1.3 ([Documented here](https://github.com/ViciousSquid/Fio/wiki/Plugin-API)) 
-* **NEW:** [`Tidy`](https://github.com/ViciousSquid/Fio/tree/2.2.0.0_Latest/plugins/tidy) Plugin for building "put everything away" games
+* **NEW:** [`Tidy`](https://github.com/ViciousSquid/Fio/tree/2.2.0.1908_Latest/plugins/tidy) Plugin for building "put everything away" games
 * **FIXED:** Improved package map discovery and ensured plugin metadata is not treated as playable maps.
 * ****I/O System:****
   * **FIXED:** Added missing inputs/outputs in IO manager
@@ -27,7 +36,7 @@
 
 ### v2.0.1.0
 
-* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.2.0.0_Latest/player) - (under development)
+* **NEW:** [Fio Player for Android](https://github.com/ViciousSquid/Fio/tree/2.2.0.1908_Latest/player) - (under development)
 * No changes to `editor` or `engine`
 
 ---
