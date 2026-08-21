@@ -1,6 +1,7 @@
 ### v2.2.0.2108 | MILESTONE 7
 
 * **NEW:** [`LogicCommand`](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) — Executes a console command when triggered.
+* Added native Play-mode load/save functionality, also exposed through the console and the API
 * **FIXED:** Added ad-hoc signing to macOS release build _(Thanks Carson)_
 
 ---
