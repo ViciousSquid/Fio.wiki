@@ -45,3 +45,4 @@ Analogous to Quake `entities` or Unreal `Actors`
 * [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - An entity that can create other entities
 * [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) - Connected doorway/window through space
 * [KeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - Stores key/value pairs that survive level changes
+* [Command](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) - Runs a console command when triggered
