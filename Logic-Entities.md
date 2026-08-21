@@ -53,7 +53,7 @@ A simple pass-through switch. When its `Trigger` input fires, it fires its own `
 
 ------------------------------------------------
 
-## <img width="24" height="24" src="https://github.com/user-attachments/assets/ea5cb017-0eb3-4bd3-ab44-e11db6461c6d" /> LogicGate
+##  LogicGate
 
 A multi-input boolean gate. It remembers the on/off state of each source that feeds its `Trigger` input and fires `OnTrigger` only when the combination satisfies the chosen **logic type**.
 
