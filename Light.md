@@ -13,7 +13,7 @@ A dynamic source of light in the world
 
 > Lights can be attached to moving brushes (see `maps/dLight_Test.json` )
 
-> Shadows only appear when the global **Enable Dynamic Shadows** setting is on, the light's **Casts Shadows** is enabled, and the light is one of the first 4 shadow-casting lights in view.
+> Shadows only appear when the global **Enable Dynamic Shadows** setting is on, the light's **Casts Shadows** is enabled, and the light is one of the first 8 shadow-casting lights in view.
 
 -------------------------
 
