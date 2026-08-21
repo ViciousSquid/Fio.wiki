@@ -17,7 +17,7 @@ Apply NODRAW to a brush/face and rendering will be skipped during Play Mode
 > See also: [Autocaulk tool](https://github.com/ViciousSquid/Fio/wiki/Autocaulk)
 
 ```
-Drop new texture folders into `assets/textures`
+Drop new texture folders into `assets/textures` and view them with the hamburger menu
 ```
 
 --------------------
@@ -32,7 +32,7 @@ Drop new texture folders into `assets/textures`
 * Wireframe render is displayed for all valid files in `assets/models` folder
 
 ```
-Drop new models into `assets/models`
+Drop new models into `assets/models` and view them with the hamburger menu
 ```
 
 --------------------
