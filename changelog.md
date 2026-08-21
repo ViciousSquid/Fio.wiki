@@ -1,4 +1,11 @@
-### v2.2.0.1908 | MILESTONE 7
+### v2.2.0.2108 | MILESTONE 7
+
+* **NEW:** [`LogicCommand`](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) — Executes a console command when triggered.
+* **FIXED:** Added ad-hoc signing to macOS release build
+
+---
+
+### v2.2.0.1908
 
 * UI fixes and performance enhancements
 * MAX_LIGHTS increased per-level to 128
