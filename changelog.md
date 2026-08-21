@@ -1,7 +1,7 @@
 ### v2.2.0.2108 | MILESTONE 7
 
 * **NEW:** [`LogicCommand`](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) — Executes a console command when triggered.
-* **FIXED:** Added ad-hoc signing to macOS release build
+* **FIXED:** Added ad-hoc signing to macOS release build _(Thanks Carson)_
 
 ---
 
