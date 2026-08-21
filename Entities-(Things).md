@@ -16,6 +16,8 @@ Analogous to Quake `entities` or Unreal `Actors`
 
 <img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
 
+<img width="45" height="45" alt="LogicCommand" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" />
+
 
 
 
