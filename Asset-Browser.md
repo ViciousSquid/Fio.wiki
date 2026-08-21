@@ -32,7 +32,7 @@ Drop new texture folders into `assets/textures` and view them with the hamburger
 * Wireframe render is displayed for all valid files in `assets/models` folder
 
 ```
-Drop new models into `assets/models` and view them with the hamburger menu
+Drop new models into `assets/models`
 ```
 
 --------------------
