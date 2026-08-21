@@ -6,7 +6,7 @@ LogicCommand
 
 ---------------------
 
-Lets map logic drive the [debug console](https://github.com/ViciousSquid/Fio/wiki/Console-commands) through the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System). Wire any output (for example a trigger brush's `OnTrigger`) to this entity's `RunCommand` input and the command runs as if it had been typed into the console. <br><br>
+Map logic can drive the [debug console](https://github.com/ViciousSquid/Fio/wiki/Console-commands) through the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System). Wire any output (for example a trigger brush's `OnTrigger`) to this entity's `RunCommand` input and the command runs as if it had been typed into the console. <br><br>
 
 Anything the console understands works here — See [Console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands) for the full list.
 
