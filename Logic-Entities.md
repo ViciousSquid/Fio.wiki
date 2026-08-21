@@ -10,8 +10,10 @@
 
 <img width="45" height="45" alt="LogicCommand" title="LogicCommand" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" />
 <img width="45" height="45" alt="LogicCamera" title="LogicCamera" src="https://github.com/user-attachments/assets/c1462757-f244-4df0-a6ab-fe2e1abf2b9b" />
+<img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" />
+<img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
 
----------------
+---
 
 **Logic entities** are invisible helper "things" that don't appear in the game world — they exist purely to build **map logic**. Instead of doing anything on their own, they are wired together with other entities through the [I/O (Input/Output) system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System): an **output** on one entity (for example a trigger brush's `OnTrigger`) is connected to an **input** on another (for example a door's `Open`).
 
@@ -27,7 +29,7 @@ Every connection you make in the graph has three parts, edited in the [Property 
 
 ------------------------------------------------
 
-## LogicRelay
+## <img width="45" height="45" alt="LogicRelay" title="LogicRelay" src="https://github.com/user-attachments/assets/5e794714-b5f9-4a05-a3a8-0af16e819a10" /> LogicRelay
 
 A simple pass-through switch. When its `Trigger` input fires, it fires its own `OnTrigger` output — but only while it is **enabled**. This lets you turn a whole chain of logic on or off from one place, or fan a single trigger out to many targets from one reusable node.
 
@@ -49,7 +51,7 @@ A simple pass-through switch. When its `Trigger` input fires, it fires its own `
 
 ------------------------------------------------
 
-##  LogicGate
+##  <img width="45" height="45" alt="LogicGate" title="LogicGate" src="https://github.com/user-attachments/assets/8ceb4c08-1524-4d53-95cc-5245ce3270df" /> LogicGate
 
 A multi-input boolean gate. It remembers the on/off state of each source that feeds its `Trigger` input and fires `OnTrigger` only when the combination satisfies the chosen **logic type**.
 
@@ -70,7 +72,7 @@ A multi-input boolean gate. It remembers the on/off state of each source that fe
 
 ------------------------------------------------
 
-## LogicTimer
+## <img width="45" height="45" alt="LogicTimer" title="LogicTimer" src="https://github.com/user-attachments/assets/49fd7ffe-a11a-4edd-bc8e-d58bb1aa591d" /> LogicTimer
 
 A countdown / interval timer that fires `OnTimer` after a set duration — once, or repeatedly. Ideal for delayed actions or things that happen on a beat (spawning waves, flashing lights, timed sequences).
 
@@ -95,7 +97,7 @@ A countdown / interval timer that fires `OnTimer` after a set duration — once,
 
 ------------------------------------------------
 
-## LogicCommand
+## <img width="45" height="45" alt="LogicCommand" title="LogicCommand" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" /> LogicCommand
 
 Runs a [debug-console command](https://github.com/ViciousSquid/Fio/wiki/Console-commands) when triggered, letting map logic drive anything the console can do (`cam 2`, `wireframe`, `ent_fire`, spawning, and more).
 
@@ -118,7 +120,7 @@ Runs a [debug-console command](https://github.com/ViciousSquid/Fio/wiki/Console-
 
 ------------------------------------------------
 
-## LogicCamera
+## <img width="45" height="45" alt="LogicCamera" title="LogicCamera" src="https://github.com/user-attachments/assets/c1462757-f244-4df0-a6ab-fe2e1abf2b9b" /> LogicCamera
 
 A cinematic camera that takes control away from the player and glides along a chain of [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) — used for cutscenes and scripted reveals. Control returns to the player when the sequence stops.
 
@@ -145,7 +147,7 @@ A cinematic camera that takes control away from the player and glides along a ch
 
 ------------------------------------------------
 
-## LogicSpawner
+## <img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" /> LogicSpawner
 
 Creates a new entity at a [PathNode's](https://github.com/ViciousSquid/Fio/wiki/PathNodes) position when triggered — monsters, pickups, even another spawner. Great for waves, ambushes and dynamically populated rooms.
 
@@ -170,7 +172,7 @@ Creates a new entity at a [PathNode's](https://github.com/ViciousSquid/Fio/wiki/
 
 ------------------------------------------------
 
-## LogicKeyValueStore
+## <img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" /> LogicKeyValueStore
 
 A small global store (up to 25 key/value pairs) that **survives level changes**, so events in one map can affect another — quest flags, puzzle state, counters, and simple inventories.
 
