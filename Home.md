@@ -3,7 +3,7 @@
 <img src="https://github.com/user-attachments/assets/65cb6de0-45ba-4e96-b9e7-2e9a92aa910f" width="300">
 
 
-#### Latest release is [2.2.0.2108](https://github.com/ViciousSquid/Fio/releases/tag/v2.2.0.2108) for Windows, macOS and Linux | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
+#### Latest release is [2.2.0.2208](https://github.com/ViciousSquid/Fio/releases/tag/v2.2.0.2208) for Windows, macOS and Linux | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
 <br><br>
 
 
