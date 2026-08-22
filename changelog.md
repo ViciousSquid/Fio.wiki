@@ -1,5 +1,6 @@
 ### v2.2.0.2108 | MILESTONE 7
 
+* **Everything needed to make and distribute First person, Top-Down and Open-World games!**
 * **NEW:** [`LogicCommand`](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) — Executes a console command when triggered.
 * Added native Play-mode load/save functionality to console and API
 * **FIXED:** ad-hoc signing to macOS release build _(Thanks Carson)_
