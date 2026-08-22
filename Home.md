@@ -32,6 +32,33 @@
 
 ## Technical:
 
+```
+                 FIO
+                  │
+       ┌──────────┴──────────┐
+       │                     │
+    EDITOR                 ENGINE
+       │                     │
+       │          ┌──────────┼──────────┐
+       │          │          │          │
+     Brushes   Renderer   Physics    Logic
+       │          │          │          │
+       └──────────┴──────────┴──────────┘
+                             │
+                        World system
+                             │
+                         BigWorld
+                             │
+                  ┌──────────┴──────────┐
+                  │                     │
+              Streaming             Persistence
+                  │                     │
+             Cell state             UUIDs
+                                        │
+                                        ▼
+                                   Save / Delta
+```
+
 #### [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API) - Create Plugins to extend functionality
 
 #### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
