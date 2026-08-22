@@ -32,7 +32,7 @@
 
 ### v2.1.0.0 | MILESTONE 6
 
-* **NEW:** Everything is extendable via **Plugin** API v1.3 ([Documented here](https://github.com/ViciousSquid/Fio/wiki/Plugin-API)) 
+* **NEW:** **Plugin** API v1.3 provides primitives and extension points ([Documented here](https://github.com/ViciousSquid/Fio/wiki/Plugin-API)) 
 * **NEW:** [`Tidy`](https://github.com/ViciousSquid/Fio/tree/2.2.0.1908_Latest/plugins/tidy) Plugin for building "put everything away" games
 * **FIXED:** Improved package map discovery and ensured plugin metadata is not treated as playable maps.
 * ****I/O System:****
