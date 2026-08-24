@@ -1,3 +1,13 @@
+### v2.2.0.2408
+
+* Fixes and improvements:
+   * Property editor no longer crashes with integers larger than 32 bits
+   * Textures can now be applied to angled brush faces via the FACE button
+
+
+---
+
+
 ### v2.2.0.2108 | MILESTONE 7
 
 * **Everything needed to make & distribute First person, Top-Down and Open-World games**
