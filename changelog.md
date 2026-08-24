@@ -22,7 +22,7 @@
 * UI fixes and performance enhancements
 * MAX_LIGHTS increased per-level to 128
 * MAX_DYNAMIC_LIGHTS per-level increased to 8
-* **NEW:** [`BigWorld`](https://github.com/ViciousSquid/Fio/tree/2.2.0.1908_Latest/plugins/bigworld) Plugin for worlds with hundreds of thousands of brushes while streaming only the area around the player.
+* **NEW:** [`BigWorld`](https://github.com/ViciousSquid/Fio/tree/2.2.0.1908_Latest/plugins/bigworld) Plugin for massive worlds; streams only the area around the player.
 
 ---
 
