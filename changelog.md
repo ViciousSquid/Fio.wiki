@@ -1,7 +1,7 @@
 ### v2.2.0.2408
 
 * Fixes and improvements:
-   * Property editor no longer crashes with integers larger than 32 bits
+   * FIXED: Property editor crash with integers >32 bits (backported from `miniwind` branch)
    * Textures can now be applied to angled brush faces via the FACE button
 
 
