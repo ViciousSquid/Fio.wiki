@@ -1,3 +1,11 @@
+### v2.2.0.2408a
+
+* **PERFORMANCE:** Gated some unnecessary lookups in monster vision system
+* Backported IO widget from [MiniWind](https://github.com/ViciousSquid/MiniWind)
+
+
+---
+
 ### v2.2.0.2408
 
 * Fixes and improvements:
