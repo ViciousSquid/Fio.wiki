@@ -1,3 +1,59 @@
+### v**2.3**.0.0709 | MILESTONE 8
+
+**ENGINE / PERFORMANCE**
+- PERFORMANCE: Added cached brush AABBs, eliminating repeated bounding-box calculations across physics, collision and visibility systems.
+- PERFORMANCE: Optimized spatial-grid queries with fast paths for single-cell lookups.
+- PERFORMANCE: Inlined ray/AABB intersection in line-of-sight checks, substantially reducing temporary allocations and Python call overhead.
+- PERFORMANCE: Replaced per-tick NumPy allocations in door and mover interpolation with scalar arithmetic.
+- PERFORMANCE: Added lightweight XZ distance culling for the main camera render path.
+- PERFORMANCE: Cached renderer matrix uniform pointers within textured batches.
+- PERFORMANCE: Optimized terrain lighting by selecting the nearest lights supported by the terrain shader.
+- PERFORMANCE: Reduced property-editor rebuild overhead through deferred Qt updates and lazy plugin-tab construction.
+
+**EDITOR**
+- NEW: Collapsible property-editor sections for improved inspector organisation.
+- NEW: Advanced property tab for less frequently used/dynamic properties.
+- NEW: Editable KeyValue defaults in the property editor.
+- NEW: Property grouping support for plugin-defined properties.
+- NEW: Generic floating-window infrastructure for editor and diagnostic tools.
+- NEW: Plugin entity-wizard hooks for custom entity creation workflows.
+- NEW: Singleton entity support for plugin-defined entity types.
+- IMPROVED: Entity type lookup can now use an explicit `map_type`, decoupling map serialization from Python class names.
+- IMPROVED: Asset browser failures are isolated to individual assets instead of aborting an entire scan.
+
+**PLUGIN SYSTEM**
+- NEW: Expanded plugin API with property groups, entity wizards and singleton entity types.
+- IMPROVED: Plugin custom-property tabs are constructed lazily, reducing unnecessary editor initialization work.
+- IMPROVED: Plugin registration infrastructure now supports additional built-in extension layers while remaining backwards-compatible with existing plugins.
+
+**AUDIO**
+- FIXED: Speaker `looping` property was not being honoured by game-view audio playback.
+- FIXED: `StopSound` now correctly stops active speaker channels.
+- IMPROVED: Per-entity audio channel tracking prevents duplicate looping channels when sounds are retriggered.
+
+**ROBUSTNESS**
+- FIXED: Logic-thread exceptions are now logged with full tracebacks instead of silently terminating the update loop.
+- FIXED: Terrain shader setup no longer reports misleading failures when invoked before a valid OpenGL context exists.
+- FIXED: Terrain lighting no longer attempts to address more light uniforms than are declared by the terrain shader.
+- IMPROVED: GLB thumbnail generation reports failures without destabilising the asset browser.
+- IMPROVED: Runtime-only renderer caches are excluded from map serialization and undo state.
+
+**RENDERING**
+- IMPROVED: Main-camera rendering can discard distant objects before expensive render preparation while leaving lights, portals and shadow/portal source collections unaffected.
+- IMPROVED: Reduced repeated uniform-pointer lookup during textured brush rendering.
+
+**QUALITY**
+- NEW: Extensive regression and equivalence tests covering AABB caching, physics fast paths, ray intersection, mover interpolation, rendering culling, audio, floating windows and plugin infrastructure.
+- IMPROVED: Generic engine/editor improvements backported from MiniWind while deliberately retaining Fio's newer CSG, geometry, procedural-generation, IO and renderer functionality.
+- FIXED: Multiple edge cases identified through cross-codebase regression testing.
+
+**COMPATIBILITY**
+- No RPG/game-specific systems from MiniWind have been introduced into Fio.
+- Existing Fio map, editor and plugin functionality remains compatible.
+- Fio's existing angled-brush geometry, procedural map generation, IO editor and 32-light renderer remain unchanged.
+
+---
+
 ### v2.2.0.2408a
 
 * **PERFORMANCE:** Gated some unnecessary lookups in monster vision system
