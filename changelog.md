@@ -44,13 +44,7 @@
 
 **QUALITY**
 - NEW: Extensive regression and equivalence tests covering AABB caching, physics fast paths, ray intersection, mover interpolation, rendering culling, audio, floating windows and plugin infrastructure.
-- IMPROVED: Generic engine/editor improvements backported from MiniWind while deliberately retaining Fio's newer CSG, geometry, procedural-generation, IO and renderer functionality.
 - FIXED: Multiple edge cases identified through cross-codebase regression testing.
-
-**COMPATIBILITY**
-- No RPG/game-specific systems from MiniWind have been introduced into Fio.
-- Existing Fio map, editor and plugin functionality remains compatible.
-- Fio's existing angled-brush geometry, procedural map generation, IO editor and 32-light renderer remain unchanged.
 
 ---
 
