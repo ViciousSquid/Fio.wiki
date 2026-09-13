@@ -54,5 +54,7 @@ Note: If a monster is killed in Play Mode, the `dead` flag will be **True** when
 | `OnSeePlayer` | Fired when the monster sees the player |
 | `OnLosePlayer` | Fired when the monster loses sight of the player |
 
-see also: [Monster-related console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#monsters)
+see also: 
+* [Monster AI Thread](https://github.com/ViciousSquid/Fio/wiki/Monster-AI-Thread)
+* [Monster-related console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#monsters)
 
