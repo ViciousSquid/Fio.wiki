@@ -44,19 +44,7 @@
      Brushes   Renderer   Physics    Logic
        │          │          │          │
        └──────────┴──────────┴──────────┘
-                             │
-                        World system
-                             │
-                         BigWorld
-                             │
-                  ┌──────────┴──────────┐
-                  │                     │
-              Streaming             Persistence
-                  │                     │
-             Cell state             UUIDs
-                                        │
-                                        ▼
-                                   Save / Delta
+
 ```
 
 #### [Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs) - Uniquely identifiable everything
