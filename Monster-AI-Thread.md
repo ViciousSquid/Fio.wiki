@@ -5,7 +5,7 @@
 
 The **Monster AI Thread** is Fio's dedicated worker for updating monster behaviour.
 
-It separates potentially expensive AI processing from the main `LogicThread`, allowing the game simulation to maintain its fixed **60 Hz** timestep while monster decision-making runs at a lower **30 Hz** rate.
+It separates potentially expensive AI processing from the main [`LogicThread`](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread), allowing the game simulation to maintain its fixed **60 Hz** timestep while monster decision-making runs at a lower **30 Hz** rate.
 
 The actual behaviour is implemented by `MonsterAI`; `MonsterAIThread` is the scheduling and synchronisation layer that repeatedly calls it.
 
