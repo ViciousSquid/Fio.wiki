@@ -391,7 +391,7 @@ MonsterAIThread
 
 and protects shared monster/player state with locks.
 
-The dedicated Monster AI worker can therefore perform AI processing independently of the main gameplay scheduler.
+The dedicated [Monster AI worker](https://github.com/ViciousSquid/Fio/wiki/Monster-AI-Thread) can therefore perform AI processing independently of the main gameplay scheduler.
 
 The architecture is:
 
