@@ -8,8 +8,8 @@
 * **Filter Empty** hides messages reporting empty connections
 * **Auto-scroll** keeps the console positioned on the latest output
 * The console retains a rolling buffer of recent messages
-* The **Clear** button removes the current console output
-* Font size can be adjusted to suit the amount of information being displayed
+* **Clear** removes the current console output
+* Font size can be adjusted
 
 #### Console commands
 
