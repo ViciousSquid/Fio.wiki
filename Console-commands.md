@@ -5,7 +5,7 @@ Note: Some commands are intentionally the same as in idtech/source
 * `clear` — Clear console
 * `help` — Show this list of commands
 * `fps` — Toggle FPS display
-* `map` [name] — Load a different map
+* `map` [name] — Load a map
 ### Entity / I/O Commands
 * `list` / `ents` / `ls` / `entities` — List all entities
 * `ent` / `info` [name] — Show entity details
