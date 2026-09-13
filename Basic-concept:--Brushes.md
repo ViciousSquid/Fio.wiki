@@ -16,7 +16,7 @@ These brushes are efficient and remain in this simple representation whenever po
 
 ### Convex brushes
 
-A brush becomes a general convex solid when it is clipped or rotated.
+A brush becomes a general convex solid when it is clipped (scissored) or rotated.
 
 Internally, this is represented as a collection of **planes**. Each plane defines one boundary of the solid, and the brush is the intersection of the half-spaces defined by those planes.
 
@@ -40,7 +40,7 @@ This makes arbitrary convex polyhedra possible without introducing a separate me
 
 ### Clipping
 
-The **Clip** tool cuts a brush with a plane.
+The **scissor** tool cuts a brush with a plane.
 
 Rather than destructively converting the brush into an arbitrary mesh, Fio adds the clipping plane to its convex representation and rebuilds the derived surface.
 
