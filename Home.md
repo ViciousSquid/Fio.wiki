@@ -4,7 +4,22 @@
 
 
 #### Latest release is [2.3.0.0709](https://github.com/ViciousSquid/Fio/releases/tag/v2.3.0.0709) for Windows, macOS and Linux | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
-<br><br>
+<br>
+
+```
+                 FIO
+                  │
+       ┌──────────┴──────────┐
+       │                     │
+    EDITOR                 ENGINE
+       │                     │
+       │          ┌──────────┼──────────┐
+       │          │          │          │
+     Brushes   Renderer   Physics    Logic
+       │          │          │          │
+       └──────────┴──────────┴──────────┘
+
+```
 
 
 
@@ -32,20 +47,7 @@
 
 ## Technical:
 
-```
-                 FIO
-                  │
-       ┌──────────┴──────────┐
-       │                     │
-    EDITOR                 ENGINE
-       │                     │
-       │          ┌──────────┼──────────┐
-       │          │          │          │
-     Brushes   Renderer   Physics    Logic
-       │          │          │          │
-       └──────────┴──────────┴──────────┘
 
-```
 
 #### [Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs) - Uniquely identifiable everything
 
