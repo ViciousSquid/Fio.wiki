@@ -1,5 +1,5 @@
 "Things" are non-brush entities. They represent lights, spawn points, monsters, items, and abstract logic controllers.<br>
-Analogous to Quake `entities` or Unreal `Actors`
+
 
 <img width="45" height="40" alt="PlayerStart" title="PlayerStart" src="https://github.com/user-attachments/assets/29d6b0bb-5285-4b21-8e04-e230aca0bbbc" />
 <img width="45" height="45" alt="Light" title="Light" src="https://github.com/user-attachments/assets/cd16b58e-d215-4af0-8e57-8ae26089c443" />
