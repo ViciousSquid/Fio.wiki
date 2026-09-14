@@ -1,61 +1,159 @@
-```
-Note: Some commands are intentionally the same as in idtech/source
-```
+Commands can be entered directly into the debug console or invoked through the I/O system using a `logic_command` entity.
 
-* `clear` — Clear console
-* `help` — Show this list of commands
-* `fps` — Toggle FPS display
-* `map` [name] — Load a map
-### Entity / I/O Commands
-* `list` / `ents` / `ls` / `entities` — List all entities
-* `ent` / `info` [name] — Show entity details
-* `spawn` [type] — Spawn a new entity (thing)
-* `delete` / `kill` [name] — Remove an entity from the scene
-* `set` / `setprop` [ent] [prop] <val> — Modify a property
-* `get` / `getprop` [ent] [prop] — Read a property value
-* `fire` / `ent_fire` [ent] [output] [param]
-* `send` [ent] [input] [param]
-* `trigger` — Smart toggle for doors/triggers
-* `toggle` — Flip an entity's state
-### Connection Management
-* `outputs` [ent] — List available outputs for type
-* `inputs` [ent] — List available inputs for type
-* `connections` / `list_connections` <ent> — Show active I/O links
-* `connect` [src] [out] [dest] [in] [delay]
-* `disconnect` [src] [out] [dest] [in]
-### Monsters
-* `monster_kill` [name] — Instantly kill a named monster
-* `monster_revive` [name] — Restore a named monster to full health
-* `monster_revive_all` — Restore every monster in the level
-### Visibility & Tint
-* `hide` [name] — Hide a brush or entity - _completely skipped by renderer_
-* `show` [name] — Show a hidden brush or entity
-* `tint` [name] [R G B] — Set tint colour (0-255) or '[clear](filter:clear)'
-### Rendering
-* `ss` - Toggle split-screen (in Play Mode)
-* `r_list` — Show all current render settings
-* `r_wireframe` / `wireframe` — Toggle wireframe mode
-* `r_shadows` / `shadows` — Toggle shadows
-* `r_fog` / `fog` — Toggle volumetric fog
-* `r_lighting` / `lighting` — Toggle real-time lighting
-* `r_reloadshaders` — Hot-reload all shaders
-* `r_clearcolor` [R G B] — Set background colour
-### Movement & Physics
-* `physics` on/off/toggle
-* `setpos` / `teleport` x y z
+## General
 
+| Command | Description |
+|---|---|
+| `help` | Display available console commands |
+| `bind <key> <command>` | Bind a keyboard shortcut to a console command |
 
-### Portals
-* `portal_list` — List all portals and their links
-* `portal_create` [name1] [name2] [x y z] — Create a linked portal pair
-* `portal_link` [name] [target] — Link an existing portal to another
-* `portal_enable` [name] — Activate a portal
-* `portal_disable` [name] — Deactivate a portal
-* `portal_delete` [name] [and_pair] — Remove portal(s)
+## Entities
 
-### Debug
-* `sg` — Toggle spatial grid visualisation in the 3D view
-* `noclip` — Toggle noclip
-* `god` — Toggle invincibility
-* `buddha` — Toggle (health cannot go below 2)
-* `notarget` — Toggle (monsters ignore the player)
+| Command | Description |
+|---|---|
+| `list` | List entities |
+| `entities` | Alias for `list` |
+| `ents` | Alias for `list` |
+| `ls` | Alias for `list` |
+| `ent <name>` | Show information about an entity |
+| `info <name>` | Alias for `ent` |
+| `spawn ...` | Spawn an entity |
+| `delete <name>` | Delete an entity |
+| `kill <name>` | Alias for `delete` |
+| `hide <name>` | Hide an entity |
+| `show <name>` | Show a hidden entity |
+| `tint <name> <R> <G> <B>` | Apply a tint |
+| `tint <name> clear` | Clear an entity's tint |
+
+## Entity Properties
+
+| Command | Description |
+|---|---|
+| `setprop <name> <property> <value>` | Set an entity property |
+| `set <name> <property> <value>` | Alias for `setprop` |
+| `getprop <name> <property>` | Read an entity property |
+| `get <name> <property>` | Alias for `getprop` |
+
+## I/O
+
+| Command | Description |
+|---|---|
+| `fire <entity> <output>` | Fire an entity output |
+| `ent_fire ...` | Alias for `fire` |
+| `trigger <entity>` | Trigger an entity |
+| `send <entity> <input> ...` | Send an input to an entity |
+| `toggle <entity> <property>` | Toggle an entity property |
+| `outputs <entity>` | List available entity outputs |
+| `inputs <entity>` | List available entity inputs |
+| `connect ...` | Create an I/O connection |
+| `disconnect ...` | Remove an I/O connection |
+| `list_connections` | List I/O connections |
+| `connections` | Alias for `list_connections` |
+
+## Monsters
+
+| Command | Description |
+|---|---|
+| `monster_kill <name>` | Kill a named monster |
+| `kill_monster <name>` | Alias for `monster_kill` |
+| `monster_revive <name>` | Revive a named monster |
+| `monster_revive_all` | Revive all monsters |
+
+## Play Mode
+
+| Command | Description |
+|---|---|
+| `physics ...` | Control physics debugging/state |
+| `setpos ...` | Set the player position |
+| `teleport ...` | Alias for `setpos` |
+| `ss ...` | Control split-screen |
+| `cam ...` | Control the camera |
+| `camera ...` | Alias for `cam` |
+| `noclip` | Toggle noclip movement |
+| `god` | Toggle god mode |
+| `buddha` | Toggle Buddha mode |
+| `notarget` | Toggle whether monsters target the player |
+
+## Level and Save Games
+
+| Command | Description |
+|---|---|
+| `map ...` | Load/change the current map |
+| `save ...` | Save the current play session |
+| `savegame ...` | Alias for `save` |
+| `load ...` | Load a saved play session |
+| `loadgame ...` | Alias for `load` |
+| `quicksave` | Create a quicksave |
+| `qs` | Alias for `quicksave` |
+| `quickload` | Load the quicksave |
+| `ql` | Alias for `quickload` |
+| `saves` | List available saves |
+| `listsaves` | Alias for `saves` |
+
+## Rendering
+
+| Command | Description |
+|---|---|
+| `r_list` | List renderer information/settings |
+| `r_wireframe` | Toggle wireframe rendering |
+| `r_shadows` | Toggle shadow rendering |
+| `r_fog` | Toggle fog |
+| `r_water` | Toggle water rendering |
+| `r_glass` | Toggle glass rendering |
+| `r_lighting` | Toggle lighting |
+| `r_deferred` | Toggle deferred rendering |
+| `r_vsync` | Toggle VSync |
+| `r_clearcolor` | Set the renderer clear colour |
+| `r_reloadshaders` | Reload shaders |
+| `r_info` | Display renderer information |
+
+### Rendering aliases
+
+The following shorter aliases are provided:
+
+| Alias | Equivalent |
+|---|---|
+| `wireframe` | `r_wireframe` |
+| `shadows` | `r_shadows` |
+| `fog` | `r_fog` |
+| `water` | `r_water` |
+| `glass` | `r_glass` |
+| `lighting` | `r_lighting` |
+| `deferred` | `r_deferred` |
+| `vsync` | `r_vsync` |
+| `reloadshaders` | `r_reloadshaders` |
+
+## Debugging
+
+| Command | Description |
+|---|---|
+| `sg` | Toggle spatial-grid debugging |
+| `showcollision` | Show collision geometry |
+| `collisionvis` | Alias for `showcollision` |
+| `collision` | Alias for `showcollision` |
+| `fps` | Toggle/display FPS information |
+| `clear` | Clear the debug console |
+
+## Portals
+
+| Command | Description |
+|---|---|
+| `portal_list` | List portals |
+| `portal_create` | Create a portal |
+| `portal_link` | Link portals |
+| `portal_color` | Set portal colour |
+| `portal_enable` | Enable a portal |
+| `portal_disable` | Disable a portal |
+| `portal_delete` | Delete a portal |
+
+## Plugin Commands
+
+The native command handler also provides an extension point for plugins.
+
+Plugins can register their own console commands through the Fio plugin API. When the console receives an unknown command, it checks the plugin manager before reporting the command as unknown.
+
+Therefore:
+
+> **The list above is the complete built-in command set, but not necessarily the complete command set of a Fio installation.**
+
+Installed plugins may add additional commands at runtime.
