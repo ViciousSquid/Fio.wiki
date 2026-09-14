@@ -158,6 +158,6 @@ This allows designers to construct reusable spatial networks rather than creatin
 
 <img src="https://github.com/user-attachments/assets/9a9603f0-a1cb-4547-98e6-f6bdb125d33d" width="500">
 
-The monster is trying to get to `PathNode_6` but is blocked by the pink brush.
+The monster wants to get to `PathNode_6` but will be blocked by the pink brush.
 
 Placing PathNodes around the obstruction allows the Monster AI to use them as a possible detour, rather than requiring the monster to remain stuck against the obstacle.
