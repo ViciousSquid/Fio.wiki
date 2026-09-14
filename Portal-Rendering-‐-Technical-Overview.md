@@ -1,4 +1,4 @@
-Fio implements world portals as **real-time non-Euclidean connections between two points in a level**. A portal does not render a pre-generated texture or require an offline visibility pass. Instead, the destination side of the portal is rendered directly through a stencil-defined aperture using a transformed virtual camera.
+Fio implements [world portals](https://github.com/ViciousSquid/Fio/wiki/Portal) as **real-time non-Euclidean connections between two points in a level**. A portal does not render a pre-generated texture or require an offline visibility pass. Instead, the destination side of the portal is rendered directly through a stencil-defined aperture using a transformed virtual camera.
 
 The implementation is based on three primary techniques:
 
