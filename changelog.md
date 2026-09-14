@@ -1,6 +1,6 @@
 ### v**2.3**.0.0709 | MILESTONE 8
 
-- **Updated Wiki** with 40 pages
+- **Updated Wiki** (40 pages including technical overviews)
 
 **ENGINE / PERFORMANCE**
 - PERFORMANCE: Added cached brush AABBs, eliminating repeated bounding-box calculations across physics, collision and visibility systems.
