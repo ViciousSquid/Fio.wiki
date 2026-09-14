@@ -47,9 +47,11 @@
 
 ## Technical:
 
-#### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) - Architecture
+#### [Fio Runtime Architecture](https://github.com/ViciousSquid/Fio/wiki/Fio-Runtime-Architecture) - Unified editor and runtime
 
 #### [Logic Thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) - Central simulation and game-logic scheduler
+
+#### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview)
 
 #### [Portal Rendering ‐ Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview)
 
