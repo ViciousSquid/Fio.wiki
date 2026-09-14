@@ -12,8 +12,6 @@ brush['id']
 
 When a brush is serialized, its existing `id` is preserved. If an older brush has no ID, Fio assigns one with `uuid.uuid4()` during serialization or loading.
 
-This means existing maps are automatically migrated to stable object identities.
-
 ## Things
 
 Placeable entities store their UUID in their properties:
@@ -47,7 +45,7 @@ This is important for systems such as I/O connections and logic graphs, where an
 
 ## Save and load
 
-Map format version 3 includes stable entity IDs.
+[Map format version 3](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) includes stable entity IDs.
 
 During save, every brush is guaranteed to have an ID before being serialized:
 
