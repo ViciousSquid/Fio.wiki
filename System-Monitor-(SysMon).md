@@ -15,7 +15,7 @@ The expanded view provides additional renderer and runtime statistics, including
 
 - `Things` : Total number of [entities](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things))
 - `Draws` : Renderer draw calls
-- `Brushes` : Total global [Brushes](https://github.com/ViciousSquid/Fio/wiki/Geometry-&-Brushes) and the number currently visible
+- `Brushes` : Total global [Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) and the number currently visible
 - `Tris` : Total triangles from world brushes and terrain, with the number currently visible
 - `Culled` : Percentage of brushes currently removed by frustum culling
 - `VRAM` : GPU video-memory usage when supported by the graphics driver
