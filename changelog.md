@@ -30,6 +30,8 @@
 - **NEW:** Expanded regression coverage for component editing, geometry, undo/redo, I/O and editor state.
 - **FIXED:** Multiple edge cases identified through cross-system regression testing.
 
+---
+
 ### v**2.3**.0.0709
 
 - **Updated Wiki** (40 pages including technical overviews of [logic thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) and [portal renderer](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview))
