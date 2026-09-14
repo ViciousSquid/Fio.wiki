@@ -1,8 +1,6 @@
-#### `Version 3` (June 2026)
-
 Fio levels are stored as plain `.json` files. The level format is the editor's native scene representation and is consumed directly by the engine.
 
-A Fio V3 level contains:
+A Fio level contains:
 
 - `version` — format version
 - `brushes` — world geometry
@@ -35,7 +33,7 @@ Additional sections are written only when the corresponding level data exists.
 "version": 3
 ```
 
-The current level format version is `3`.
+The current level format version is `3` (July 2026)
 
 The loader treats a missing `version` as version `1` for backwards compatibility and performs legacy migration when necessary.
 
