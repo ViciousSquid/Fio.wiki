@@ -1,4 +1,36 @@
-### v**2.3**.0.0709 | MILESTONE 8
+### v**2.4**.0 | Milestone 8
+
+**EDITOR**
+- **IMPROVED:** GtkRadiant-style component editing for faces, edges and vertices.
+- **IMPROVED:** Selection, dragging, cloning, splitting and rotation workflows.
+- **NEW:** Help → Keys window with dynamically generated keyboard shortcuts.
+- **IMPROVED:** Editor tooltips and interaction feedback.
+- **IMPROVED:** Default editor layout and workspace behaviour.
+
+**INSPECTORS / UI**
+- **IMPROVED:** Property Editor caching and rebuild performance.
+- **IMPROVED:** Surface Inspector selection and editing workflow.
+- **IMPROVED:** Debug Console lifecycle, sizing and scrolling.
+- **IMPROVED:** Dark-theme consistency across editor tools.
+
+**GEOMETRY**
+- **IMPROVED:** Convex brush geometry and derived-geometry caching.
+- **IMPROVED:** Component editing reliability across clipping, splitting, cloning and undo/redo.
+- **FIXED:** Stale component, property and I/O references after undo/redo and object replacement.
+
+**I/O**
+- **IMPROVED:** Target/source lookup with cached reverse indexing.
+- **FIXED:** I/O cache invalidation after rename, deletion, duplication and undo/redo.
+
+**PERFORMANCE**
+- **PERFORMANCE:** Reduced unnecessary geometry reconstruction and Qt/UI work.
+- **PERFORMANCE:** Preserved NumPy-based architecture and low-power CPU performance.
+
+**QUALITY**
+- **NEW:** Expanded regression coverage for component editing, geometry, undo/redo, I/O and editor state.
+- **FIXED:** Multiple edge cases identified through cross-system regression testing.
+
+### v**2.3**.0.0709
 
 - **Updated Wiki** (40 pages including technical overviews of [logic thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) and [portal renderer](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview))
 
