@@ -1,191 +1,411 @@
 #### `Version 3` (June 2026)
 
+Fio levels are stored as plain `.json` files. The level format is the editor's native scene representation and is consumed directly by the engine.
 
-V3 Fio Map files are stored in `.json` format containing two main sections:
+A Fio V3 level contains:
 
-- [`brushes`](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) — Constructive solid geometry (world geometry)
-- [`things`](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) — Gameplay entities and logic objects
+- `version` — format version
+- `brushes` — world geometry
+- `things` — entities and gameplay objects
+- `terrain_data` — optional procedural terrain configuration
+- `lightmap_scene_hash` — optional lightmap bake identifier
+- `logic_graph` — optional saved logic-graph node positions
 
 ---
 
 # Root Structure
 
+A minimal Fio V3 level is:
+
 ```json
 {
-  "brushes": [],
-  "things": []
+    "version": 3,
+    "brushes": [],
+    "things": []
 }
 ```
 
+Additional sections are written only when the corresponding level data exists.
+
 ---
 
-# `brushes` – Geometry
+# `version`
 
-Each brush is a rectangular solid used to build level geometry.
+```json
+"version": 3
+```
+
+The current level format version is `3`.
+
+The loader treats a missing `version` as version `1` for backwards compatibility and performs legacy migration when necessary.
+
+---
+
+# `brushes`
+
+`brushes` is an array containing the level's world geometry.
+
+The normal brush representation is an axis-aligned box:
+
+```json
+{
+    "pos": [0.0, 64.0, 0.0],
+    "size": [256.0, 128.0, 256.0],
+    "textures": {
+        "north": "default.png",
+        "south": "default.png",
+        "east": "default.png",
+        "west": "default.png",
+        "top": "default.png",
+        "down": "default.png"
+    },
+    "is_trigger": false,
+    "id": "..."
+}
+```
 
 ## Brush fields
 
 | Field | Type | Description |
 |---|---|---|
-| `pos` | array | Centre position `[x, y, z]` |
-| `size` | array | Dimensions `[width, height, depth]` |
-| `operation` | string | Boolean operation. Currently always `"add"` |
-| `textures` | object | Texture assignments for all six faces |
-| `lock` | boolean | Editor lock flag |
-| `id` | string/int | Unique brush identifier |
+| `pos` | array | Brush centre `[x, y, z]` |
+| `size` | array | Brush dimensions `[x, y, z]` |
+| `textures` | object | Texture assigned to each face |
+| `is_trigger` | boolean | Marks the brush as a trigger volume |
+| `id` | string | Stable unique identifier |
+| `uv_scale` | object | Optional per-face UV scaling |
+| `geometry` | object | Optional convex geometry for angled/clipped brushes |
+| `name` | string | Optional brush name |
+| `lock` | boolean | Optional editor lock state |
+| `hidden` | boolean | Optional visibility state |
+| `shader` | string | Optional brush shader |
+| `is_door` | boolean | Optional door behaviour |
+| `is_mover` | boolean | Optional moving-brush behaviour |
+| `lightmap_static` | boolean | Optional participation in lightmap baking |
+
+Not every brush contains every optional field.
 
 ---
 
-## Texture faces
+# Brush Textures
 
-The `textures` object contains one texture path per face:
+The `textures` object assigns a texture path to the six standard faces:
 
 ```json
 "textures": {
-  "north": "default.png",
-  "south": "default.png",
-  "east": "default.png",
-  "west": "default.png",
-  "top": "default.png",
-  "down": "default.png"
+    "north": "default.png",
+    "south": "default.png",
+    "east": "default.png",
+    "west": "default.png",
+    "top": "default.png",
+    "down": "default.png"
 }
 ```
 
-Textures are resolved relative to the project texture directory.
+Texture paths are stored as project-relative asset paths.
 
-Common texture conventions:
+For example:
 
-| Texture | Purpose |
-|---|---|
-| `default.png` | Standard visible surface |
-| `nodraw.jpg` | Invisible/non-rendered surface |
+```json
+"textures": {
+    "north": "Dev/512.jpg",
+    "south": "Dev/512.jpg",
+    "east": "Dev/512.jpg",
+    "west": "Dev/512.jpg",
+    "top": "Dev/512.jpg",
+    "down": "Dev/512.jpg"
+}
+```
 
 ---
 
-## Optional brush flags
+# `uv_scale`
 
-Depending on editor operations and gameplay systems, brushes may also contain:
+`uv_scale` optionally stores independent UV scaling for individual faces.
+
+```json
+"uv_scale": {
+    "north": [1.625, 0.125],
+    "south": [1.625, 0.125],
+    "east": [1.5625, 0.125],
+    "west": [1.5625, 0.125],
+    "top": [1.625, 1.5625],
+    "down": [1.625, 1.5625]
+}
+```
+
+The value is `[u_scale, v_scale]`.
+
+A brush may contain an empty `uv_scale` object or omit it entirely.
+
+---
+
+# Angled Brushes
+
+V3 supports brushes whose geometry is no longer represented solely by `pos` and `size`.
+
+An angled or clipped brush can contain a `geometry` object:
+
+```json
+"geometry": {
+    "planes": [
+        {
+            "n": [1.0, 0.0, 0.0],
+            "d": 768.0,
+            "texture": "default.png",
+            "face": "east"
+        },
+        {
+            "n": [-1.0, 0.0, 0.0],
+            "d": -432.0,
+            "texture": "default.png",
+            "face": "west"
+        },
+        {
+            "n": [0.0, 1.0, 0.0],
+            "d": 208.0,
+            "texture": "default.png",
+            "face": "top"
+        }
+    ]
+}
+```
+
+Each plane contains:
 
 | Field | Description |
 |---|---|
-| `name` | Named brush for I/O targeting |
-| `hidden` | Runtime/editor visibility toggle |
-| `tint` | RGB tint override `[r, g, b]` |
-| `is_trigger` | Marks brush as a trigger volume |
-| `is_door` | Marks brush as a door |
-| `is_mover` | Marks brush as a moving platform |
-| `properties` | Type-specific runtime data |
-| `_io_connections` | Internal I/O connection data |
+| `n` | Plane normal `[x, y, z]` |
+| `d` | Plane distance/offset |
+| `texture` | Texture assigned to the plane |
+| `face` | Optional association with a standard brush face |
+
+The plane representation allows the editor to retain arbitrary convex brush geometry created by clipping and rotation.
 
 ---
 
-## Example brush
+# Brush Runtime Data
+
+The renderer and geometry systems attach temporary internal data to brushes while the application is running.
+
+These runtime caches are deliberately removed when the level is serialized. This prevents OpenGL/GLM/NumPy objects and other non-JSON data from being written into map files.
+
+Therefore, a saved `.json` file represents the persistent brush state rather than the renderer's runtime caches.
+
+---
+
+# `things`
+
+`things` contains all placeable entities in the level.
+
+The common structure is:
 
 ```json
 {
-  "id": 12,
-  "pos": [0, 64, 0],
-  "size": [256, 128, 256],
-  "operation": "add",
-  "lock": true,
-  "textures": {
-    "north": "brick.png",
-    "south": "brick.png",
-    "east": "brick.png",
-    "west": "brick.png",
-    "top": "ceiling.png",
-    "down": "floor.png"
-  }
+    "type": "light",
+    "pos": [128.0, 96.0, 0.0],
+    "properties": {},
+    "io_connections": []
 }
 ```
-
----
-
-# `things` – Entities
-
-Entities represent gameplay objects, logic systems, lights, monsters, pickups, and level scripting objects.
 
 ## Entity fields
 
 | Field | Type | Description |
 |---|---|---|
-| `type` | string | Entity class/type |
+| `type` | string | Entity type used when loading the object |
 | `pos` | array | World position `[x, y, z]` |
-| `properties` | object | Type-specific entity data |
-| `io_connections` | array | Logic outputs and links |
+| `properties` | object | Entity-specific persistent properties |
+| `io_connections` | array | Output/input connections |
 
----
+Every normal Thing has a stable UUID stored in its `properties`:
 
-## Common entity types
-
-| Type | Purpose |
-|---|---|
-| `playerstart` | Player spawn location |
-| `pickup` | Item or weapon pickup |
-| `light` | Dynamic or static light source |
-| `monster` | AI enemy |
-| `levelchanger` | Loads another map |
-| `portal` | Linked teleport/portal system |
+```json
+"properties": {
+    "type": "light",
+    "name": "Light_1",
+    "id": "53e6fc4d-aef0-4109-98cf-7695c304ee85"
+}
+```
 
 ---
 
 # Entity Properties
 
-The `properties` object is fully dynamic and depends on the entity type.
+`properties` is deliberately type-dependent.
+
+The entity class determines which properties are available.
+
+For example, a light may contain:
+
+```json
+"properties": {
+    "type": "light",
+    "name": "Light_1",
+    "colour": [255, 255, 255],
+    "intensity": 1.0,
+    "radius": 512.0,
+    "state": "on",
+    "show_radius": false,
+    "casts_shadows": false,
+    "id": "..."
+}
+```
+
+A player start contains different properties:
+
+```json
+"properties": {
+    "type": "playerstart",
+    "name": "PlayerStart_1",
+    "angle": 0.0,
+    "id": "..."
+}
+```
+
+The format therefore does not impose one fixed property schema on every entity.
+
+---
+
+# Stable Entity IDs
+
+V3 uses persistent UUIDs to identify brushes and entities.
+
+For Things, the ID is stored inside `properties`:
+
+```json
+"id": "e107abe6-ff24-4ac6-bf74-264baeb3e5bf"
+```
+
+The ID survives save/load and allows systems such as I/O and Big World to refer to the same object independently of its position in the `things` array.
+
+---
+
+# I/O Connections
+
+I/O connections are stored separately from the entity's ordinary properties.
 
 Example:
 
 ```json
-{
-  "type": "light",
-  "pos": [128, 96, 0],
-  "properties": {
-    "name": "hall_light",
-    "color": [255, 200, 180],
-    "intensity": 2.0,
-    "radius": 512
-  },
-  "io_connections": []
-}
+"io_connections": [
+    {
+        "output": "OnTrigger",
+        "target": "main_door",
+        "input": "Open",
+        "parameter": "",
+        "delay": 0.0,
+        "fire_once": false,
+        "target_id": "..."
+    }
+]
 ```
 
----
-
-# I/O System
-
-Entities can communicate using Source-style input/output logic.
-
-Connections are stored in `io_connections`.
-
-## Connection structure
-
-```json
-{
-  "output": "OnTrigger",
-  "target": "main_door",
-  "input": "Open",
-  "delay": 0.0,
-  "parameter": ""
-}
-```
-
----
-
-## I/O fields
+## Connection fields
 
 | Field | Description |
 |---|---|
-| `output` | Output event emitted by source entity |
-| `target` | Name of target entity |
-| `input` | Input function called on target |
-| `delay` | Delay before firing |
-| `parameter` | Optional string parameter |
+| `output` | Output event emitted by the source |
+| `target` | Target entity name |
+| `input` | Input called on the target |
+| `parameter` | Optional parameter passed to the input |
+| `delay` | Delay before the connection fires |
+| `fire_once` | Whether the connection may fire only once |
+| `target_id` | Stable UUID of the target entity |
+
+`io_connections` is always emitted for Things, including when the array is empty.
+
+Brush I/O is also serialized into `io_connections` when a brush has I/O connections.
+
+---
+
+# Terrain
+
+Procedural terrain is optional and is stored at the root level as `terrain_data`.
+
+A terrain-enabled level therefore has:
+
+```json
+"terrain_data": {
+    "enabled": true,
+    "solid": true,
+    "seed": 42,
+    ...
+}
+```
+
+The terrain data stores the procedural terrain configuration rather than a baked mesh.
+
+The configuration includes the terrain's biome and generation parameters, including values such as:
+
+- base height
+- height scale
+- hills scale and intensity
+- mountain generation settings
+- plateau generation settings
+- valley generation settings
+- biome/texturing information
+- terrain height sampling scale
+
+For example, current maps contain values such as:
+
+```json
+"terrain_data": {
+    "enabled": true,
+    "solid": true,
+    "seed": 42,
+    "name": "Low Poly Valley",
+    "base_height": 10.0,
+    "height_scale": 250.0,
+    "hills_scale": 0.004,
+    "hills_intensity": 0.8
+}
+```
+
+Terrain is independent of the brush list; a level can contain brushes without having `terrain_data` at all.
+
+---
+
+# Lightmap Scene Hash
+
+When a lightmap bake has produced a scene hash, it may be stored at the root:
+
+```json
+"lightmap_scene_hash": "..."
+```
+
+The hash identifies the scene state associated with the saved lightmap data.
+
+When a map is loaded, the saved hash is restored into the lightmap bake state. A newly loaded scene is still treated as requiring verification/rebaking before its first Play session.
+
+---
+
+# Logic Graph
+
+The visual logic graph can persist node positions independently of the underlying I/O connections.
+
+When graph positions exist, the root contains:
+
+```json
+"logic_graph": {
+    "node_positions": {
+        "entity-uuid": {
+            "x": 320.0,
+            "y": 180.0
+        }
+    }
+}
+```
+
+The key is the entity's stable ID.
+
+The positions are editor layout data; they do not define the actual I/O behaviour of the level.
 
 ---
 
 # Coordinates
 
-The engine uses Cartesian 3D coordinates:
+Fio uses Cartesian 3D world coordinates.
 
 ```text
 X = horizontal
@@ -193,71 +413,103 @@ Y = vertical
 Z = depth
 ```
 
-Positions are stored in world units as floating point values.
+Positions and dimensions are stored as numeric JSON values.
 
 ---
 
-# Units
+# Serialization
 
-| Value | Meaning |
-|---|---|
-| `1` | One engine unit |
-| `64` | Typical wall thickness |
-| `128` | Player/Human enemy height |
-| `256+` | Large structures |
+The editor serializes the live `EditorState` directly into the level dictionary before writing the `.json` file.
 
----
+The normal save operation is effectively:
 
-# Serialization Notes
+```python
+json.dump(self.state.get_level_data(), f, indent=4)
+```
 
-- Maps are saved as plain UTF-8 JSON files
-- Unknown fields are generally preserved
-- Missing optional fields are generated automatically by the editor
-- Runtime/editor-only fields may be added temporarily during editing
+The serialized level therefore contains persistent scene data rather than a separate compiled or baked level representation.
+
+Runtime-only renderer and geometry cache fields are stripped before serialization.
 
 ---
 
-# Example minimal map
+# Loading and Compatibility
+
+The loader accepts older map versions.
+
+If `version` is absent, the map is treated as V1.
+
+V1 maps can be migrated automatically, including legacy `target` properties used by the earlier I/O system.
+
+V2 and later maps use the separate `io_connections` representation.
+
+Missing brush IDs are also backfilled with UUIDs when older data is loaded.
+
+---
+
+# Minimal V3 Map
 
 ```json
 {
-  "brushes": [
-    {
-      "id": 1,
-      "pos": [0, 0, 0],
-      "size": [512, 32, 512],
-      "operation": "add",
-      "lock": true,
-      "textures": {
-        "north": "floor.png",
-        "south": "floor.png",
-        "east": "floor.png",
-        "west": "floor.png",
-        "top": "floor.png",
-        "down": "nodraw.jpg"
-      }
-    }
-  ],
-
-  "things": [
-    {
-      "type": "playerstart",
-      "pos": [0, 64, 0],
-      "properties": {
-        "name": "spawn_1"
-      },
-      "io_connections": []
-    }
-  ]
+    "version": 3,
+    "brushes": [
+        {
+            "pos": [0.0, 64.0, 0.0],
+            "size": [256.0, 128.0, 256.0],
+            "textures": {
+                "north": "default.png",
+                "south": "default.png",
+                "east": "default.png",
+                "west": "default.png",
+                "top": "default.png",
+                "down": "default.png"
+            },
+            "is_trigger": false,
+            "id": "00000000-0000-0000-0000-000000000001"
+        }
+    ],
+    "things": [
+        {
+            "type": "playerstart",
+            "pos": [0.0, 128.0, 0.0],
+            "properties": {
+                "type": "playerstart",
+                "name": "PlayerStart_1",
+                "angle": 0.0,
+                "id": "00000000-0000-0000-0000-000000000002"
+            },
+            "io_connections": []
+        }
+    ]
 }
 ```
 
+---
 
-------------------
+# Version History
 
-#### Version history
-v1 –  original format, no I/O connections, legacy `target` property.
+### V1
 
-v2 – introduced `io_connections` and per‑entity `id`.
+Original level format.
 
-v3 – added `logic_graph`, `lightmap_scene_hash`, `terrain and portal properties`, `shader` brush fields.
+- No separate `io_connections` representation
+- Legacy `target` properties were used for entity/brush communication
+- Entity IDs were not part of the original format
+
+### V2
+
+Introduced the modern I/O connection representation and entity IDs.
+
+### V3
+
+Current format.
+
+- `version: 3`
+- Stable IDs for scene objects
+- Persistent logic-graph node positions
+- Optional `terrain_data`
+- Optional `lightmap_scene_hash`
+- Convex/angled brush `geometry`
+- Per-face `uv_scale`
+- Additional brush rendering and gameplay properties such as `shader`, `lightmap_static`, doors, movers and triggers
+- Continued backwards compatibility with earlier map versions
