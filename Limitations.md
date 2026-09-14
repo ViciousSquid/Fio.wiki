@@ -12,7 +12,6 @@ These are **engine limits**, not recommended scene sizes. A map may contain more
 | Terrain lights | **8** | Terrain selects the nearest eight lights |
 | Shadow-casting lights | **8** | Maximum point lights for which the renderer allocates shadow maps |
 | Portals per frame | **4** | Maximum portal apertures processed by the renderer in a frame |
-| Shadow-map resolution | **384 × 384** | Resolution of each shadow cubemap face |
 
 ### Lights
 
