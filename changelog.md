@@ -1,5 +1,7 @@
 ### v**2.3**.0.0709 | MILESTONE 8
 
+**Updated Wiki** with 40 pages
+
 **ENGINE / PERFORMANCE**
 - PERFORMANCE: Added cached brush AABBs, eliminating repeated bounding-box calculations across physics, collision and visibility systems.
 - PERFORMANCE: Optimized spatial-grid queries with fast paths for single-cell lookups.
