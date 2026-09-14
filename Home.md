@@ -25,7 +25,7 @@
 
 #### [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) - Begin here
 
-#### [Basic-concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) - the fundamental building blocks of a level
+#### [Basic-concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) - Fundamental building blocks
 
 #### [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) - Monsters, Weapons, Lights & Speakers
 
