@@ -1,5 +1,3 @@
-# Fio Runtime Architecture
-
 Fio uses a **unified editor and runtime architecture** in which the world being edited is also the world that is executed.
 
 Unlike traditional game engines and level editors, Fio does not have a separate authoring representation that must be compiled, baked, imported, or converted into an optimized runtime scene before it can be played.
