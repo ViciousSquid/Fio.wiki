@@ -1,6 +1,6 @@
 ### v**2.3**.0.0709 | MILESTONE 8
 
-- **Updated Wiki** (40 pages including technical overviews)
+- **Updated Wiki** (40 pages including technical overviews of [logic thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) and [portal renderer](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview))
 
 **ENGINE / PERFORMANCE**
 - PERFORMANCE: Added cached brush AABBs, eliminating repeated bounding-box calculations across physics, collision and visibility systems.
