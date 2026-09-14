@@ -1,4 +1,4 @@
-Commands can be entered directly into the debug console or invoked through the I/O system using a `logic_command` entity.
+Commands can be entered directly into the debug console or invoked through the I/O system using a [`logic_command`](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) entity.
 
 ## General
 
