@@ -49,5 +49,3 @@
 #### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
 
 #### [`.fiopak` archive](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) format for sharing created worlds
-
-#### Current [Limitations](https://github.com/ViciousSquid/Fio/wiki/Limitations)
