@@ -51,7 +51,7 @@
 
 #### [Logic Thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) - Central simulation and game-logic scheduler
 
-#### [Portal Rendering](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview) - real-time connections between two points
+#### [Portal Rendering](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview) - Technical overview
 
 #### [Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs) - Uniquely identifiable everything
 
