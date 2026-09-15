@@ -5,7 +5,6 @@ Commands can be entered directly into the debug console or invoked through the I
 | Command | Description |
 |---|---|
 | `help` | Display available console commands |
-| `bind <key> <command>` | Bind a keyboard shortcut to a console command |
 
 ## Entities
 
