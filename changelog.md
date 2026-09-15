@@ -1,4 +1,4 @@
-### v**2.4**.0 | Milestone 8
+### v**2.4**.0.0 | Milestone 8
 
 **EDITOR**
 - **IMPROVED:** GtkRadiant-style component editing for faces, edges and vertices.
