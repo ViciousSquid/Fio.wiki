@@ -98,6 +98,13 @@ Commands can be entered directly into the debug console or invoked through the I
 | `r_wireframe` | Toggle wireframe rendering |
 | `r_shadows` | Toggle shadow rendering |
 | `r_fog` | Toggle fog |
+| `fog` | Alias for `r_fog` |
+| `disablefog` | Explicitly disable distance fog |
+| `enablefog` | Explicitly enable distance fog |
+| `nofog` | Alias for `disablefog` |
+| `r_disablefog` | Alias for `disablefog` |
+| `r_enablefog` | Alias for `enablefog` |
+| `r_viewdistance <distance>` | Set the renderer far-plane/view distance |
 | `r_water` | Toggle water rendering |
 | `r_glass` | Toggle glass rendering |
 | `r_lighting` | Toggle lighting |
@@ -107,7 +114,31 @@ Commands can be entered directly into the debug console or invoked through the I
 | `r_reloadshaders` | Reload shaders |
 | `r_info` | Display renderer information |
 
-### Rendering aliases
+### View Distance and Fog
+
+`r_viewdistance` controls the maximum rendering distance. Fio also performs distance-based geometry culling, preventing objects beyond the configured distance from being submitted for rendering.
+
+Distance fog can be used to hide the transition to the far-plane boundary. Fog and view distance are independent: disabling fog does not change the configured view distance.
+
+For example:
+
+```text
+r_viewdistance 4096
+enablefog
+```
+
+sets a 4096-unit rendering horizon with distance fog enabled.
+
+```text
+r_viewdistance 6000
+disablefog
+```
+
+sets a 6000-unit rendering horizon while leaving fog disabled. The far-plane boundary will therefore remain visible.
+
+`disablefog` and `enablefog` explicitly set the fog state rather than toggling it, making them safe to invoke repeatedly through bindings or the I/O system.
+
+## Rendering aliases
 
 The following shorter aliases are provided:
 
@@ -116,6 +147,7 @@ The following shorter aliases are provided:
 | `wireframe` | `r_wireframe` |
 | `shadows` | `r_shadows` |
 | `fog` | `r_fog` |
+| `nofog` | `disablefog` |
 | `water` | `r_water` |
 | `glass` | `r_glass` |
 | `lighting` | `r_lighting` |
