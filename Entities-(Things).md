@@ -44,5 +44,5 @@
 * [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) - First-person camera that moves along a path (for cutscenes)
 * [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - An entity that can create other entities
 * [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) - Connected doorway/window through space
-* [KeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) - Stores key/value pairs that survive level changes
+* [LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState) - Persistent **state** entity
 * [Command](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) - Runs a console command when triggered
