@@ -1,4 +1,107 @@
+### v**2.4.1.1609** | Milestone 9
+
+**LOGIC / I/O**
+- **NEW:** `LogicState` — typed persistent world state supporting `string`, `int`, `float`, `bool`, `null` and `uuid` values.
+- **NEW:** Parameterised state operations including `SetValue`, `GetValue`, `Compare`, `Exists`, `Missing`, `Increment`, `Decrement`, `Add`, `Subtract`, `Multiply`, `Divide`, `Min`, `Max`, `Clamp`, `Toggle` and value copying.
+- **NEW:** State-derived events including value-set, value-changed, value-read, comparison and key-missing/cleared outputs.
+- **NEW:** UUID-keyed object-local state.
+- **IMPROVED:** I/O parameters can carry values between connected entities, allowing LogicState to act as a reusable state primitive rather than a collection of fixed-purpose counters.
+- **IMPROVED:** I/O source/activator propagation through multi-hop event chains.
+- **IMPROVED:** Delayed events and timer state are persistent, UUID-addressed and restored correctly.
+- **IMPROVED:** Generic I/O writes to `hidden`/`disabled` preserve authored state while entities are BigWorld-dormant.
+- **FIXED:** LogicRelay `fire_once` behaviour and reset/re-arm handling.
+- **FIXED:** LogicGate input counting, UUID identity and repeated Trigger behaviour.
+- **FIXED:** LogicTimer state previously keyed by Python object identity rather than persistent entity UUID.
+- **IMPROVED:** Door and mover `Stop` / `Reverse` and motion interruption behaviour.
+- **NEW:** Additional Monster inputs including `Sleep`, `SetHealth` and `Respawn`.
+- **NEW:** I/O conformance auditing verifies that declared inputs have real implementations and that emitted outputs are actually declared.
+- **NEW:** Scene connection validation reports missing targets, unknown inputs and unknown outputs.
+- **FIXED:** Multiple previously silent I/O contract failures, including an undeclared `LogicCommand.Trigger` input.
+
+**LOGIC GRAPH**
+- **IMPROVED:** Logic Graph now acts as a view/editor over the existing I/O connection model rather than a second programming system.
+- **IMPROVED:** Graph Apply no longer destroys connections it cannot represent.
+- **IMPROVED:** Connections on unnamed entities and connections to missing targets survive graph round-trips.
+- **IMPROVED:** Logic Graph node positions are now persisted correctly.
+- **NEW:** Wire labels display connection parameters, delays and `fire_once` state.
+- **NEW:** Wire tooltips expose complete connection information.
+- **NEW:** Name-addressed legacy connections are visually distinguished from UUID-addressed connections.
+- **IMPROVED:** Only connected pins are shown by default, dramatically reducing oversized nodes such as `LogicState`; all pins remain available when expanded or during connection.
+- **NEW:** Find, frame-selection, fit and automatic left-to-right graph arrangement tools.
+- **IMPROVED:** Graph Apply participates correctly in undo/redo and invalidates the I/O reverse index.
+- **FIXED:** Graph wire labels were clipped and therefore invisible.
+- **FIXED:** Graph node headers and variable-pin indicators could overlap.
+- **FIXED:** Automatic graph layout now accounts for actual node heights rather than assuming a fixed node size.
+
+**PERSISTENCE**
+- **NEW:** Comprehensive Logic persistence regression coverage covering typed state, UUID targets, legacy name targets, parameters, delays, `fire_once`, object-local state and graph positions.
+- **NEW:** Save/load round-trip validation for complex logic scenes.
+- **NEW:** Deterministic round-trip testing at approximately 120 entities and 600 connections.
+- **FIXED:** Logic Graph Apply could silently lose connections during a save/edit cycle.
+- **FIXED:** Delays and `fire_once` values being at risk of changing type during persistence.
+- **FIXED:** Restore-time visibility changes now invalidate the appropriate renderer/collision caches after the restored state has actually been applied.
+
+**BIGWORLD / STREAMING**
+- **FIXED:** Restored `hidden` and `disabled` state on dormant entities could previously be overwritten when the entity was unparked.
+- **FIXED:** Entities that moved between BigWorld cells could remain registered with their original cell and be parked incorrectly.
+- **NEW:** Shared BigWorld configuration schema used by runtime defaults, editor properties and configuration conversion.
+- **IMPROVED:** Streaming visibility invalidation distinguishes cheap drawable-set changes from expensive authored collision-state changes.
+- **IMPROVED:** BigWorld save/restore handling now preserves authored state independently of temporary streaming state.
+- **IMPROVED:** BigWorld tier/cell behaviour and persistence regression coverage.
+- **QUALITY:** Added regression guards for plugin lifecycle ownership and previously reported BigWorld architectural failure modes that were verified not to exist in the current tree.
+
+**VIEW DISTANCE / FOG**
+- **NEW:** Shared view-distance system controlling camera draw distance, broad-phase visibility, projection limits and runtime logic visibility.
+- **NEW:** Distance fog controls including start/end distance, density, colour and ambient contribution.
+- **IMPROVED:** Automatic fog placement derives from the configured view distance and ends before the far plane.
+- **NEW:** Console/editor controls for view-distance configuration.
+- **QUALITY:** Dedicated view-distance and distance-fog regression coverage.
+
+**EDITOR / SCENE**
+- **NEW:** Scene Hierarchy search with partial matching by entity name and type.
+- **NEW:** Search results select matching objects in the 2D and 3D views.
+- **NEW:** Scene Hierarchy **Focus on** command frames selected objects in both views while preserving the 3D camera orientation.
+- **NEW:** Tools → Project Overview report.
+- **IMPROVED:** Project Overview reports doors as movers, and includes dynamic lights and portals.
+- **NEW:** Map creation and last-modified information in Project Overview.
+- **IMPROVED:** Asset Browser inspector/add-to-scene layout.
+- **IMPROVED:** Logic State property panel removes redundant headings and captions.
+
+**CONSOLE / TOOLS**
+- **IMPROVED:** Console command handling and integration with the event-driven I/O system.
+- **IMPROVED:** Runtime/editor tooling around state, I/O and world inspection.
+
+**RENDERING / ENGINE**
+- **IMPROVED:** Renderer and culling caches are explicitly invalidated when streaming changes the drawable world.
+- **IMPROVED:** Authored visibility changes rebuild collision data only when necessary.
+- **IMPROVED:** View-distance integration across renderer, culling and terrain systems.
+- **IMPROVED:** Distance/fog shader integration.
+- **QUALITY:** Expanded renderer regression coverage for distance limits and fog behaviour.
+
+**QUALITY / TESTING**
+- **NEW:** Full I/O contract tests exercise declared inputs through the real dispatcher rather than merely comparing registry tables.
+- **NEW:** Output declarations are checked against actual emission sites.
+- **NEW:** Logic composition tests covering event-driven chains between primitives.
+- **NEW:** LogicState and state-value test suites.
+- **NEW:** Persistence round-trip tests for complex logic scenes.
+- **NEW:** BigWorld cell-membership, configuration, save/restore and tier tests.
+- **NEW:** View-distance and distance-fog test suites.
+- **NEW:** Regression coverage for plugin lifecycle ownership and restore invalidation.
+- **FIXED:** Test isolation leaks involving the process-wide I/O registry and related singletons.
+- **QUALITY:** The I/O conformance probe was corrected to supply parameters by **entity type and input**, rather than assuming identically named inputs have identical semantics.
+- **QUALITY:** 133 of 176 declared inputs visibly mutate a fresh entity under the conformance probe; the remaining inputs were verified as implemented but have no observable effect on an otherwise pristine test entity.
+
+---
+
 ### v**2.4**.0.0 | Milestone 8
+
+**ARCHITECTURE / ENGINE**
+- **NEW:** Unified, UUID-aware spatial and world-state infrastructure underpinning editor, runtime, persistence and BigWorld systems.
+- **NEW:** BigWorld simulation tiers and persistent cell residency infrastructure integrated into the core engine/plugin boundary.
+- **NEW:** Stable UUID-based identity is carried through spatial, I/O, persistence and runtime systems.
+- **NEW:** Expanded automated test architecture covering editor, geometry, I/O, logic, persistence, rendering, spatial systems, plugins, threading and undo/redo.
+- **IMPROVED:** Editor and runtime state share the same live world model without introducing a compile/bake stage.
+- **IMPROVED:** BigWorld remains an opt-in extension while its engine-facing infrastructure stays isolated from ordinary maps.
 
 **EDITOR**
 - **IMPROVED:** GtkRadiant-style component editing for faces, edges and vertices.
@@ -6,29 +109,59 @@
 - **NEW:** Help → Keys window with dynamically generated keyboard shortcuts.
 - **IMPROVED:** Editor tooltips and interaction feedback.
 - **IMPROVED:** Default editor layout and workspace behaviour.
+- **IMPROVED:** Editor state/history handling and object lifetime safety.
+- **NEW:** Expanded regression coverage for component identity, selection modes, view interaction and undo/redo.
 
 **INSPECTORS / UI**
 - **IMPROVED:** Property Editor caching and rebuild performance.
 - **IMPROVED:** Surface Inspector selection and editing workflow.
 - **IMPROVED:** Debug Console lifecycle, sizing and scrolling.
 - **IMPROVED:** Dark-theme consistency across editor tools.
+- **IMPROVED:** Floating editor-window lifetime and Qt object ownership.
+- **IMPROVED:** Settings and workspace management.
 
 **GEOMETRY**
 - **IMPROVED:** Convex brush geometry and derived-geometry caching.
 - **IMPROVED:** Component editing reliability across clipping, splitting, cloning and undo/redo.
+- **IMPROVED:** Geometry invariants and transform handling.
 - **FIXED:** Stale component, property and I/O references after undo/redo and object replacement.
+- **NEW:** Property-based and invariant-driven geometry regression coverage.
 
 **I/O**
 - **IMPROVED:** Target/source lookup with cached reverse indexing.
+- **IMPROVED:** UUID-based target identity with name-based fallback for legacy maps.
 - **FIXED:** I/O cache invalidation after rename, deletion, duplication and undo/redo.
+- **NEW:** Connection validation and I/O regression coverage.
+
+**SPATIAL / BIGWORLD**
+- **NEW:** Spatial-grid infrastructure integrated with the engine.
+- **NEW:** BigWorld cell streaming and simulation-distance tier model.
+- **IMPROVED:** BigWorld runtime/cell management and engine integration.
+- **IMPROVED:** Persistent-world handling and streaming-aware entity management.
+- **NEW:** BigWorld engine-integration and tier regression tests.
+
+**RENDERING / PHYSICS**
+- **IMPROVED:** Renderer state management and culling architecture.
+- **IMPROVED:** Brush geometry and spatial queries.
+- **IMPROVED:** Renderer line/light limits and rendering-state correctness.
+- **IMPROVED:** Physics and AABB handling.
+- **NEW:** Expanded rendering, physics and spatial regression suites.
+
+**MONSTER AI**
+- **IMPROVED:** Monster AI architecture and integration with the unified runtime.
+- **IMPROVED:** AI behaviour, patrol and threading coverage.
+- **NEW:** Dedicated regression coverage for monster behaviour and AI-thread lifecycle.
 
 **PERFORMANCE**
 - **PERFORMANCE:** Reduced unnecessary geometry reconstruction and Qt/UI work.
-- **PERFORMANCE:** Preserved NumPy-based architecture and low-power CPU performance.
+- **PERFORMANCE:** Expanded hot-path regression and integrity tests.
+- **PERFORMANCE:** Preserved NumPy-based architecture and low-power CPU focus.
+- **PERFORMANCE:** Added benchmark coverage for renderer and engine hot paths.
 
 **QUALITY**
-- **NEW:** Expanded regression coverage for component editing, geometry, undo/redo, I/O and editor state.
-- **FIXED:** Multiple edge cases identified through cross-system regression testing.
+- **NEW:** Comprehensive automated regression suite and CI test infrastructure.
+- **NEW:** Tests covering editor state, component identity, geometry, I/O, logic dispatch, persistence, plugins, rendering, spatial systems, threading and undo/redo.
+- **FIXED:** Multiple cross-system lifecycle, caching and state-consistency defects identified through regression testing.
 
 ---
 
