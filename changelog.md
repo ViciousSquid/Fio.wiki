@@ -3,7 +3,8 @@
 ### v2.4.2.1709
 
 
-Added a new first-class engine primitive: `Prop` - a generic object that can be picked up and carried
+- Added a new first-class engine primitive: `Prop` - a generic object that can be picked up and carried
+- Improved "Validate connections" tool
 
 ---
 
