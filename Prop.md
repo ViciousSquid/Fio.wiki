@@ -1,8 +1,7 @@
 #### A generic carryable object that can be rendered as a 3D model or billboarded sprite
 
----
+`Prop` is a lightweight core entity for physical or interactive objects.
 
-`Prop` is a lightweight core entity for physical or interactive objects such as books, keys, bottles, rocks, tools and other small world objects.
 
 Props can remain completely static, or optionally use lightweight physics when carried or dropped. Unlike a full rigid-body physics system, Prop physics is deliberately inexpensive and is designed not to choke the LogicThread.
 
