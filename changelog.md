@@ -1,3 +1,12 @@
+---
+
+### v2.4.2.1709
+
+
+Added a new first-class engine primitive: `Prop` - a generic object that can be picked up and carried
+
+---
+
 ### v**2.4.1.1609** | Milestone 9
 
 **LOGIC / I/O**
