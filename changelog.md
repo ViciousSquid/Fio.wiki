@@ -6,7 +6,7 @@
 - I/O now carries the original activator
 - NEW: first-class engine primitive: `Prop` - a generic object that can be picked up and carried
 - Entity distance culling now does X/Z distance via NumPy batch instead of entity-by-entity in Python
-- Trigger AABBs are now visible in the editor
+- NEW: `Show AABB` property on triggers displays the actual runtime containment box.
 - Improved "Validate connections" tool
 - asset browser is now width aware
 - improved thing sprites in 2d and 3d views
