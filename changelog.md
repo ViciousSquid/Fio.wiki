@@ -2,9 +2,9 @@
 
 ### v2.4.2.1709
 
-
-- NEW: first-class engine primitive: `Prop` - a generic object that can be picked up and carried
 - NEW: `IO enabled` checkbox
+- NEW: first-class engine primitive: `Prop` - a generic object that can be picked up and carried
+- Entity distance culling now does X/Z distance via NumPy batch instead of entity-by-entity in Python
 - Improved "Validate connections" tool
 - asset browser is now width aware
 - improved thing sprites in 2d and 3d views
