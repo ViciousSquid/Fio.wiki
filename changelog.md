@@ -2,7 +2,7 @@
 
 ### v2.4.2.1709
 
-- NEW: `IO enabled` checkbox
+- NEW: `IO enabled` per-entity - toggles participation in I/O
 - I/O now carries the original activator
 - NEW: first-class engine primitive: `Prop` - a generic object that can be picked up and carried
 - Entity distance culling now does X/Z distance via NumPy batch instead of entity-by-entity in Python
