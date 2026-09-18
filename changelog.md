@@ -3,8 +3,13 @@
 ### v2.4.2.1709
 
 
-- Added a new first-class engine primitive: `Prop` - a generic object that can be picked up and carried
+- NEW: first-class engine primitive: `Prop` - a generic object that can be picked up and carried
+- NEW: `IO enabled` checkbox
 - Improved "Validate connections" tool
+- asset browser is now width aware
+- improved thing sprites in 2d and 3d views
+- property editor explicit groupings
+
 
 ---
 
