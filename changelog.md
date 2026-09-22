@@ -1,3 +1,71 @@
+### v2.5.0 | Milestone 10
+
+**ENGINE / ARCHITECTURE**
+- **NEW:** Dense numerical runtime architecture for world-state and simulation data, using NumPy bulk operations where workloads are naturally data-parallel.
+- **IMPROVED:** Engine hot paths increasingly operate on contiguous batches of world data instead of repeatedly processing entities through Python-level loops.
+- **IMPROVED:** Simulation systems distinguish between genuinely sparse work and dense workloads, retaining scalar paths where batching would add unnecessary overhead.
+- **IMPROVED:** Runtime systems share persistent world data rather than repeatedly reconstructing derived state during ticks.
+- **PERFORMANCE:** Continued optimisation for low-power CPUs, including ARM-based systems.
+
+**WORLD SIMULATION**
+- **NEW:** Expanded vectorised distance and visibility processing for large numbers of entities.
+- **IMPROVED:** Entity distance culling uses batched NumPy X/Z calculations rather than entity-by-entity Python distance checks.
+- **IMPROVED:** Simulation, visibility and spatial systems increasingly operate from cached numerical representations of the world.
+- **IMPROVED:** Physics, movers, doors and other periodic simulation work can run at lower update frequencies where 60 Hz provides no meaningful benefit.
+- **IMPROVED:** Runtime work is increasingly separated into appropriate update rates rather than forcing every system to execute at the same frequency.
+
+**LOGIC / I/O**
+- **IMPROVED:** Entity I/O now carries the original activator through event chains, allowing downstream entities to identify what initiated an event.
+- **NEW:** Per-entity `IO enabled` control allows individual entities to participate in or opt out of the I/O system.
+- **IMPROVED:** Logic primitives continue to compose through the existing event-driven I/O model without introducing a separate scripting runtime.
+- **IMPROVED:** LogicState and I/O remain part of the live world simulation rather than a separate scripting layer.
+
+**ENTITIES**
+- **NEW:** First-class `Prop` engine primitive — a generic physical world object that can be picked up and carried.
+- **IMPROVED:** Prop configuration supports models or sprites, optional mass/collision behaviour and explicit I/O participation.
+- **IMPROVED:** Trigger filtering and runtime containment handling provide more precise control over which entities interact with trigger volumes.
+
+**BIGWORLD / STREAMING**
+- **IMPROVED:** BigWorld streaming integrates with the numerical runtime and simulation-distance architecture.
+- **IMPROVED:** World entities retain stable UUID identity across streaming, persistence and simulation.
+- **IMPROVED:** Dormant entities remain represented by persistent world state while expensive runtime work is avoided outside the active simulation range.
+- **PERFORMANCE:** Distance-based streaming and visibility decisions increasingly use batched numerical operations.
+
+**RENDERING / CULLING**
+- **PERFORMANCE:** Batched distance culling reduces Python overhead when processing large entity populations.
+- **IMPROVED:** Far-plane and distance culling prevent unnecessary render preparation for distant world objects.
+- **IMPROVED:** Renderer and simulation visibility systems share configured world-distance limits.
+- **IMPROVED:** Fog and far-plane behaviour reduce unnecessary work beyond the playable/renderable world range.
+
+**EDITOR**
+- **NEW:** `Show AABB` property on trigger entities displays the actual runtime containment box.
+- **IMPROVED:** Validate Connections reports I/O contract and connection problems more clearly.
+- **IMPROVED:** Asset Browser layout is now width-aware.
+- **IMPROVED:** Thing sprites have been refined in both 2D and 3D editor views.
+- **IMPROVED:** Property Editor uses explicit property groupings for clearer entity configuration.
+- **IMPROVED:** Empty or irrelevant property sections are suppressed to reduce inspector noise.
+- **IMPROVED:** PlayerStart angle configuration is exposed directly with the primary entity properties.
+
+**LOGIC GRAPH**
+- **IMPROVED:** Logic Graph remains a graphical representation and editor for the underlying I/O connection model.
+- **IMPROVED:** Graph editing does not introduce a second runtime or independent programming system.
+- **IMPROVED:** Existing connections, parameters and runtime semantics remain authoritative in the underlying world model.
+
+**QUALITY / TESTING**
+- **NEW:** Expanded regression coverage for vectorised distance processing and numerical runtime paths.
+- **NEW:** Regression coverage for Prop lifecycle, persistence and I/O behaviour.
+- **NEW:** Regression coverage for trigger AABBs and containment behaviour.
+- **NEW:** Regression coverage for I/O activator propagation and per-entity I/O enablement.
+- **IMPROVED:** Performance benchmarks exercise production runtime paths rather than separate benchmark-only implementations.
+- **IMPROVED:** Continued cross-system regression testing of editor, runtime, persistence, BigWorld, rendering, spatial and I/O behaviour.
+
+**DIRECTION**
+- **ARCHITECTURE:** Fio is evolving from a traditional level-editor architecture toward a unified real-time world editor and simulation engine.
+- **ARCHITECTURE:** The editor and runtime operate on the same live world model with no compile or bake stage.
+- **ARCHITECTURE:** World state, entity behaviour and I/O remain directly executable in the editor.
+- **PERFORMANCE:** The engine is increasingly designed around transforming world data in bulk rather than repeatedly performing identical work in Python for individual entities.
+- **DESIGN:** Fio remains focused on first-person and top-down interactive worlds, including large persistent environments.
+
 ---
 
 ### v2.4.2.1709
