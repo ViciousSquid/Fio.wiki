@@ -1,11 +1,12 @@
-### v2.5.0 | Milestone 10
+### v2.5.5.2209 | Milestone 10
 
 **ENGINE / ARCHITECTURE**
-- **NEW:** Dense numerical runtime architecture for world-state and simulation data, using NumPy bulk operations where workloads are naturally data-parallel.
-- **IMPROVED:** Engine hot paths increasingly operate on contiguous batches of world data instead of repeatedly processing entities through Python-level loops.
-- **IMPROVED:** Simulation systems distinguish between genuinely sparse work and dense workloads, retaining scalar paths where batching would add unnecessary overhead.
-- **IMPROVED:** Runtime systems share persistent world data rather than repeatedly reconstructing derived state during ticks.
-- **PERFORMANCE:** Continued optimisation for low-power CPUs, including ARM-based systems.
+- **NEW:** Dense numerical runtime architecture for world state, simulation data, and render-facing state, using persistent NumPy arrays and bulk operations where workloads are naturally data-parallel.
+- **IMPROVED:** Engine hot paths increasingly operate on contiguous dense batches rather than repeatedly traversing Python objects and dictionaries.
+- **IMPROVED:** Persistent dense projections reduce repeated extraction, classification, lookup, and reconstruction of derived runtime state during ticks and rendering.
+- **IMPROVED:** Runtime systems distinguish between dense workloads suited to vectorised processing and genuinely sparse or small workloads where scalar processing remains more efficient.
+- **IMPROVED:** Dense runtime data now forms explicit boundaries between world state, simulation, culling, batching, and rendering, allowing each stage to operate on numerical data without repeatedly crossing back into object-level representations.
+- **PERFORMANCE:** Continued optimisation for low-power CPUs, including ARM-based systems, with substantial reductions in Python-level per-item work across simulation and rendering paths.
 
 **WORLD SIMULATION**
 - **NEW:** Expanded vectorised distance and visibility processing for large numbers of entities.
