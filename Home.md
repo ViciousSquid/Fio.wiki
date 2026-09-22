@@ -44,7 +44,7 @@
 
 #### [Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs) - Uniquely identifiable everything
 
-#### [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API) - Create Plugins to extend functionality
+#### [Plugin API](https://github.com/ViciousSquid/Fio/tree/2.5.0.2209_Latest/plugins) - Create Plugins to extend functionality
 
 #### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
 
