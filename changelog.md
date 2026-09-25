@@ -1,3 +1,32 @@
+### v2.5.6.2509
+
+### Renderer & Numerical Core
+- Continued migration from authored `Thing`/`Brush` objects to dense NumPy render tables.
+- Expanded `RenderTable` / `EntityTable` usage across rendering and batching.
+- Added packed render keys and contiguous render-run sorting.
+- Moved convex geometry to dense `geometry_id` records, removing the `RenderTable → Brush` geometry lookup.
+- Expanded GPU instancing and dense light/shadow data paths.
+- Removed legacy object-based rendering paths for sprites, brushes, lights, water, glass, fog, and glow.
+- Tightened the renderer toward an **arrays → batching → OpenGL** pipeline.
+
+### World & Runtime
+- Continued separation of authored/editor state from runtime numerical state.
+- Expanded Prop/physics/runtime synchronization and spatial processing.
+- Continued portal, BigWorld, visibility, and world-streaming work.
+- Improved procedural world-generation and runtime infrastructure.
+
+### Editor & Tools
+- Continued EditorState, hierarchy/property editing, procedural authoring, and I/O tooling improvements.
+- Expanded plugin infrastructure and moved benchmarking into the optional benchmark plugin.
+- Continued `.fiopak` packaging, import/export, and persistence work.
+
+### Testing & Cleanup
+- Added regression coverage for render tables, render keys, geometry IDs, instanced payloads, lights, persistence, physics, and editor/runtime behaviour.
+- Removed obsolete compatibility, bridge, and duplicate runtime paths where the new architecture superseded them.
+- Updated renderer, engine, plugin, and API documentation alongside the architectural changes.
+
+---
+
 ### v2.5.5.2209 | Milestone 10
 
 **ENGINE / ARCHITECTURE**
