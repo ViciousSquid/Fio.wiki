@@ -1,54 +1,65 @@
-Fio implements [world portals](https://github.com/ViciousSquid/Fio/wiki/Portal) as **real-time non-Euclidean connections between two points in a level**. A portal does not render a pre-generated texture or require an offline visibility pass. Instead, the destination side of the portal is rendered directly through a stencil-defined aperture using a transformed virtual camera.
+# World Portals
 
-The implementation is based on three primary techniques:
+Fio implements **real-time non-Euclidean world portals** connecting arbitrary locations and orientations within a level.
 
-- **Stencil-buffer masking** to define the visible portal aperture
-- **Virtual camera transformation** to view the destination portal
-- **Oblique near-plane clipping** to prevent geometry from appearing in front of the destination portal plane
+A portal is a live connection between two parts of the world. It does not depend on a pre-generated portal texture, BSP visibility compilation, VIS/PVS data, or an offline visibility pass. When a portal is visible, Fio transforms the current camera through the portal pair and renders the destination world directly through the portal aperture.
 
-This allows portals to connect arbitrary locations and orientations while remaining part of the live world.
+The portal system combines:
+
+* **Stencil-buffer masking** to define the visible portal aperture
+* **Portal-space camera transformation** to generate the destination view
+* **Oblique near-plane clipping** to clip the destination scene against the exit portal
+* **Bounded recursive rendering** for portals visible through other portals
+* **Runtime traversal** using the same spatial relationship used by rendering
+
+This makes the portal part of the live world rather than a special-case visual effect.
 
 ---
 
 ## Portal Pairing
 
-A portal represents a rectangular aperture with a corresponding destination portal.
+A portal consists of an aperture and a corresponding destination portal.
 
-The two portals define the transformation required to move the viewpoint from the source side into the destination space. The same relationship is used for both portal traversal and portal rendering.
+The two portals define a spatial transformation between their coordinate frames. This transformation is used both when rendering through the portal and when moving an object through it.
 
 Conceptually:
 
 ```text
 Source Portal A
       │
-      │ camera transformation
+      │ portal-space transformation
       ▼
 Destination Portal B
       │
       ▼
-Virtual Camera
+Transformed camera / object
 ```
 
-The destination portal's orientation establishes the coordinate frame for the virtual view.
+The destination portal's position and orientation establish the coordinate frame of the resulting view.
 
-Portals are therefore not simply teleport points. Their spatial relationship determines what the player sees through the aperture.
+Consequently, portals are not simply teleport points. Their relative transforms determine both:
+
+1. what the viewer sees through the portal; and
+2. how an object crossing the portal is transformed into the destination space.
+
+A portal can therefore connect arbitrary surfaces and orientations within the same world.
 
 ---
 
 ## Stencil Aperture
 
-Portal visibility begins by defining the portal's screen-space aperture in the stencil buffer.
+Portal visibility begins by defining the portal's screen-space aperture.
 
-Fio has dedicated portal mask shaders and geometry for this operation:
+Fio uses dedicated portal-mask rendering to establish the region through which the destination scene may be displayed.
+
+The portal mask resources include:
 
 ```text
 portal_mask.vert
 portal_mask.frag
 ```
 
-The mask establishes which pixels belong to the portal opening. Subsequent portal-scene rendering is restricted to this stencil region.
-
-This is important because the destination scene is rendered into the **existing view**, rather than into a separate portal texture that is later mapped onto the portal surface.
+The mask is written to the stencil buffer. Subsequent destination-scene rendering is restricted to the pixels belonging to the portal aperture.
 
 Conceptually:
 
@@ -58,63 +69,89 @@ Normal framebuffer
 │                              │
 │       ┌────────────┐         │
 │       │   PORTAL   │         │
-│       │  STENCIL   │         │
+│       │   APERTURE │         │
 │       └────────────┘         │
 │                              │
 └──────────────────────────────┘
 ```
 
-Only the pixels covered by the portal aperture are replaced by the destination view.
+Only the pixels covered by the aperture are eligible to receive the portal destination view.
+
+This is fundamentally different from rendering the destination world into a texture and placing that texture on the portal surface.
+
+The destination world is rendered **into the existing view at the time the portal is processed**.
 
 ---
 
 ## Virtual Camera Transformation
 
-Once the aperture has been established, Fio renders the destination side from a **virtual camera**.
+Once the portal aperture has been established, Fio generates a virtual camera representing the viewer from the destination portal's coordinate frame.
 
-The camera is transformed through the source/destination portal pair. The transformation preserves the relative position and orientation of the real camera while changing its coordinate frame to that of the destination portal.
-
-Conceptually, if `A` is the source portal and `B` is the destination portal:
+For a source portal `A` and destination portal `B`, the conceptual transformation is:
 
 ```text
 destination_camera =
     B · inverse(A) · source_camera
 ```
 
-The exact transformation is implemented using the portal coordinate frames rather than treating the portal as a simple positional teleport.
+The implementation operates on the portal coordinate frames rather than treating the portal as a simple positional offset.
 
-This is what allows, for example, a camera looking through a portal from one wall to see the destination world from the corresponding position and orientation at the other portal.
+This preserves the viewer's relative position and orientation when crossing the portal transform.
+
+For example:
+
+```text
+Viewer
+  │
+  │ looking through A
+  ▼
+Portal A
+  │
+  │ transform A → B
+  ▼
+Portal B
+  │
+  ▼
+Virtual destination camera
+```
+
+The same portal relationship is also used by traversal logic, allowing rendering and physical portal crossing to share the same spatial definition.
 
 ---
 
 ## Oblique Near-Plane Clipping
 
-Simply moving the camera to the destination portal is insufficient.
+A transformed camera alone is insufficient.
 
-Without additional clipping, geometry behind the destination portal could be rendered across the aperture incorrectly. Fio therefore uses **oblique near-plane clipping** for the virtual portal view.
+If the destination scene were rendered using an ordinary projection matrix, geometry on the wrong side of the destination portal could appear through the aperture.
 
-The destination portal plane becomes the effective near clipping plane for the portal scene.
+Fio therefore uses **oblique near-plane clipping** for the portal view.
+
+The destination portal plane becomes the effective clipping plane for the virtual camera:
 
 ```text
                  destination world
                        │
                        │
               ─────────┼─────────
-              portal clipping plane
+              exit portal plane
+                 clipping plane
                        │
                        │
                   virtual camera
 ```
 
-The projection used for the portal view is modified so that the portal plane clips the virtual scene.
+The portal projection is modified so that geometry crossing the destination portal plane is clipped correctly.
 
-This keeps the rendered view bounded by the destination portal rather than allowing geometry on the wrong side of the portal plane to leak into the aperture.
+This prevents surfaces behind or in front of the exit portal from leaking into the portal view.
+
+The result is that the virtual scene behaves as though the viewer is looking outward from the destination portal itself.
 
 ---
 
 ## Portal Scene Pass
 
-Portal rendering uses a dedicated portal-scene state.
+Portal rendering uses a dedicated portal-scene rendering state.
 
 The renderer tracks this through:
 
@@ -122,17 +159,46 @@ The renderer tracks this through:
 _portal_scene_pass
 ```
 
-Portal-specific rendering behaviour can therefore be enabled while the destination scene is being rendered without changing the normal scene permanently.
+The state identifies rendering performed for a transformed portal destination rather than the primary world view.
 
-This is also used for handling geometry that would otherwise expose surfaces that should not be visible during the virtual portal view.
+This allows portal-specific rendering behaviour to be applied while the destination scene is being generated without permanently changing the normal scene-rendering state.
 
-The portal scene is rendered using the same world data as the surrounding level; it is not a separately constructed copy of the destination environment.
+The destination view uses the same live world data as the surrounding scene.
+
+There is no separately constructed copy of the destination environment.
+
+---
+
+## Live World Rendering
+
+A portal does not contain a baked representation of its destination.
+
+When a portal is visible, Fio renders the destination using the current world state.
+
+This means that dynamic world state remains visible through portals, including changes to the scene that occur during runtime.
+
+Conceptually:
+
+```text
+                    Same live world
+                         │
+             ┌───────────┴───────────┐
+             │                       │
+        Primary view            Portal view
+             │                       │
+             ▼                       ▼
+       Main camera             Transformed camera
+```
+
+The portal is therefore a second view into the world rather than a textured representation of another location.
+
+This is particularly important for Fio's editor/runtime model: portal views participate in the same live rendering and simulation environment rather than requiring a separate portal-baking pipeline.
 
 ---
 
 ## Portal Recursion
 
-Portals can encounter other portals while their destination view is being rendered.
+A destination view may itself contain visible portals.
 
 Fio supports bounded recursive portal rendering through:
 
@@ -140,7 +206,7 @@ Fio supports bounded recursive portal rendering through:
 MAX_PORTAL_RECURSION = 1
 ```
 
-The default configuration therefore renders one additional portal level.
+The default configuration therefore permits one additional portal-rendering level.
 
 Conceptually:
 
@@ -152,137 +218,289 @@ Main View
          └── Destination View
                │
                └── Portal B
+                     │
+                     └── Recursive Destination View
 ```
 
-Increasing recursion depth produces deeper effects such as portal corridors, but each additional level requires another scene rendering pass.
+The recursion limit provides an explicit bound on additional rendering work.
 
-The recursion limit therefore provides an explicit bound on the potentially multiplicative cost of portal rendering.
+Increasing recursion depth can produce effects such as:
+
+```text
+Portal
+  ↓
+Portal
+  ↓
+Portal
+  ↓
+Portal
+```
+
+but every additional level represents another transformed scene view and therefore another rendering cost.
+
+The recursion limit prevents this cost from becoming unbounded.
 
 ---
 
 ## Portal Count Limit
 
-Fio also limits the number of portal apertures processed for a frame:
+Fio also bounds the number of portal apertures processed for a frame:
 
 ```python
 MAX_PORTALS = 4
 ```
 
-This prevents a level containing large numbers of visible portals from causing unbounded portal rendering work.
+This limits the number of portal destination views that can be generated during a frame.
 
-The limit applies to the number of portal apertures rendered per frame rather than restricting how many portal entities can exist in a level.
+It does **not** limit the number of portal entities that may exist in a level.
+
+A map may therefore contain more than four portals. The limit concerns the amount of portal rendering work performed for an individual frame.
+
+Conceptually:
+
+```text
+World
+ ├── Portal A ── rendered
+ ├── Portal B ── rendered
+ ├── Portal C ── rendered
+ ├── Portal D ── rendered
+ ├── Portal E ── not processed this frame
+ └── Portal F ── not processed this frame
+```
+
+The exact set processed depends on portal visibility and the renderer's portal-selection path.
 
 ---
 
 ## Near-Straddle Handling
 
-A special case occurs when the camera is very close to, or straddles, a portal plane.
+A special case occurs when the camera approaches or straddles a portal plane.
 
-At this distance the normal portal geometry can interact badly with the camera's near clipping plane. Fio handles this using:
+At very close distances, the camera's ordinary near clipping plane can intersect the portal aperture geometry itself. This can cause the portal mask to disappear or become incorrectly clipped.
+
+Fio provides a dedicated threshold:
 
 ```python
 PORTAL_NEAR_STRADDLE = 24.0
 ```
 
-Within this distance, the portal aperture mask can be drawn across the screen rather than relying solely on the portal's world-space geometry.
+Within this distance, the portal mask can use special handling rather than relying exclusively on its ordinary world-space aperture geometry.
 
-The purpose is to prevent the camera's near plane from clipping the portal mask and exposing the geometry behind the portal.
+The purpose is to keep the portal aperture stable when the camera is extremely close to or crossing the portal plane.
 
-Setting the value to `0` disables this special handling.
+Setting:
+
+```python
+PORTAL_NEAR_STRADDLE = 0
+```
+
+disables this special handling.
+
+This is a rendering safeguard; it does not alter the underlying portal transform or traversal relationship.
 
 ---
 
 ## Portal Visibility Distance
 
-Portal rendering also has a distance limit. Beyond the configured portal-view distance, a portal can remain present and functional while its virtual destination view is not rendered.
+Portal destination rendering is also subject to a configurable visibility-distance limit.
 
-Instead, the portal displays its normal portal treatment rather than performing the additional destination scene pass.
+A portal may continue to exist and remain usable while its additional destination scene is no longer rendered once it falls outside the configured portal-view range.
 
-This separates **portal existence and gameplay behaviour** from the considerably more expensive operation of rendering a virtual destination view.
+This separates two different concepts:
+
+```text
+Portal existence
+      │
+      ├── gameplay / traversal
+      │
+      └── visual destination rendering
+```
+
+The portal can therefore remain part of the world without forcing the renderer to generate an additional scene view at arbitrary distances.
+
+This is particularly important on Fio's low-power target hardware, where avoiding unnecessary secondary scene passes is a deliberate part of the renderer design.
 
 ---
 
-## Portal Shaders
+## Portal Traversal
 
-Portal-specific shader resources are defined separately from the normal material shaders.
+Portal rendering and portal traversal use the same underlying portal relationship.
 
-The relevant shaders include:
+When an object crosses a portal, its spatial state is transformed from the source portal's coordinate frame into the destination portal's coordinate frame.
+
+Conceptually:
+
+```text
+Source space
+    │
+    │ portal transform
+    ▼
+Destination space
+```
+
+The transformation applies to the object's spatial state rather than simply replacing its position with the destination portal's position.
+
+This allows orientation and movement through a portal to remain consistent with the portal pair's relative orientation.
+
+The portal therefore acts as a genuine spatial connection in the world rather than merely triggering a teleport event.
+
+---
+
+## Portal Shaders and Resources
+
+Portal-specific shader resources are maintained separately from the normal material shaders.
+
+The portal mask shaders are:
 
 ```text
 portal_mask.vert
 portal_mask.frag
 ```
 
-These are responsible for the stencil-mask portion of portal rendering.
+Portal-specific geometry and rendering resources are also maintained for the aperture and portal-facing operations required by the renderer.
 
-Additional portal geometry resources are maintained for the aperture, outline and portal-facing information used by the portal rendering implementation.
+The destination world itself continues to use the normal scene-rendering pipeline.
+
+The portal system therefore adds a transformed rendering pass rather than introducing a second material/rendering representation of the destination world.
 
 ---
 
 ## Rendering Sequence
 
-For a visible portal, the implementation can be summarized as:
+For a visible portal, the rendering process can be summarized as:
 
 ```text
-1. Identify visible portal
+1. Identify a portal to process
         │
         ▼
-2. Establish portal aperture
+2. Establish the portal aperture
         │
         ▼
-3. Write stencil mask
+3. Write the stencil mask
         │
         ▼
-4. Transform camera through portal pair
+4. Transform the camera through the portal pair
         │
         ▼
-5. Construct oblique clipping plane
+5. Construct the portal clipping plane
         │
         ▼
 6. Enter portal scene pass
         │
         ▼
-7. Render destination scene
+7. Render the live destination scene
         │
-        ├── portal recursion if permitted
-        │
-        ▼
-8. Restrict result to stencil aperture
+        ├── render visible portals recursively if permitted
         │
         ▼
-9. Return to normal scene rendering
+8. Restrict the destination result to the stencil aperture
+        │
+        ▼
+9. Restore normal scene-rendering state
 ```
 
-The important distinction is that the destination view is **rendered at the time the portal is visible**. There is no pre-baked portal texture, BSP visibility set, VIS/PVS compilation step, or offline portal visibility calculation.
+The important property is that the destination view is generated **at render time**.
+
+There is no requirement for:
+
+* a pre-rendered portal texture;
+* a BSP portal database;
+* VIS/PVS compilation;
+* offline portal visibility calculation;
+* a portal lightmap;
+* a baked destination view.
+
+Portal visibility is therefore a runtime rendering concern.
 
 ---
 
 ## Performance Characteristics
 
-Portal rendering is deliberately bounded because a portal effectively introduces another scene view.
+A portal effectively introduces an additional camera view into the frame.
 
-The principal controls are:
+Its rendering cost is therefore primarily determined by:
 
-| Limit | Value | Purpose |
-|---|---:|---|
-| `MAX_PORTALS` | `4` | Maximum portal apertures rendered per frame |
-| `MAX_PORTAL_RECURSION` | `1` | Maximum additional portal-view recursion |
-| `PORTAL_NEAR_STRADDLE` | `24.0` | Special handling distance for cameras close to a portal plane |
+* the number of portal apertures processed;
+* the amount of visible destination geometry;
+* the configured recursion depth;
+* the screen-space area of the portal views;
+* the normal cost of the destination scene.
 
-The cost therefore depends primarily on the number of visible portals and the recursion depth rather than the total number of portal entities present in the map.
+Fio explicitly bounds the two multiplicative components of portal rendering:
+
+| Limit                  |  Value | Purpose                                             |
+| ---------------------- | -----: | --------------------------------------------------- |
+| `MAX_PORTALS`          |    `4` | Maximum portal apertures processed for a frame      |
+| `MAX_PORTAL_RECURSION` |    `1` | Maximum additional recursive portal-view level      |
+| `PORTAL_NEAR_STRADDLE` | `24.0` | Threshold for close/straddling portal-mask handling |
+
+The number of portal **entities** in a level is therefore not equivalent to the number of additional scene renders.
+
+Only portals selected for the current frame contribute portal-view rendering work.
+
+---
+
+## Architectural Characteristics
+
+Fio's portal implementation deliberately avoids an offline visibility architecture.
+
+Traditional portal/BSP rendering approaches can use precomputed relationships between regions of a level to determine visibility before runtime.
+
+Fio instead treats the portal as a live spatial and rendering primitive:
+
+```text
+Portal
+ ├── spatial relationship
+ │     └── traversal
+ │
+ └── rendering relationship
+       ├── aperture
+       ├── transformed camera
+       ├── clipping plane
+       └── live destination scene
+```
+
+This fits Fio's broader **edit-and-play** architecture.
+
+Changing the world does not require rebuilding a portal visibility database before the new configuration can be viewed. The portal relationship is evaluated directly against the current world state.
 
 ---
 
 ## Source Implementation
 
-Portal-specific implementation is primarily located in:
+The portal system spans several engine and editor subsystems.
 
-- `editor/things.py` — `Portal` entity definition
-- `engine/renderer_core.py` — portal rendering state, limits and portal-specific resources
-- `engine/renderer_F.py` — portal view rendering
-- `engine/shaders.py` — portal mask shaders
-- `editor/io_system.py` — portal-related I/O registration
-- `editor/io_handlers.py` — portal activation
-- `engine/logic_thread.py` — portal transit handling
+Primary implementation areas include:
 
-The portal system therefore spans **rendering, spatial transformation and gameplay traversal**, while the rendering path itself remains focused on generating the live destination view through the portal aperture.
+* `editor/things.py` — `Portal` entity definition
+* `engine/renderer_core.py` — portal rendering state, limits and portal-specific resources
+* `engine/renderer_F.py` — portal view rendering and transformed scene passes
+* `engine/shaders.py` — portal shader resources
+* `editor/io_system.py` — portal-related I/O registration
+* `editor/io_handlers.py` — portal activation and I/O handling
+* `engine/logic_thread.py` — runtime portal traversal
+
+The system therefore spans:
+
+```text
+Editor
+  │
+  ├── Portal entity
+  │
+  └── I/O
+        │
+        ▼
+Runtime
+  │
+  ├── Portal traversal
+  │
+  └── Renderer
+        │
+        ├── Aperture / stencil
+        ├── Camera transformation
+        ├── Oblique clipping
+        ├── Destination scene
+        └── Bounded recursion
+```
+
+The result is a **live, runtime-evaluated non-Euclidean connection** between two locations in the world, using the same portal relationship for both visual projection and spatial traversal.
