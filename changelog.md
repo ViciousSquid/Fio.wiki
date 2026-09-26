@@ -1,4 +1,4 @@
-### v2.5.6.2509
+### v2.5.6.2509 (Milestone 11)
 
 ### Renderer & Numerical Core
 - Continued migration from authored `Thing`/`Brush` objects to dense NumPy render tables.
