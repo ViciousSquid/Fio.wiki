@@ -1,6 +1,6 @@
 # Renderer Technical Overview
 
-Fio's renderer is a forward OpenGL 3.3 Core renderer designed for low-power hardware, with Snapdragon 8cx Gen 3 / Adreno-class hardware as an important development and validation target.
+Fio's renderer is a forward OpenGL 3.3 Core renderer designed for low-power hardware, with Snapdragon 8cx Gen 3 / Adreno-class hardware as a development and validation target.
 
 The renderer deliberately separates two concerns:
 
