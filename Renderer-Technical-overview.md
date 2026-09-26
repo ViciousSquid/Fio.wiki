@@ -74,7 +74,7 @@ This avoids forcing gameplay state, editor metadata, arbitrary properties and au
 
 ---
 
-# RenderTable
+# [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable)
 
 `engine/render_table.py` contains the dense render projection used for brush and geometry-oriented rendering.
 
@@ -106,7 +106,7 @@ The architectural rule does not change:
 
 ---
 
-# EntityTable
+# [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable)
 
 `engine/entity_table.py` provides the dense entity projection used by entity-oriented rendering and execution paths.
 
