@@ -38,7 +38,9 @@
 
 #### [Logic Thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) - Central simulation and game-logic scheduler
 
-#### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview)
+#### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) - Consumes dense NumpY data
+
+#### [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) - Directly inspect the dense numerical world representation
 
 #### [Portal Rendering ‐ Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview)
 
