@@ -1,3 +1,26 @@
+## 2.5.7.2709
+
+* **Dense execution & rendering:** Major expansion of the dense [`EntityTable`](https://github.com/ViciousSquid/Fio/wiki/EntityTable) / [`RenderTable`](https://github.com/ViciousSquid/Fio/wiki/RenderTable) architecture, moving more renderer state and entity data into contiguous numerical tables and reducing reliance on per-object rendering paths.
+* **Render stability:** Improved frame snapshots, stable dense references, live table appends, render-state handling, geometry handles, instance payloads, and concurrent modification behaviour.
+* **[Renderer](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview):** Substantial renderer and shader refactoring, with improvements to batching, instancing, lighting, water reflections, terrain, fog, and render-state management.
+* **Effects:** Added the new `Effect` primitive with animated GIF effects, fire/orb variants, custom effects, visibility and looping controls, numeric I/O variants, sprites, and associated sounds.
+* **Terrain:** Expanded terrain editing and rendering capabilities, including improved editor interaction and water-reflection support.
+* **Benchmarking:** Major overhaul of the optional Benchmark plugin with dedicated stress tests, live SysMon measurements, monster and brush workloads, controlled benchmark sessions, and improved result reporting.
+* **Benchmark reports:** Added one-click HTML benchmark report export and improved completion/status presentation and metric definitions.
+* **Debugging & observability:** Added the [**Debug Tables** tool](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) for directly inspecting `EntityTable` and `RenderTable` contents, dense rows, keys, and render data from the editor.
+* **Console messages:** Added timed `message` and `message2` commands, queued view messages, separate message lines, expiry ordering, and improved 3D-view positioning.
+* **Editor:** Continued improvements to the property editor, terrain editor, 2D view, toolbar, settings, and editor UI.
+* **[I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System):** Expanded I/O handling and reverse-index support, including additional entity inputs and outputs for effects and gameplay systems.
+* **Logic & gameplay:** Improved movers, speakers, trigger filtering, pickups, monster behaviour, and related logic tests.
+* **Testing:** Added substantial regression coverage for dense tables, renderer snapshots, effects, pickups, terrain, water reflections, messages, I/O, and performance-sensitive paths.
+* **CI & builds:** Hardened the test and Nuitka build workflows, improved release automation, and fixed release/build validation issues.
+* **Documentation:** Updated engine/editor architecture documentation and documented dense execution observability and related debugging facilities.
+
+**2.5.7.2709** is a substantial continuation of the 2.5 architecture, with particular emphasis on **dense data execution, renderer observability, effects, benchmarking, and making the engine's numerical state directly inspectable.**
+
+
+---
+
 ### v2.5.6.2509 (Milestone 11)
 
 ### Renderer & Numerical Core
