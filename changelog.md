@@ -25,7 +25,7 @@
 
 ### Renderer & Numerical Core
 - Continued migration from authored `Thing`/`Brush` objects to dense NumPy render tables.
-- Expanded `RenderTable` / `EntityTable` usage across rendering and batching.
+- Expanded [`RenderTable`](https://github.com/ViciousSquid/Fio/wiki/RenderTable) / [`EntityTable`](https://github.com/ViciousSquid/Fio/wiki/EntityTable) usage across rendering and batching.
 - Added packed render keys and contiguous render-run sorting.
 - Moved convex geometry to dense `geometry_id` records, removing the `RenderTable → Brush` geometry lookup.
 - Expanded GPU instancing and dense light/shadow data paths.
