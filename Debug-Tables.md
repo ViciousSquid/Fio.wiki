@@ -2,7 +2,7 @@
 
 **Debug Tables** (**Dense Numerical Instrument**) is real-time developer tool for inspecting the dense data used by the [renderer](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview).
 
-It is intended to make the [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable)/[EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable) rendering pipeline visible rather than treating it as a black box.
+> Intended to make the [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable)/[EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable) rendering pipeline visible rather than treating it as a black box.
 
 Open it from:
 
