@@ -1,3 +1,27 @@
+## 2.5.10.2909 (Milestone 10)
+
+* **Dense execution:** Major performance and architecture pass across the pipeline, making table updates change-driven rather than rescanning scene objects every frame. Journalled rows are refreshed in place, table references and visibility masks are retained between reconciliations, and unnecessary per-frame allocations and object walks were removed.
+* **Render publication:** Simplified `ThreadedGameState` to strict double-buffered render publication, with frame borrowing and publication rules hardened against concurrent access. Published frames are now held consistently across the renderer, UI, Debug Tables, and simulation threads without requiring a third render buffer.
+* **Large-map performance:** Reduced frame-preparation overhead substantially on large stress maps. A 23,928-brush / 3,595-entity profile reduced solo prepare time from **4.3 ms to 1.7 ms** and CPU-only editor paint from **25 ms to 8 ms**, while a 4,393-brush stress case reduced prepare from **26 ms to 0.7 ms** in the editor. Additional profiling removed redundant per-frame work exposed by the large-map audit.
+* **Loads & undo:** Optimised row resolution, checkpoints, undo, and global invalidation. Tables can adopt already-valid data from their peer buffer instead of rebuilding everything, reducing second-buffer post-load work from **1.8 s to 22 ms** and substantially reducing global invalidation costs. Editor checkpoints now avoid unnecessary deep copies and UUID generation.
+* **Movers & doors:** Added a dense `MoverTable` so mover and door state advances as vectorised columns rather than through a per-row Python loop. Rendering now consumes published mover positions directly, while I/O sequencing, save/load behaviour, riders, paths, twin movers, and easing remain regression-tested against the previous implementation.
+* **Renderer performance:** Enabled back-face culling for the main view's opaque filled passes, eliminating large amounts of away-facing geometry submission while leaving transparent, wireframe, vertex, and portal-specific behaviour intact. Mesa llvmpipe measurements showed lower depth-passing fragment counts and significant reductions in several opaque-view timings. A grid-assisted frustum-culling experiment was also profiled and removed after it failed to provide a worthwhile gain.
+* **Frustum and render-state efficiency:** Consolidated brush bounds into contiguous numerical storage, removed unused position buffers, reduced attribute-wrapper overhead in instanced rendering, cached visibility masks, and moved light uploads to a single per-frame buffer update. Debug Tables now exposes preparation, paint, per-pass, publication, and table-read timings to make these costs directly inspectable.
+* **Threading & simulation stability:** Serialised logic ticks with play-mode transitions and save/load snapshots, hardened AI thread startup and shutdown, ensured AI failures do not silently terminate monster updates, and added long-running pipeline soak tests covering concurrent entity churn and published-frame consistency.
+* **Persistence & package safety:** Hardened map loading, saving, `.fiopak` export/import, and level transitions. Malformed maps are validated before replacing the current scene, saves are atomic, package exports are assembled safely before replacement, project-boundary checks prevent path traversal, and map-originated console commands can no longer persist key bindings into the user's settings.
+* **`.fiopak` architecture:** Completed removal of obsolete bundled-plugin execution paths and unused resource/audio managers, tightened package rejection and import behaviour, and fixed plugin lifecycle and ownership edge cases. Package handling now has clearer separation between portable world data and installed plugin code.
+* **Gameplay & Props:** Completed the Pickup-to-Prop migration fixes, removed the obsolete `custom` collection type, repaired the showcase `gun2` pickup, and preserved the player's active weapon, secondary weapon state, and ammunition across level changes. Property-editor lifetime handling was hardened against deleted Qt layouts and stale transient widgets.
+* **HUD & presentation:** Refined the health/ammo HUD position and behaviour, including independent health opacity timing, faster fade-in, darker low-health tinting, corrected colour/opacity ramps, and bottom-edge alignment for the main and split-screen views. Transient message positioning and startup/version presentation were also cleaned up.
+* **Fog & water:** Fixed fog volumes so their bottom faces correctly fog the floor when viewed from inside the volume, with visual regression coverage. Completed removal of obsolete planar water-reflection machinery while retaining compatibility with maps containing the old saved property.
+* **Audio:** Prevented repeated audio-device probing from stalling the UI whenever a sound was played without a working audio device. Failed initialisation is now backed off and retried periodically instead of blocking on every sound request.
+* **Editor & correctness hardening:** Removed unreachable renderer/editor APIs, invalid attribute probes, dead culling toggles, duplicate renderer methods, overly broad exception handlers, and other stale paths uncovered by the audit. Fixed I/O reverse-index invalidation, save-version validation, entity property type preservation, transactional level changes, and several latent play-mode lifecycle bugs.
+* **Testing & regression coverage:** Expanded regression, visual-equivalence, performance, persistence, threading, mover/I/O equivalence, audio, HUD, fog, Prop, and renderer tests. The large-map audit introduced dedicated soak and benchmark coverage to exercise the real threaded/rendered paths rather than only isolated units.
+* **Release polish:** Finalised the **2.5.10.2909** version presentation, including non-clickable startup version/help text, corrected console handling of version numbers, fixed version-banner formatting and escaping, and added regression coverage for the release banner.
+
+**2.5.10.2909** is a major **performance, hardening, and correctness release** for the 2.5 arc
+
+---
+
 ## 2.5.7.2709
 
 * **Dense execution & rendering:** Major expansion of the dense [`EntityTable`](https://github.com/ViciousSquid/Fio/wiki/EntityTable) / [`RenderTable`](https://github.com/ViciousSquid/Fio/wiki/RenderTable) architecture, moving more renderer state and entity data into contiguous numerical tables and reducing reliance on per-object rendering paths.
@@ -21,7 +45,7 @@
 
 ---
 
-### v2.5.6.2509 (Milestone 11)
+### v2.5.6.2509
 
 ### Renderer & Numerical Core
 - Continued migration from authored `Thing`/`Brush` objects to dense NumPy render tables.
