@@ -4,12 +4,12 @@ Fio's renderer is a forward OpenGL 3.3 Core renderer designed for low-power hard
 
 The renderer deliberately separates two concerns:
 
-- **Authoring and world state:** flexible, object-oriented Python structures.
-- **Execution state:** dense numerical projections designed for culling, classification, sorting, batching and GPU submission.
+- **Authoring and world authority:** flexible, object-oriented Python world state.
+- **Execution state:** persistent dense numerical projections used for visibility, classification, sorting, batching, simulation hand-off and GPU submission.
 
-The renderer therefore does not treat the Python world objects themselves as its primary execution representation.
+The renderer does not treat the authored Python object graph as its primary frame-time execution representation.
 
-The important architectural boundary is:
+The defining boundary is:
 
 ```
 authoritative world
@@ -23,14 +23,16 @@ object-oriented world state
               ▼
       dense numerical execution state
               │
-              ├── visibility
-              ├── classification
-              ├── render keys
-              ├── stable sorting
-              └── contiguous runs
+        ┌─────┴─────┐
+        ▼           ▼
+   visibility   classification
+        │           │
+        └─────┬─────┘
+              ▼
+        render keys / runs
               │
               ▼
-      packed GPU payloads
+      packed instance payloads
               │
               ▼
         OpenGL 3.3 Core
@@ -40,94 +42,222 @@ This is the defining characteristic of the current renderer.
 
 ---
 
-# The Representation Boundary
+# 1. Representation Boundary
 
-Fio's renderer can be understood as a sequence of representation changes:
+Fio's renderer is a sequence of representation changes:
 
 ```
-World authority
+world authority
     ↓
-Python objects / dictionaries
+Python objects / authored dictionaries
     ↓
-Dense execution projection
+persistent dense execution projections
     ↓
-Visibility / classification
+change-driven row updates
     ↓
-Render keys
+visibility / classification
     ↓
-Stable numerical sort
+numerical render keys
     ↓
-Contiguous render runs
+stable sorting
     ↓
-Packed GPU instance data
+contiguous runs
+    ↓
+packed GPU instance data
     ↓
 OpenGL submission
 ```
 
-The important distinction is that the dense tables are **derived execution representations**.
+The dense tables are **derived execution representations**.
 
 They do not replace the authoritative world.
 
-A `Thing`, brush, entity or other authored object remains the source of truth. The renderer consumes numerical projections of the information it actually needs.
+A brush, `Thing`, entity or other authored object remains the source of truth. The renderer projects only the information it needs into compact numerical columns.
 
-This avoids forcing gameplay state, editor metadata, arbitrary properties and authoring structure into a renderer-specific memory layout.
+The important design rule is:
+
+> **The authoring model is object-oriented. The execution model is data-oriented.**
+
+The renderer therefore is not simply an object renderer with NumPy added around it. Once the relevant state has crossed the projection boundary, the expensive path stays numerical wherever practical.
 
 ---
 
-# [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable)
+# 2. Change-Driven Execution
 
-`engine/render_table.py` contains the dense render projection used for brush and geometry-oriented rendering.
+The current renderer is **change-driven**, not poll-driven.
 
-The table is a numerical representation of render-relevant world state.
+Fio maintains a runtime change journal for render-relevant mutations.
 
-Typical columns include:
+Conceptually:
+
+```
+world mutation
+     ↓
+change journal
+     ↓
+affected object / slot
+     ↓
+row-local projection update
+     ↓
+dense execution state
+```
+
+There are three important update classes:
+
+- **Row-set changes:** a full reconciliation is required when brushes/entities are added, removed or replaced.
+- **Journalled changes:** only affected rows are refreshed when an object's render-relevant state changes.
+- **Continuously dynamic rows:** mover/door transforms are maintained by dense runtime state and published to the render projection as they move.
+
+Editor transactions can also refresh only the affected rows when the row set is unchanged.
+
+This distinction matters because a dense table that reread every Python object every frame would merely hide object traversal behind array construction.
+
+The intended hot-path behaviour is:
+
+```
+unchanged world
+     ↓
+little or no row resolution
+
+changed world
+     ↓
+resolve affected rows
+
+moving runtime state
+     ↓
+update the genuinely dynamic rows
+```
+
+The Debug Tables instrumentation exposes how many rows were actually read during preparation.
+
+---
+
+# 3. RenderTable
+
+`engine/render_table.py` contains the dense render projection for brush and geometry-oriented state.
+
+It is one row per brush and is addressed by an integer slot.
+
+Representative columns include:
 
 | Column | Purpose |
 |---|---|
-| `center[N,3]` | Object/world-space centre |
-| `half[N,3]` | Half extents |
-| `rot[N,4]` | Rotation quaternion |
-| `class_bits[N]` | Render classification flags |
-| `tex_name_id[N,6]` | Dense texture identifiers per face |
-| `uv_scale[N,6,2]` | Per-face UV scale |
-| `uv_angle[N,6]` | Per-face UV rotation |
-| `uv_shift[N,6,2]` | Per-face UV offset |
-| `uv_natural[N,6]` | Natural UV information |
-| `uv_has_scale[N,6]` | UV-scale presence flags |
-| `colour[N,3]` | Base colour |
-| `glow_colour[N,3]` | Glow colour |
-| `geo_epoch[N]` | Geometry/cache invalidation epoch |
+| `bounds[N,6]` | contiguous centre + half-extent data used by culling |
+| `rot[N,4]` | rotation axis/angle information |
+| `hidden[N]` | live visibility state |
+| `class_bits[N]` | dense render classification |
+| `tex_name_id[N,6]` | interned texture-name IDs |
+| `uv_scale[N,6,2]` | per-face UV scale |
+| `uv_angle[N,6]` | per-face UV rotation |
+| `uv_shift[N,6,2]` | per-face UV offsets |
+| `uv_natural[N,6]` | natural-scale flags |
+| `uv_has_scale[N,6]` | explicit scale flags |
+| `colour[N,3]` | resolved base colour |
+| `glow_colour[N,3]` | resolved glow colour |
+| `geo_epoch[N]` | geometry invalidation epoch |
+| `geometry_id[N]` | dense convex-geometry record ID |
+| `water_tint[N,3]` | resolved water tint |
+| `water_params[N,7]` | water material parameters |
+| `glass_color[N,3]` | resolved glass colour |
+| `glass_params[N,5]` | glass material parameters |
+| `fog_color[N,3]` | fog-volume colour |
+| `fog_params[N,2]` | fog-volume parameters |
 
-The exact set of columns can evolve as the renderer evolves.
+The exact columns can evolve.
 
-The architectural rule does not change:
+The architectural rule does not:
 
-> `RenderTable` is a derived execution representation, not a second source of truth.
+> `RenderTable` is a derived execution projection, not a second source of truth.
+
+It also maintains execution-side structures such as:
+
+- stable brush IDs
+- slot mappings
+- dense references
+- dynamic mover/door slots
+- interned texture names
+- convex geometry records
+- cached shown-slot masks
+
+These are execution structures, not authored world state.
 
 ---
 
-# [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable)
+# 4. RenderTable Classification
 
-`engine/entity_table.py` provides the dense entity projection used by entity-oriented rendering and execution paths.
+Brush classification is resolved into compact bit fields.
 
-It is deliberately analogous to `RenderTable`.
+Representative flags include:
 
-Instead of repeatedly asking Python entity objects what they are during rendering, `EntityTable` stores the relevant facts in dense columns.
+```
+CLASS_HIDDEN_AUTHORED
+CLASS_WATER
+CLASS_FOG
+CLASS_GLASS
+CLASS_GLOW
+CLASS_TRIGGER
+CLASS_SUBTRACT
+CLASS_HAS_GEOMETRY
+CLASS_TEXTURED
+CLASS_SHADOW_CASTER
+CLASS_DYNAMIC
+CLASS_TEXTURE_TILING
+```
 
-This includes:
+This replaces repeated frame-time dictionary/string/material tests with numerical masks.
+
+Examples:
+
+```
+class_bits & CLASS_NON_OPAQUE
+class_bits & CLASS_TEXTURED
+class_bits & CLASS_DYNAMIC
+class_bits & CLASS_SHADOW_CASTER
+```
+
+The same projection also records geometry identity. Ordinary boxes use shared cube geometry; convex brushes can use dense geometry records keyed by `geometry_id`.
+
+Convex geometry invalidation is tracked separately through `geo_epoch`, so reshaping a convex brush can refresh the affected geometry rows without rebuilding unrelated rows.
+
+---
+
+# 5. EntityTable
+
+`engine/entity_table.py` provides the dense entity projection.
+
+It is the entity half of the same execution architecture.
+
+Representative state includes:
 
 - position
-- entity classification
-- render representation
-- sprite identity
-- model representation
-- pickup/monster/prop/light/portal classification
-- dynamic visibility state
-- other render-relevant entity state
+- class bits
+- hidden state
+- light colour and parameters
+- light enable/shadow state
+- portal target slot
+- portal activity/direction
+- portal dimensions and basis
+- portal fade/colour/rim state
+- effect type and playback state
+- sprite identity and size
+- fixed billboard yaw
+- render alpha
+- model recipe identity
+- model transforms
+- model normal matrices
 
-Classification is represented through compact bit fields.
+The table also maintains dense slot vectors such as:
 
-Examples include:
+```
+all_slots
+light_slots
+portal_slots
+monster_slots
+path_node_slots
+effect_slots
+```
+
+Classification is represented through compact bits such as:
 
 ```
 ENT_SKIP
@@ -136,169 +266,266 @@ ENT_HAS_MODEL
 ENT_MODE_MODEL
 ENT_MODE_BILLBOARD
 ENT_HAS_SPRITE
-ENT_PICKUP
 ENT_ENTITY_SPRITE
 ENT_PROP
 ENT_LIGHT
 ENT_MONSTER
 ENT_PORTAL
-ENT_SPRITE_WARM
+ENT_PATH_NODE
+ENT_EFFECT
 ENT_CULL_EXEMPT
 ```
 
-The important property is not the particular bit names.
+This lets the renderer select model, sprite, effect, portal and other execution paths with numerical masks instead of repeatedly traversing Python entity objects.
 
-The important property is that frame-time classification can be expressed as numerical mask operations rather than repeated Python `isinstance` checks and property lookups.
-
-Some classification facts are stable and can be resolved when the table is reconciled.
-
-Other values are intentionally refreshed every frame when runtime state can change.
-
-This gives the renderer a dense execution representation without pretending that every piece of entity state is static.
+Dynamic state is still represented correctly: moved entities, hidden/collected Props, respawn fades, portal fades, effect state and other render-relevant runtime changes update only the rows that need them.
 
 ---
 
-# Why There Are Two Tables
+# 6. Why There Are Two Tables
 
-`RenderTable` and `EntityTable` represent different execution domains.
+The two projections represent different execution domains:
+
+```
+authoritative world
+       │
+       ├──────────────► RenderTable
+       │                 brush / material / geometry state
+       │
+       └──────────────► EntityTable
+                         entity / light / portal / effect / model state
+```
 
 They are not redundant copies of the world.
 
-Conceptually:
+The authoring model does not need to be redesigned merely because the renderer benefits from a different memory layout.
 
-```
-Authoritative world
-       │
-       ├──────────────► RenderTable
-       │                  geometry/render state
-       │
-       └──────────────► EntityTable
-                          entity/render state
-```
-
-This separation allows each representation to contain exactly the columns required by its execution paths.
-
-The authoring model therefore does not need to be redesigned merely because a renderer path benefits from a different numerical layout.
+The projection is deliberately narrower than the authoritative world.
 
 ---
 
-# QtGameView
+# 7. Threaded Frame Publication
+
+Fio 2.5.10 uses **strict double-buffered render publication**.
+
+There are two persistent `RenderState` objects:
+
+```
+logic thread
+     │
+     ▼
+write buffer
+     │
+     │ completed frame
+     ▼
+ publish
+     │
+     ▼
+read buffer
+     │
+     └── borrowed by renderer for one paint
+```
+
+The renderer acquires a lease on the published read buffer for the duration of `paintGL()`.
+
+If the read buffer is still borrowed when the logic thread completes another frame, the swap is declined. The completed write buffer remains intact until the current paint releases its borrow.
+
+This gives the key invariant:
+
+> **The renderer never reads a render state that the logic thread is simultaneously rewriting.**
+
+There is no third spare render buffer.
+
+The same persistent RenderTable/EntityTable projections therefore survive buffer recycling rather than being reconstructed from scratch merely because a frame was published.
+
+UI code that only needs an isolated scalar or flag can use the published-value path without borrowing the complete frame.
+
+---
+
+# 8. QtGameView
 
 `engine/qt_game_view.py` owns the Qt/OpenGL viewport and frame orchestration.
 
-Its responsibilities include:
+Responsibilities include:
 
 - OpenGL context ownership
 - viewport state
-- camera/view state
+- camera state
 - projection state
-- invoking the renderer
-- coordinating editor and runtime views
-- handling multiple views
+- frame acquisition
+- release of render-state leases
+- editor/runtime view coordination
+- split-screen layout
+- HUD and editor overlays
+- renderer selection
 
-It does not implement the renderer's core batching algorithm.
+When threading is enabled, `paintGL()` borrows the published render state and releases it in a `finally` block when the paint completes.
 
-For split-screen rendering, multiple cameras can consume the same world and dense execution representations.
-
-View-specific state remains separate:
-
-- camera position
-- view matrix
-- projection matrix
-- viewport
-- depth/culling decisions
-- view-specific rendering state
-
-The underlying world and dense projections do not need to be duplicated merely because several cameras are active.
+The active view-distance configuration is also owned at the camera/view layer rather than being treated as a world-streaming limit.
 
 ---
 
-# Renderer_F
+# 9. Renderer_F
 
-`Renderer_F` is Fio's production forward renderer.
+`engine/renderer_F.py` is Fio's production forward renderer.
 
-It establishes the frame's rendering passes while using shared infrastructure supplied by `BaseRenderer`.
+The main scene requires the dense projections:
 
-Representative brush paths include:
+- dense RenderTable brush slots
+- dense EntityTable state
+- published visibility selections
+- numerical classification data
+
+The main frame pipeline is:
 
 ```
-draw_lit_brushes_optimized()
-draw_textured_brushes_optimized()
-draw_glow_brushes()
+RenderTable slots
+      ↓
+camera distance selection where enabled
+      ↓
+dense brush classification
+      ↓
+depth ordering for state-sensitive passes
+      ↓
+batched / instanced submission
+
+EntityTable slots
+      ↓
+camera distance selection where enabled
+      ↓
+dense entity classification
+      ↓
+model / sprite / effect selection
+      ↓
+instanced submission
 ```
 
-The important distinction is that these paths consume the numerical render representation rather than treating the authored Python object graph as their primary batching structure.
+The authored Brush/Thing lists remain available to systems that genuinely require world objects.
 
-The renderer is registered through the renderer registry:
+They are not the primary render batching input.
 
-```python
-_RENDERER_CLASSES = {
-    "Forward": Renderer_F,
-}
+The renderer does not fall back to the old object-level sprite or brush renderer when dense execution state is available.
+
+---
+
+# 10. Camera Distance Culling
+
+`engine/view_distance.py` owns the active camera view-distance setting.
+
+Current defaults are:
+
+```
+default: 4096 world units
+minimum: 500
+maximum: 20000
 ```
 
-Additional renderer implementations can therefore consume the same world/execution boundary while establishing different GPU pass structures.
+The current view distance also defines the projection far plane.
+
+`engine/render_cull.py` contains the GL-free distance broad-phase.
+
+The test uses squared X/Z distance, avoiding per-object square roots.
+
+Where contiguous position arrays are available, the arithmetic is vectorised.
+
+The broad-phase is an optimisation. The projection far plane remains the final fragment-level clipping boundary.
+
+Large objects can therefore survive the broad-phase because their centres remain within the configured radius while their geometry extends beyond it.
+
+The main camera can enable or disable the CPU distance broad-phase independently of other views. Portal and shadow rendering use their own scene selection and do not simply inherit the main camera's distance-filtered set.
 
 ---
 
-# BaseRenderer
+# 11. Frustum Culling
 
-`BaseRenderer` contains shared rendering infrastructure rather than functioning as a purely abstract interface.
+Frustum tests operate directly on the dense projections.
 
-Shared infrastructure includes areas such as:
+Brushes use:
 
-- shader management
-- texture management
-- VAOs and buffers
-- terrain rendering
-- model rendering
-- sprite rendering
-- water and glass
-- fog
-- portals
-- lighting
-- shadows
-- editor rendering helpers
-- sorting support
-- LOD support
-- render statistics
-- resource cleanup
+```
+RenderTable.center
+RenderTable.half
+```
 
-The base implementation is intentionally practical.
+against the current view-frustum planes.
 
-Fio does not impose an artificial renderer abstraction merely for architectural purity.
+The resulting mask is numerical and produces slot indices for later classification and drawing.
 
-`render_scene()` remains the concrete renderer's frame-level implementation boundary.
+Portal virtual views apply the same principle from a different camera.
+
+Entity frustum selection operates directly on EntityTable positions and projected bounds.
+
+The important rule is:
+
+> **Once data has crossed into the execution projection, repeated visibility work remains numerical wherever practical.**
+
+The renderer therefore does not need to rebuild a list of Python objects merely to answer whether those objects are inside a view.
 
 ---
 
-# Numerical Visibility and Culling
+# 12. Visibility and GPU Culling
 
-`engine/render_cull.py` operates on dense numerical position data.
+Fio has several distinct visibility stages:
 
-Distance and frustum calculations can therefore be performed using bulk NumPy operations instead of repeatedly traversing Python objects.
+```
+camera distance broad-phase
+            ↓
+frustum visibility
+            ↓
+hidden / collected state
+            ↓
+material / entity classification
+            ↓
+pass-specific filtering
+            ↓
+GPU depth + stencil + face culling
+```
 
-The output is a numerical set of visible/classified indices that can be consumed directly by later execution stages.
+These stages have different purposes.
 
-Reusable scratch storage is retained where practical to avoid turning vectorisation into repeated allocation.
+Distance culling reduces CPU-side preparation.
 
-The architectural rule is:
+Frustum culling rejects objects outside the current view volume.
 
-> Once data has crossed into the dense execution representation, repeated frame-time classification should remain numerical wherever practical.
+Dense state masks remove objects that should not enter a pass.
 
-This does not mean every operation must be forced through NumPy.
-
-Small control-flow loops are still appropriate where they operate on inherently small sets, such as render runs or a bounded number of lights/portals.
+GPU depth, stencil and back-face tests reject work that remains after CPU-side selection.
 
 ---
 
-# Render Keys
+# 13. Opaque Back-Face Culling
 
-`engine/render_keys.py` contains the renderer's numerical draw-key machinery.
+The main opaque filled brush passes now use OpenGL back-face culling where it is safe.
 
-`KeyLayout` defines the fields participating in a particular batching key and packs them into sortable integer representations.
+The culling path is enabled for filled lit/unlit opaque rendering and deliberately remains disabled for:
 
-The renderer can therefore turn multiple categorical render decisions into one sortable numerical key.
+- transparent rendering
+- wireframe mode
+- vertex mode
+
+The renderer restores the GL state after the opaque pass.
+
+This is a GPU-work reduction, not merely a CPU classification optimisation.
+
+On the 24k-brush stress map, profiling found that roughly half or more of submitted box faces could be facing away from the camera. Measurements under Mesa llvmpipe showed fewer depth-passing fragments and lower opaque-pass timings in several camera poses.
+
+Visual regression tests cover:
+
+- ordinary boxes
+- clipped convex brushes
+- lit mode
+- unlit mode
+- culling on/off equivalence
+- transparent/wireframe/vertex exclusions
+- post-pass GL state
+
+---
+
+# 14. Render Keys
+
+`engine/render_keys.py` provides the numerical draw-key machinery.
+
+`KeyLayout` declares fields that cannot vary inside one draw and packs them into sortable signed `int64` keys.
 
 Conceptually:
 
@@ -309,7 +536,7 @@ key fields
        ↓
 packed int64 key
        ↓
-stable numerical sort
+stable sort
        ↓
 equal-key runs
 ```
@@ -318,224 +545,342 @@ The governing rule is:
 
 > **Everything that cannot vary within one draw belongs in the render key. Everything that can vary within the draw travels as instance data.**
 
-This is the renderer's batching algebra.
-
-It replaces a large amount of object-level “is this compatible with the previous object?” logic with a numerical operation:
-
-```
-classify → encode → sort → run
-```
+The packing code validates field ranges so an oversized value cannot silently collide with another key field.
 
 ---
 
-# Equal-Key Runs
+# 15. Equal-Key Runs
 
-After sorting, equal keys form contiguous runs.
+Equal keys become contiguous runs after sorting.
 
-A run represents a group of render items that can share the state encoded by that key.
+A run represents a set of items that can share the GPU state encoded by that key.
 
-Instead of:
-
-```
-object
-  ↓
-choose state
-  ↓
-draw
-  ↓
-object
-  ↓
-choose state
-  ↓
-draw
-```
-
-the renderer works toward:
+The renderer therefore works toward:
 
 ```
 dense items
     ↓
-sort
+numeric sort
     ↓
-run A ────────────► one submission
-run B ────────────► one submission
-run C ────────────► one submission
+run A ─────────► one submission
+run B ─────────► one submission
+run C ─────────► one submission
 ```
 
-The Python control flow that remains is therefore concentrated around **runs and GPU submissions**, rather than around every authored object.
+The remaining Python control flow is concentrated around:
 
-The renderer is not attempting to eliminate Python completely.
+- render runs
+- GPU state changes
+- pass boundaries
+- bounded irregular collections such as lights or portals
 
-It is eliminating unnecessary Python work at the scale where the number of world objects would otherwise dominate frame time.
+The objective is not to remove Python completely.
+
+The objective is:
+
+> **No unnecessary Python loop whose cost scales with world population.**
 
 ---
 
-# Brush Rendering
+# 16. Brush Rendering
 
-Brush geometry uses dense numerical records and batching information.
+Brush rendering consumes RenderTable slots.
 
-Render keys encode state that must be shared by a draw.
+The renderer classifies brushes into groups such as:
 
-Per-instance information can remain in the instance payload.
-
-Depending on the pass, this can include:
-
-- transform
-- orientation
-- UV parameters
-- colour
-- material parameters
-- other per-instance state
-
-The result is that objects with identical draw requirements can be submitted together without requiring a separate Python-level draw operation for every object.
-
-The representation boundary therefore looks like:
-
-```
-world brushes
-     ↓
-RenderTable
-     ↓
-visibility/classification
-     ↓
-render key
-     ↓
-sorted runs
-     ↓
-instance payload
-     ↓
-GPU draw
-```
-
----
-
-# Sprite Rendering
-
-Sprite rendering is also a dense execution path.
-
-The current sprite boundary is:
-
-```
-EntityTable
-     ↓
-sprite slots
-     ↓
-texture IDs
-     ↓
-numerical sorting
-     ↓
-texture runs
-     ↓
-instance buffer
-     ↓
-glDrawArraysInstanced
-```
-
-The sprite pass operates on dense EntityTable columns.
-
-For each sprite row it reads numerical data such as:
-
-- position
-- sprite size
-- sprite texture identity
-
-It does not walk the corresponding Python entity objects.
-
-Texture identity is used as the primary grouping key.
-
-When camera depth is relevant, depth is used as the secondary numerical sort key so sprites within a texture run can maintain the required ordering.
-
-The resulting run is submitted using instancing:
-
-```
-one texture run
-      ↓
-one packed instance range
-      ↓
-glDrawArraysInstanced(...)
-```
-
-The renderer also uses reusable scratch arrays and reusable instance storage.
-
-The implementation deliberately avoids creating temporary object-oriented collections or repeated `(N,3)` / `(N,2)` staging arrays merely to reach the GPU.
-
-This is an important detail of the current data-oriented boundary:
-
-> The numerical representation is retained through the staging step instead of repeatedly converting objects into arrays and then immediately discarding those arrays.
-
----
-
-# Models
-
-Model rendering is a separate execution path because model geometry and resource requirements differ from brush and sprite rendering.
-
-The renderer supports model assets including OBJ and GLB representations.
-
-Model state can be represented in the dense entity projection while the actual model resources remain cached GPU/CPU resources.
-
-The renderer therefore separates:
-
-```
-entity/model identity
-        ↓
-dense execution state
-        ↓
-resource lookup
-        ↓
-GPU resources
-```
-
-rather than storing heavyweight model objects inside the per-frame execution representation.
-
----
-
-# Frame Rendering
-
-The renderer is organised as a collection of passes rather than one universal draw path.
-
-Broadly, a frame contains:
-
-1. framebuffer and view setup
-2. editor/grid rendering where required
-3. numerical visibility/classification work
-4. terrain rendering
-5. portal processing
-6. opaque geometry
-7. glow/special opaque materials
-8. model rendering
-9. shadow resources/passes where required
-10. transparent and state-sensitive materials
-11. editor overlays
-
-Representative special passes include:
-
-- sprites
+- opaque
+- textured opaque
+- solid opaque
+- transparent
+- glow
 - water
 - glass
 - fog
-- triggers
-- editor geometry
-- portal overlays
-- selection/gizmo rendering
 
-Exact ordering is determined by the depth, stencil, blending and resource requirements of each pass.
+The textured brush path uses a packed key consisting of:
 
-The important architectural property is that the individual passes can consume the same dense world projections without requiring each pass to rediscover the world through Python object traversal.
+```
+texture
+face
+```
+
+The six cube faces map to fixed vertex ranges in the shared cube VAO.
+
+Per-instance data carries values that may vary within the draw, while the key identifies state that must remain shared.
+
+The submission path is:
+
+```
+RenderTable
+    ↓
+visible/classified slots
+    ↓
+texture + face key
+    ↓
+stable numerical sort
+    ↓
+equal-key runs
+    ↓
+packed instance data
+    ↓
+glDrawArraysInstanced
+```
+
+Reusable staging arrays and buffers reduce per-frame allocation pressure.
 
 ---
 
-# Shader System
+# 17. Sprite Rendering
 
-Shaders are managed through Fio's shader system and cached for reuse.
+Sprite rendering has a single dense execution path.
 
-The renderer uses:
+```
+EntityTable
+    ↓
+sprite slots
+    ↓
+sprite recipe / texture IDs
+    ↓
+optional camera-depth calculation
+    ↓
+stable lexicographic sort
+    ↓
+texture runs
+    ↓
+packed instance buffer
+    ↓
+glDrawArraysInstanced
+```
 
-- cached shader programs
-- cached uniform locations
-- cached per-frame lighting state
-- explicit shader variants where required by the hardware target
+The sprite pass reads dense values such as:
 
-The renderer targets:
+- position
+- sprite size
+- fixed billboard yaw
+- render alpha
+- sprite texture identity
+
+It does not touch the corresponding Python entity objects.
+
+Texture is the primary run key.
+
+When camera depth is supplied, depth is the secondary numeric sort key, so back-to-front ordering can be established within texture runs without a separate object-level sorting phase.
+
+Reusable scratch arrays and `out=` NumPy writes avoid repeatedly creating staging arrays simply to feed the GPU.
+
+---
+
+# 18. Model Rendering
+
+Model rendering is a distinct execution path because models have different resource and geometry requirements.
+
+EntityTable stores:
+
+- model recipe identity
+- model transform
+- normal matrix
+- render alpha
+
+The actual model assets remain cached resources.
+
+The relationship is:
+
+```
+EntityTable model identity
+        ↓
+model recipe
+        ↓
+cached model resource
+        ↓
+GPU geometry
+```
+
+This keeps heavyweight model resources out of the per-frame projection.
+
+The production renderer uses the instanced model path rather than reviving a per-object legacy renderer.
+
+---
+
+# 19. Procedural Effects
+
+The `Effect` primitive has a dedicated dense entity path.
+
+Effect rows are tracked through `EntityTable.effect_slots`.
+
+Examples include:
+
+- FIRE
+- EXPLOSION
+- ORB
+- CUSTOM effect content where supported
+
+Runtime playback state is represented numerically and advanced as column data.
+
+The renderer submits effect billboards through an instanced path rather than rebuilding effect objects for every frame.
+
+---
+
+# 20. Portals
+
+Fio's native portal renderer uses stencil-buffer masking and bounded virtual views.
+
+Current limits include:
+
+```
+MAX_PORTALS = 4
+MAX_PORTAL_RECURSION = 1
+```
+
+Portal topology and render state are part of EntityTable.
+
+A portal view conceptually performs:
+
+```
+portal EntityTable row
+       ↓
+destination / basis
+       ↓
+virtual camera
+       ↓
+dense RenderTable frustum selection
+       ↓
+dense EntityTable frustum selection
+       ↓
+normal numeric material/entity passes
+       ↓
+stencil-masked portal image
+```
+
+Portal scenes do not fall back to reconstructing a Python object render list.
+
+A portal is another camera over the same dense world projection.
+
+Recursion is explicitly bounded so frame cost cannot grow through uncontrolled recursive scene traversal.
+
+---
+
+# 21. Lighting
+
+Fio uses forward lighting.
+
+The shared lighting path uses a dense CPU representation matching a GLSL std140 light block.
+
+Current shader capacities are:
+
+| Shader group | Light capacity |
+|---|---:|
+| General | 64 |
+| ARM variants | 16 |
+| Water | 8 |
+| Terrain | 8 |
+
+The renderer uploads the active light block once per frame and the lit shaders consume that shared data.
+
+This avoids repeatedly constructing and uploading essentially the same light state for individual draw calls.
+
+The renderer clamps active-light counts to the capacity declared by the shader actually being used.
+
+---
+
+# 22. Shadows
+
+Point-light shadows use depth cube maps.
+
+Current defaults include:
+
+```
+MAX_SHADOW_LIGHTS = 8
+SHADOW_MAP_SIZE   = 384
+```
+
+Shadow resources are cached and reused.
+
+The shadow pass consumes dense light state from EntityTable and dense shadow-caster classification from RenderTable.
+
+It does not traverse authored Brush/Thing/Light collections simply to rediscover which objects cast shadows.
+
+Shadow rendering therefore shares the same execution boundary as the main renderer.
+
+---
+
+# 23. Terrain
+
+Terrain maintains its own rendering/resource path rather than being forced into ordinary brush batching.
+
+It can share:
+
+- camera state
+- lighting
+- fog/environment state
+- renderer resource management
+
+while keeping terrain-specific GPU buffers and shader logic.
+
+The general rule is:
+
+> **Dense execution is the common strategy; one universal representation is not.**
+
+---
+
+# 24. Water, Glass and Fog
+
+These are state-sensitive specialised passes.
+
+They may depend on blending, depth, stencil, scene-transmission textures and specialised shader parameters, so they are not forced through the ordinary opaque batching path.
+
+### Water
+
+The old planar water-reflection capture system has been removed.
+
+The current water path uses screen-space scene transmission/refraction and optional environment/cubemap resources.
+
+Maps that still contain the older saved `water_reflections` property remain loadable, but that obsolete property no longer drives a planar reflection pass.
+
+### Glass
+
+Glass can use the already-rendered scene as a transmission source and has its own state/resources.
+
+### Fog
+
+Fog volumes use dedicated volume rendering.
+
+The current pass renders all six faces of a box volume where required, including the bottom face when the camera is inside the volume, preventing the floor from remaining visibly unfogged.
+
+These specialised passes still consume dense RenderTable state.
+
+---
+
+# 25. Frame Passes
+
+The renderer is organised as a collection of passes rather than one universal draw path.
+
+A frame broadly contains:
+
+1. framebuffer and view setup
+2. grid/editor rendering
+3. main-camera distance selection where enabled
+4. dense brush classification
+5. dense entity classification
+6. shadow-map generation when enabled
+7. terrain rendering
+8. portal virtual views in play mode
+9. opaque brush passes
+10. instanced model rendering
+11. editor path-node rendering where required
+12. portal/editor overlays
+13. transparent model/effect/sprite passes
+14. water/glass/fog passes
+15. selection and gizmo overlays
+
+Exact ordering is constrained by depth, stencil, blending and resource dependencies.
+
+The important architectural property is that these passes can consume the same dense projections without each pass rediscovering the world through Python object traversal.
+
+---
+
+# 26. Shader System
+
+Fio targets:
 
 ```
 OpenGL 3.3 Core
@@ -543,151 +888,76 @@ OpenGL 3.3 Core
 
 rather than fixed-function OpenGL.
 
-The low-power target is therefore treated as a constraint on the actual GPU execution path rather than as justification for introducing a second renderer architecture.
+Shared shader infrastructure includes:
+
+- program caching
+- uniform-location caching
+- shared light UBO handling
+- environment/fog state
+- texture resources
+- instanced shader variants
+- low-power hardware variants
+
+ARM-oriented variants can reduce shader-side light capacity and other costs without requiring a separate renderer architecture.
+
+The representation boundary remains:
+
+```
+world
+  → dense execution state
+  → shader inputs
+  → GPU
+```
 
 ---
 
-# Forward Lighting
+# 27. Distance, Fog and BigWorld
 
-Fio uses forward lighting rather than a G-buffer/deferred architecture.
+The renderer's view distance is a camera/rendering setting.
 
-The shared renderer configuration supports:
+It is not itself a simulation residency limit.
+
+The current default is 4096 world units and the projection far plane follows the active setting.
+
+Distance fog can resolve a useful visual horizon before the far plane.
+
+BigWorld can consume that visual horizon to decide how far world content needs to remain visually resident, but BigWorld's simulation tiers remain a separate system.
+
+This distinction is important:
 
 ```
-MAX_LIGHTS = 32
+camera view distance
+       ≠
+render frustum
+       ≠
+BigWorld simulation residency
 ```
 
-Light data uses the renderer's shared lighting path, with caching used to avoid unnecessary repeated uniform work.
-
-Forward rendering keeps the GPU pipeline comparatively compact and avoids introducing a deferred renderer solely to accommodate a much larger lighting model than the target hardware requires.
+They interact, but they are not the same limit.
 
 ---
 
-# Portals
+# 28. LOD
 
-Portal rendering uses the stencil buffer.
+`BaseRenderer` still contains an `LODManager` with full/reduced/culled thresholds.
 
-The current bounded configuration includes:
+Those values are not the defining mechanism of the current `Renderer_F` frame pipeline.
 
-```
-MAX_PORTALS = 4
-MAX_PORTAL_RECURSION = 1
-```
+The active renderer currently relies primarily on:
 
-Portal recursion is therefore explicitly bounded.
+- camera distance culling
+- frustum culling
+- dense classification
+- pass-specific filtering
+- GPU depth and face culling
 
-The renderer does not allow arbitrary recursive scene traversal to determine frame cost.
-
-Portal rendering also remains view-specific, which is important for split-screen and multiple-camera operation.
-
----
-
-# Shadows
-
-Point-light shadowing uses depth cube maps.
-
-Current defaults include:
-
-```
-MAX_SHADOW_LIGHTS = 8
-SHADOW_MAP_SIZE = 384
-```
-
-Shadow resources are cached and reused.
-
-Projected floor shadows are a separate path and can be disabled for ARM-oriented configurations.
-
-The renderer therefore treats shadow resources as persistent GPU resources rather than recreating the underlying allocation structure every frame.
+The presence of `LODManager` should therefore not be read as meaning that every current brush passes through an active LOD stage.
 
 ---
 
-# Terrain
+# 29. Split-Screen and Multiple Views
 
-Terrain has its own rendering path and resource representation.
-
-It is not forced through ordinary brush batching simply for architectural uniformity.
-
-This is consistent with Fio's broader execution model:
-
-> Dense data is the common execution strategy; it does not require every subsystem to share one universal data structure.
-
-Terrain can therefore maintain terrain-specific GPU resources and shader state while still participating in the same overall renderer/frame architecture.
-
----
-
-# Special Materials
-
-Fio contains dedicated paths for materials and effects whose state requirements differ from ordinary opaque geometry.
-
-These include:
-
-- water
-- glass
-- fog
-- triggers
-- editor geometry
-- other transparent or state-sensitive materials
-
-These paths cannot necessarily be reduced to the ordinary opaque brush batching rule because blending, depth, stencil or shader state can impose different ordering requirements.
-
-The dense execution model still applies where useful, but the renderer does not force incompatible passes into a single abstraction.
-
----
-
-# LOD and Distance Handling
-
-Distance and visibility decisions are represented numerically where practical.
-
-Representative classifications include:
-
-```
-LOD_FULL
-LOD_REDUCED
-LOD_CULLED
-```
-
-Representative defaults are approximately:
-
-```
-Full: 500
-Cull: 2000
-```
-
-These values are configuration rather than architectural constants.
-
-The important property is that large populations can be classified using dense numerical operations rather than requiring one Python decision chain per object.
-
----
-
-# ARM / Adreno Rendering
-
-Fio treats low-power ARM-class hardware as a first-class constraint.
-
-The renderer does not maintain a separate ARM renderer architecture.
-
-Instead, the same dense execution representation feeds the same renderer while lower-cost GPU configurations and shader paths can be selected where appropriate.
-
-ARM-oriented measures include:
-
-- simplified shader variants
-- reduced fog complexity
-- explicit texture filtering
-- cached uniforms
-- reduced shadow cost
-- projected shadows disabled by default
-- hardware-oriented `arm_mode` selection
-
-The objective is to keep the representation and execution architecture unified while allowing GPU cost to scale down for constrained hardware.
-
----
-
-# Split-Screen and Multiple Views
-
-Fio supports multiple cameras rendering the same world.
-
-This is an important consequence of the representation boundary.
-
-The world does not need to be duplicated for every camera:
+Multiple camera views consume the same authoritative world and dense projections.
 
 ```
                     ┌── Camera A
@@ -702,128 +972,124 @@ Each view maintains its own:
 - camera transform
 - projection
 - viewport
-- depth/culling context
-- view-dependent state
+- view-dependent visibility
+- depth/stencil context
+- portal state
 
-while sharing the underlying authoritative world and dense execution representations.
-
-This is especially important for hardening because multiple views must not accidentally mutate shared render state or leak camera-specific state between submissions.
+The world and persistent dense projections do not need to be duplicated merely because another camera exists.
 
 ---
 
-# Renderer Extension
+# 30. Resource Lifetime
 
-The renderer registry allows additional renderer implementations to be registered.
+Fio separates three broad lifetimes:
 
-For example:
-
-```python
-register_renderer("Deferred", Renderer_D)
+```
+authoritative world state
+          ≠
+persistent GPU resources
+          ≠
+transient per-frame numerical state
 ```
 
-A future renderer can therefore consume the same world representation and establish a different GPU pass structure.
-
-The important boundary is that renderer implementations should not need to redefine the authoritative world model merely because their GPU execution strategy differs.
-
-The dense projections form the useful interface between world state and rendering execution.
-
----
-
-# Resource Lifetime
-
-GPU resources are deliberately treated separately from transient numerical frame data.
-
-Long-lived resources include:
+Persistent resources include:
 
 - shader programs
 - textures
-- VAOs
-- VBOs
-- geometry caches
-- shadow resources
-- terrain resources
+- VAOs/VBOs
 - model resources
+- geometry caches
+- shadow maps/resources
+- terrain resources
+- scene-transmission resources
 
 Transient execution data includes:
 
-- visible indices
+- visible slots
+- masks
 - sorted indices
 - render keys
 - run boundaries
 - instance payloads
-- temporary numerical masks
+- reusable scratch arrays
 
-Reusable scratch buffers are preferred where their lifetime and capacity make reuse beneficial.
-
-The renderer therefore distinguishes:
-
-```
-persistent GPU resources
-        ≠
-per-frame execution data
-        ≠
-authoritative world state
-```
-
-Keeping these lifetimes separate is important both for performance and for renderer hardening.
+The RenderTable and EntityTable themselves are persistent execution projections. Their arrays survive frame publication and are refreshed according to their change/update discipline.
 
 ---
 
-# Performance Design
+# 31. Debugging and Observability
+
+The Debug Tables tool is part of the current renderer architecture, not just an external diagnostic.
+
+It can expose:
+
+- RenderTable row counts
+- EntityTable row counts
+- rows read during preparation
+- simulation tick timing
+- monster AI timing
+- render preparation timing
+- paint timing
+- per-pass CPU timing
+- published-frame rates
+- declined swaps
+- dense row/classification information
+
+This makes the data-oriented architecture measurable.
+
+A large map can contain tens of thousands of rows while having a small preparation workload when the dense projections are unchanged.
+
+The useful performance question is therefore not only:
+
+> How many objects exist?
+
+but also:
+
+> How many rows had to be resolved or reread this frame?
+
+---
+
+# 32. Performance Design
 
 Fio's renderer is designed around one central observation:
 
 > **Don't make the CPU repeatedly do work that can be expressed as bulk data transformation.**
 
-The important mechanisms are therefore:
+The important mechanisms are:
 
-- dense `RenderTable`
-- dense `EntityTable`
-- numerical visibility/culling
-- pre-resolved classification bits
-- dense resource identifiers
-- packed numerical render keys
+- persistent dense RenderTable
+- persistent dense EntityTable
+- change-driven row reconciliation
+- numerical classification masks
+- interned resource IDs
+- numerical distance culling
+- numerical frustum culling
+- packed render keys
 - stable sorting
-- vectorised run detection
 - contiguous render runs
 - GPU instancing
 - packed instance payloads
 - reusable NumPy scratch buffers
 - reusable GPU buffers
-- cached matrices and uniforms
-- texture/material batching
-- cached geometry
-- cached shadow resources
-- LOD and distance culling
-- ARM-oriented shader paths
-- minimized OpenGL state changes
+- shared per-frame light UBO
+- cached shader/uniform state
+- cached geometry/model resources
+- bounded portal recursion
+- opaque back-face culling
+- ARM-oriented shader variants
 
 NumPy is not being used merely as a faster spelling of a Python loop.
 
-The dense arrays are the **execution representation** of the render hot path.
+The dense arrays are the execution representation of the hot path.
 
-That distinction matters.
-
-A design such as:
-
-```
-Python objects
-    ↓
-create temporary arrays
-    ↓
-do one vector operation
-    ↓
-convert back to objects
-```
-
-would not provide the same architectural benefit.
-
-Fio instead attempts to keep data numerical across the complete execution path:
+The intended flow is:
 
 ```
 dense world projection
        ↓
 dense classification
+       ↓
+dense visibility
        ↓
 dense sorting
        ↓
@@ -834,26 +1100,32 @@ dense instance packing
 GPU
 ```
 
-Small Python loops remain where they are naturally appropriate, particularly around bounded render runs, GPU state changes and other inherently small control-flow sets.
+Small Python loops remain where they are naturally appropriate, especially around:
 
-The goal is therefore not “no Python loops.”
+- GPU run submission
+- GL state transitions
+- small bounded light/portal sets
+- irregular control flow that is genuinely cheaper to express procedurally
+
+The goal is not "no Python loops".
 
 The goal is:
 
-> **No unnecessary Python loop over the size of the world population.**
+> **No unnecessary Python loop whose cost scales with world population.**
 
 ---
 
-# What the Renderer Is Not
+# 33. What the Renderer Is Not
 
 The current renderer should not be described as:
 
-- a renderer that walks every `Thing` every frame
-- a renderer that performs material compatibility checks object by object
+- a renderer that walks every Thing every frame
+- a renderer that classifies every brush by Python dictionary/string inspection every frame
 - a renderer with one Python draw operation per entity
-- a giant global NumPy representation of the entire game world
-- a renderer that requires the authoring model to become data-oriented
-- a compiled render pipeline that requires maps to be converted into a separate executable representation
+- a renderer that rebuilds dense tables every frame
+- a renderer that requires authored maps to be compiled into a separate runtime representation
+- a renderer that replaces the authoritative world with a giant global array
+- a renderer with a separate ARM execution architecture
 
 Instead:
 
@@ -862,63 +1134,43 @@ Authoring model
     = flexible and object-oriented
 
 Execution model
-    = dense and data-oriented
+    = persistent, dense and data-oriented
 
 GPU interface
     = packed numerical state
 ```
 
-This separation is deliberate.
-
 ---
 
-# Configuration
-
-Representative renderer defaults include:
-
-| Setting | Current value |
-|---|---:|
-| `MAX_LIGHTS` | 32 |
-| `MAX_PORTALS` | 4 |
-| `MAX_PORTAL_RECURSION` | 1 |
-| `MAX_SHADOW_LIGHTS` | 8 |
-| `SHADOW_MAP_SIZE` | 384 |
-| `fog_quality` | low |
-| `arm_mode` | Auto |
-| `shadows_enabled` | Disabled on ARM by default |
-| `vsync` | Enabled |
-
-These are implementation/configuration defaults.
-
-They are not fundamental limits of Fio's world model or dense execution architecture.
-
----
-
-# Source Files
+# 34. Source Files
 
 | File | Role |
 |---|---|
-| `engine/renderer_core.py` | Shared renderer infrastructure and GPU-facing facilities |
-| `engine/renderer_F.py` | Production forward renderer |
-| `engine/render_table.py` | Dense numerical render projection |
-| `engine/entity_table.py` | Dense numerical entity projection |
-| `engine/render_keys.py` | Numerical render-key packing, sorting and run generation |
-| `engine/render_cull.py` | Batched numerical visibility/culling |
+| `engine/renderer_core.py` | shared OpenGL infrastructure, GPU resources, lighting, models, sprites, materials and common passes |
+| `engine/renderer_F.py` | production forward renderer and frame/pass orchestration |
+| `engine/render_table.py` | dense brush/render projection |
+| `engine/entity_table.py` | dense entity/light/portal/effect/model projection |
+| `engine/change_journal.py` | runtime change notification for dense projections |
+| `engine/render_cull.py` | distance-culling and visibility helpers |
+| `engine/render_keys.py` | packed numerical draw keys, stable sorting and run detection |
+| `engine/view_distance.py` | live camera view-distance and fog-distance settings |
+| `engine/threaded_game_state.py` | double-buffered render-state publication and ownership |
 | `engine/qt_game_view.py` | Qt/OpenGL viewport and frame orchestration |
-| `engine/shaders.py` | Shader system / shader sources |
-| `assets/shaders/` | Runtime shader assets |
+| `engine/mover_table.py` | dense mover/door runtime state used by simulation and render publication |
+| `engine/shaders.py` | shader sources, compilation and shared light-capacity definitions |
+| `tools/debug_tables.py` | live dense-table/render instrumentation |
 
 ---
 
 # Design Summary
 
-Fio's renderer is built around a deliberate boundary between **world authority** and **execution representation**.
+Fio's current renderer is a **data transformation pipeline between world authority and the GPU**.
 
 ```
                     AUTHORING
                         │
                         ▼
-              Authoritative world
+              authoritative world
                         │
               Python objects/data
                         │
@@ -928,17 +1180,17 @@ Fio's renderer is built around a deliberate boundary between **world authority**
             │                       │
             └───────────┬───────────┘
                         ▼
-              Dense execution state
+              dense execution state
                         │
           ┌─────────────┼─────────────┐
           ▼             ▼             ▼
-      visibility   classification   resources
-          │             │
-          └─────────────┘
+      visibility   classification   runtime state
+          │             │             │
+          └─────────────┼─────────────┘
                         ▼
-                   render keys
+                    render keys
                         ▼
-                  stable sort
+                 stable sorting
                         ▼
                  equal-key runs
                         ▼
@@ -955,21 +1207,21 @@ The fundamental principle is:
 
 Fio does not require the entire engine to become one monolithic array structure.
 
-Instead, it projects the information needed for a particular execution domain into dense representations and keeps that representation numerical through the expensive part of the frame.
+Instead, it projects the information needed by each execution domain into dense representations and keeps that information numerical through the expensive part of the frame.
 
-That is what allows Fio's flexible Python world model to coexist with aggressively vectorised rendering on low-power hardware.
+The current renderer therefore is not merely an OpenGL layer placed on top of the world model.
 
-The renderer is therefore not merely an OpenGL layer placed on top of the world model.
-
-It is a **data transformation pipeline**:
+It is:
 
 ```
 world
-  → projection
-  → classification
-  → sorting
-  → batching
-  → packing
+  → project
+  → journaled update
+  → classify
+  → cull
+  → sort
+  → batch
+  → pack
   → GPU
 ```
 
