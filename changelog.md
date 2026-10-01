@@ -1,4 +1,4 @@
-## 2.5.10.2909 (Milestone 10)
+## 2.5.10.3009 (Milestone 10)
 
 * **Dense execution:** Major performance and architecture pass across the pipeline, making table updates change-driven rather than rescanning scene objects every frame. Journalled rows are refreshed in place, table references and visibility masks are retained between reconciliations, and unnecessary per-frame allocations and object walks were removed.
 * **Render publication:** Hardened `ThreadedGameState` frame publication and borrowing so published render state remains consistent across the renderer, UI, Debug Tables, and simulation threads. Buffer ownership and lifetime rules were tightened against concurrent access and alternating-buffer hazards.
@@ -26,7 +26,7 @@
 * **Release validation:** The release build was tested on the target **Snapdragon SQ3** hardware across all shipped maps, validating the complete packaged runtime on the low-power ARM target. Fio 2.5.10.2909 continues to deliver roughly **35–40 FPS average** on the SQ3 in representative gameplay workloads.
 * **Release polish:** Finalised the **2.5.10.2909** version presentation, including non-clickable startup version/help text, corrected console handling of version numbers, fixed version-banner formatting and escaping, and added regression coverage for the release banner.
 
-2.5.10.2909 is a major performance, hardening, correctness, and architectural consolidation release, bringing the 2.5 data-oriented runtime, renderer, simulation, persistence, and editor pipeline together into a thoroughly exercised release-quality system.
+2.5.10.3009 is a major performance, hardening, correctness, and architectural consolidation release, bringing the 2.5 data-oriented runtime, renderer, simulation, persistence, and editor pipeline together into a thoroughly exercised release-quality system.
 
 
 ---
