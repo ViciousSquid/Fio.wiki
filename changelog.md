@@ -1,4 +1,4 @@
-## 2.5.10.3009 (Milestone 10)
+## 2.5.10.110 (Milestone 10)
 
 * **Dense execution:** Major performance and architecture pass across the pipeline, making table updates change-driven rather than rescanning scene objects every frame. Journalled rows are refreshed in place, table references and visibility masks are retained between reconciliations, and unnecessary per-frame allocations and object walks were removed.
 * **Render publication:** Hardened `ThreadedGameState` frame publication and borrowing so published render state remains consistent across the renderer, UI, Debug Tables, and simulation threads. Buffer ownership and lifetime rules were tightened against concurrent access and alternating-buffer hazards.
