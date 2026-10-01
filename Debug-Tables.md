@@ -4,6 +4,8 @@
 
 > Intended to make the [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable)/[EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable) rendering pipeline visible rather than treating it as a black box.
 
+### More: [What Debug Tables is for](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables#what-debug-tables-is-for)<br><br>
+
 Open it from:
 
 **Debug → Debug Tables**
