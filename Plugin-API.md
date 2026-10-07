@@ -5,12 +5,14 @@ at startup. The same plugin can run in the editor's Play mode, the standalone
 `.fiopak` desktop player, and the Android build.
 
 This page is the reference for plugin authors. For a guided introduction see the
-in-repo [`plugins/README.md`](https://github.com/ViciousSquid/Fio/blob/2.5.0.2209_Latest/plugins/README.md);
+in-repo [`plugins/README.md`](https://github.com/ViciousSquid/Fio/blob/3.0.0.0510_PreRelease/plugins/README.md);
 for the fully-documented source of every class and method see
-[`plugins/api.py`](https://github.com/ViciousSquid/Fio/blob/2.5.0.2209_Latest/plugins/api.py).
+[`plugins/api.py`](https://github.com/ViciousSquid/Fio/blob/3.0.0.0510_PreRelease/plugins/api.py).
 
-> **API version: 1.4.0** (`plugins.api.API_VERSION`). Everything on this page
-> ships today. A plugin can declare the minimum API it needs via `api_version`;
+> **API version: 1.6.0** (`plugins.api.API_VERSION`), Fio 3.0. Everything on this page
+> ships today. **Fio 3.0 with API 1.6 is a major architectural shift from 1.5:**
+> the renderer is now a plugin boundary — see [Swappable renderers](#swappable-renderers)
+> and the [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide). A plugin can declare the minimum API it needs via `api_version`;
 > the loader refuses a plugin that needs a newer host, with a clear message,
 > instead of failing inside a hook — see
 > [API versioning & dependencies](#api-versioning--dependencies).
@@ -97,3 +99,86 @@ Everything a plugin touches at gameplay time hangs off one **`logic`** object:
              on_tick(logic, ctx)           ── every tick, after core interactions
                    │
              on_play_stop(logic)           ── restore anything you mutated
+```
+
+> The rest of the reference — every class, method and field — is
+> [`plugins/API.md`](https://github.com/ViciousSquid/Fio/blob/3.0.0.0510_PreRelease/plugins/API.md)
+> in the repository.
+
+---
+
+## Swappable renderers
+
+A plugin can ship a whole renderer. Fio draws through whichever renderer is
+active; any object that satisfies the `engine.renderer.Renderer` protocol can be
+it, registered by name and swapped in live (`r_renderer <name>`), in the editor
+or in Play. **You do not need to understand or inherit the `ForwardRenderer` to
+implement another renderer.**
+
+```python
+from plugins.api import FioPlugin
+
+
+def _create(config):
+    from .renderer import DeferredRenderer      # OpenGL only once the host asks
+    return DeferredRenderer(config)
+
+
+class DeferredRendererPlugin(FioPlugin):
+    name = "deferred_renderer"
+    api_version = "1.6.0"                        # the Renderer protocol contract
+
+    def register(self, api):
+        api.register_renderer("Deferred", _create)
+```
+
+`api.register_renderer(name, factory)` (or `host.register_renderer` from
+`connect`) adds *factory* to Fio's renderer registry. The host calls it as
+`factory(config)` — `config` is the application `ConfigParser` or `None` — with its
+GL context current, and what it returns must satisfy the protocol: lifecycle
+(`ready`, `cleanup`), the frame (`render_scene` over the dense `RenderTable` /
+`EntityTable` frame input), settings, resources, diagnostics (`render_stats`) and
+the host's post-scene drawing operations. It returns `True` when registered and
+`False` in a player process with no viewport.
+
+The renderer owns its GL resources: **no GL resource ID survives the lifetime of
+the renderer that owns it.** The host discards every handle it was given before
+calling `cleanup()`, and a replacement renderer receives fresh resource tables.
+
+Inspect what your renderer is given and what it reports with
+[Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables)
+(**Debug → Debug Tables**), which labels the active renderer — **FORWARD**,
+**DEFERRED** — and works unchanged with any renderer.
+
+The contract, resource lifetime, GL state rules, display modes and a complete
+working `DeferredRenderer` are in the
+[Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide).
+
+---
+
+## API versioning & dependencies
+
+A plugin declares the minimum API it needs with `api_version`; a host older than
+that refuses it with a clear message instead of failing inside a hook. Plugins
+that don't set it default to `"1.0.0"` and always load. `requires` lists other
+plugins a plugin depends on.
+
+| Version | Introduced |
+|---------|-----------|
+| 1.2.0 | `PluginHost`, the engine event bus, `connect(host)` |
+| 1.3.0 | render hooks (`render.*` events), renderer registration, editor-UI extensions, the `FIO_NO_PLUGINS` kill-switch |
+| 1.4.0 | Tools-menu actions and console commands for developer plugins |
+| 1.5.0 | editor content extensions (collapsible property sections, LogicState preset keys, entity inspectors), world pause and actor pick |
+| **1.6.0** | **Fio 3.0.** Renderer registration takes the `engine.renderer.Renderer` protocol: a factory is called as `factory(config)` |
+
+**Compatibility with 1.3–1.5.** Fio 3.0 / API 1.6 is a major architectural shift
+from 1.5, but it is narrow in what it breaks:
+
+- **Plugins that don't use the renderer contract load and behave unchanged** —
+  entities, I/O, runtime hooks, events, editor extensions.
+- **Renderer implementations written for 1.3–1.5 are not compatible.** The old
+  factory, `cls(texture_loader, grid_size, world_size, config)`, and the old
+  forward-renderer interface are gone, and there is no compatibility shim. Port
+  such a renderer to the protocol and declare `api_version = "1.6.0"`.
+- Code that reached into the old `renderer_core` / `Renderer_F` internals has to
+  move to the public contract too.
