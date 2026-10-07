@@ -1,6 +1,10 @@
 # Renderer Technical Overview
 
-Fio's renderer is a forward OpenGL 3.3 Core renderer designed for low-power hardware, with Snapdragon 8cx Gen 3 / Adreno-class hardware as a development and validation target.
+Fio's built-in renderer, `ForwardRenderer`, is a forward OpenGL 3.3 Core renderer designed for low-power hardware, with Snapdragon 8cx Gen 3 / Adreno-class hardware as a development and validation target.
+
+> **Fio 3.0 / plugin API 1.6 is a major architectural shift from 1.5.** The renderer is no longer one fixed implementation (`engine/renderer_core.py` + `Renderer_F`). It is a **plugin boundary**: the `engine/renderer` package defines a `Renderer` protocol, a registry of named renderers, optional shared infrastructure (`core`) and the built-in `ForwardRenderer` (`forward`). The host draws through whichever renderer is active and can swap it live (`r_renderer`). Renderer implementations written for API 1.3–1.5 are not compatible (there is no shim); plugins that do not use the renderer contract load and run unchanged.
+>
+> To write your own renderer, see the **[Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide)**.
 
 The renderer deliberately separates two concerns:
 
@@ -39,6 +43,14 @@ object-oriented world state
 ```
 
 This is the defining characteristic of the current renderer.
+
+Since Fio 3.0 the path from the tables to OpenGL runs through one public boundary:
+
+```
+EditorState → LogicThread → RenderTable / EntityTable → Renderer API (engine.renderer) → active renderer → OpenGL
+```
+
+Everything a renderer needs arrives through the dense tables and the per-frame input; it never needs editor objects, the logic thread, or another renderer's internals.
 
 ---
 
@@ -306,7 +318,7 @@ The projection is deliberately narrower than the authoritative world.
 
 # 7. Threaded Frame Publication
 
-Fio 2.5.10 uses **strict double-buffered render publication**.
+Since 2.5.10, Fio uses **strict double-buffered render publication**.
 
 There are two persistent `RenderState` objects:
 
@@ -357,17 +369,100 @@ Responsibilities include:
 - editor/runtime view coordination
 - split-screen layout
 - HUD and editor overlays
-- renderer selection
+- renderer selection and live renderer replacement
+- the host's own resources: the sprite texture table and level textures, loaded *through* the active renderer
+
+`QtGameView` is the **host**. It depends only on what `engine.renderer` exports and uses only `Renderer` protocol members (`tests/renderer/test_renderer_boundary.py` checks this). Each frame it builds the frame input (`FRAME_INPUT`) and calls `render_scene(...)` once per view, then its post-scene operations (`draw_billboards`, `draw_player_glasses`, `draw_bullet_marks`, `draw_connection_lines`, …) for the same view.
 
 When threading is enabled, `paintGL()` borrows the published render state and releases it in a `finally` block when the paint completes.
 
-The active view-distance configuration is also owned at the camera/view layer rather than being treated as a world-streaming limit.
+The active view-distance configuration is also owned at the camera/view layer rather than being treated as a world-streaming limit. The host assigns its one shared `ViewDistance` instance to the renderer, so a renderer swap keeps it.
+
+### Display mode
+
+The editor's **Display** box (bottom bar) is published to the renderer as the frame input `brush_display_mode`:
+
+| Display | Meaning |
+|---|---|
+| `Wireframe` | the world as lines |
+| `Points` | the world as points |
+| `Solid Lit` (default) | brushes shaded with their colour, **no textures** |
+| `Textured` | everything drawn as normal |
+| `Overlay` | `Textured`, with the world's wireframe drawn over it |
+
+Changing the box repaints immediately; the renderer simply receives the new value with the next frame. How each mode looks is the renderer's choice. In Play the host publishes `Textured` unless `Wireframe`, `Points` or `Overlay` is selected — those carry over into Play as debug views. The console's `r_wireframe` drives the same box.
+
+### Renderer hot swap
+
+`QtGameView.renderer_mode` is the registry name of the active renderer. `QtGameView.switch_renderer(name)` replaces it **live**, in the editor or in Play (the console's `r_renderer <name>`):
+
+1. The new renderer is created with the view's GL context current.
+2. If creation raises, or the new renderer's `ready` is `False` (it is then cleaned up and discarded), the current renderer keeps running and the call returns `False`.
+3. Session settings carry over: `shadows_enabled`, `water_quality` and the shared `view_distance`.
+4. The host drops every GL name it held from the old renderer: the terrain's renderer bindings are released (`Terrain.release_renderer_resources()`), the sprite texture table is rebuilt, and assets, sprites and level textures are reloaded through the new renderer.
+5. Only then is `old.cleanup()` called.
+
+It returns `True` when `name` is the active renderer afterwards. Nothing else needs carrying across: the frame input is rebuilt every frame, so a renderer needs nothing from its predecessor.
 
 ---
 
-# 9. Renderer_F
+# 9. The `engine/renderer` Package
 
-`engine/renderer_F.py` is Fio's production forward renderer.
+Before Fio 3.0 the renderer was a single implementation: `engine/renderer_core.py` plus the `Renderer_F` forward renderer. In 3.0 it is the `engine/renderer` package:
+
+```
+engine/renderer/
+├── __init__.py   public surface: Renderer, RenderStats, SelectionOverlay, EffectBillboard,
+│                 FRAME_INPUT, WATER_QUALITIES, DEFAULT_RENDERER, register_renderer,
+│                 create_renderer, available_renderers, renderer_factory
+├── api.py        the Renderer protocol (the contract), FRAME_INPUT, RenderStats,
+│                 selection descriptors, the GL-state rule
+├── registry.py   name → factory
+├── core/         optional, renderer-independent infrastructure (RendererCore)
+└── forward/      ForwardRenderer, Fio's built-in renderer
+```
+
+Importing `engine.renderer` loads no OpenGL: the contract can be imported, implemented and tested without a GL context.
+
+### The `Renderer` protocol
+
+`engine/renderer/api.py` defines `Renderer`, a `runtime_checkable` `typing.Protocol`. A renderer is any object that satisfies it; it inherits from nothing in Fio. The contract covers:
+
+- **settings:** `view_distance`, `shadows_enabled`, `water_quality` (one of `WATER_QUALITIES`: `'cheap'`, `'expensive'`)
+- **diagnostics:** `render_stats` (`RenderStats`)
+- **lifecycle:** `ready`, `cleanup()`
+- **the frame:** `render_scene(projection, view, camera_pos, primary_selection, config, clear=True, brush_slots=None)`, `set_grid(world_size, grid_size)`
+- **resources:** `load_texture`, `set_sprite_textures`, `get_loaded_model`
+- **host drawing operations:** `draw_billboards`, `draw_player_glasses`, `draw_bullet_marks`, `draw_connection_lines`, `draw_face_highlight`, `draw_component_overlay`, `draw_collision_visualization`
+
+`config` is the frame input: the keys documented in `FRAME_INPUT` (`render_table`, `all_brush_slots`, `entity_table`, `visible_thing_slots`, `thing_hidden`, `terrain`, `primary_selection`, `play_mode`, `render_mode`, `brush_display_mode`, …). A renderer may ignore any key; it must not require keys outside the set. The primary selection arrives as a `SelectionOverlay` descriptor built by the editor, so a renderer needs nothing else about the selected object.
+
+**GL state rule:** a renderer sets whatever state it needs at the start of each call and may leave any state behind. The host restores only what its own Qt painter relies on before painting the 2D overlay.
+
+### The boundary
+
+The boundary is enforced on the import graph by `tests/renderer/test_renderer_boundary.py`:
+
+- `engine.renderer` imports nothing from `editor`
+- the public surface (`api`, `registry`, `__init__`) imports no OpenGL, Qt, glm or implementation
+- `core` never imports `forward`
+- code outside the package imports only `engine.renderer` itself, never an implementation module
+- the world, logic and editor-state layers do not import the renderer at all
+- the host uses only the protocol, and every frame-input key the built-in renderer reads is documented in `FRAME_INPUT`
+
+### Registry
+
+`engine/renderer/registry.py` maps names to factories. `"Forward"` is built in (and is `DEFAULT_RENDERER`); it is named by import path and resolved on first use. A factory is called as `factory(config)`, with the host's GL context current, where `config` is the application `ConfigParser` or `None` — usually the factory is the renderer class itself.
+
+Plugins add renderers with `api.register_renderer(name, factory)` in `register(api)` (or `host.register_renderer`), declaring `api_version = "1.6.0"`. `docs/examples/deferred_renderer/` is a complete worked example. See the [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide).
+
+### `core` — RendererCore
+
+`engine/renderer/core` is optional infrastructure a renderer may reuse (by subclassing `RendererCore`) or ignore: texture/model/effect-frame/shader resources, the cube and sprite primitives and the angled-brush mesh cache, dense-table lookups, culling and pass classification, light/shadow-caster selection, portal camera maths, editor and debug overlays, and the `timed_pass` decorator. None of it assumes a lighting model or pass structure.
+
+### `forward` — ForwardRenderer
+
+`ForwardRenderer` (`engine/renderer/forward`) is Fio's production forward renderer, registered as `"Forward"`. It implements the protocol and builds on `RendererCore`; its technique-specific parts are split into `renderer.py` (`render_scene` orchestration), `passes.py`, `lighting.py`, `portals.py`, `instancing.py`, `shaders.py` and `distance.py`.
 
 The main scene requires the dense projections:
 
@@ -761,7 +856,7 @@ Recursion is explicitly bounded so frame cost cannot grow through uncontrolled r
 
 # 21. Lighting
 
-Fio uses forward lighting.
+`ForwardRenderer` uses forward lighting.
 
 The shared lighting path uses a dense CPU representation matching a GLSL std140 light block.
 
@@ -876,6 +971,41 @@ Exact ordering is constrained by depth, stencil, blending and resource dependenc
 
 The important architectural property is that these passes can consume the same dense projections without each pass rediscovering the world through Python object traversal.
 
+This is `ForwardRenderer`'s frame. Another renderer is free to organise its frame differently; the host only calls `render_scene` and the post-scene operations of the `Renderer` contract.
+
+### Display modes
+
+The host publishes the editor's **Display** box as `brush_display_mode`. `ForwardRenderer` draws each value as follows:
+
+| Display | ForwardRenderer |
+|---|---|
+| `Textured` | everything as normal |
+| `Solid Lit` | brushes shaded with their colour and lit, **no textures** (before 3.0, Solid Lit drew exactly the same frame as Textured) |
+| `Wireframe` | true brush edges — 12 per box, the real convex edges for angled brushes, never the triangles a filled mesh is cut into; models and terrain as line meshes — on black, coloured by distance |
+| `Points` | a Scanner Sombre-style laser-scan point cloud on black: world-anchored, jittered points on every surface, coloured by distance |
+| `Overlay` | the `Textured` lit frame with every brush triangle drawn over it as white lines (the Quake `r_showtris` look) |
+
+### Distance-colour pass
+
+`Wireframe` and `Points` share one technique (`engine/renderer/forward/distance.py`):
+
+```
+opaque geometry (brushes incl. water/glass, models, terrain)
+        ↓
+drawn for depth only, on black
+   (as lines for Wireframe, as surfaces for Points)
+        ↓
+one full-screen pass
+        ↓
+world position rebuilt from depth
+        ↓
+coloured by distance from the eye
+```
+
+The colour ramp runs red/orange near → yellow → green → cyan → blue far. In `Points`, the pass lights only pixels that fall on a scan point; points sit on a jittered grid laid across each surface in world space, so they stay put as the camera moves, are hidden by whatever is in front of them and shrink with distance. If the distance program is unavailable, brushes fall back to their edges in their own colours.
+
+Before 3.0 the instanced lit brush path forced `GL_FILL`, so Wireframe silently drew filled brushes; the edge pass fixes this.
+
 ---
 
 # 26. Shader System
@@ -939,11 +1069,9 @@ They interact, but they are not the same limit.
 
 # 28. LOD
 
-`BaseRenderer` still contains an `LODManager` with full/reduced/culled thresholds.
+Earlier releases carried an `LODManager` (full/reduced/culled thresholds) on `BaseRenderer`. It never drove the forward frame pipeline, and it is gone in Fio 3.0 along with `BaseRenderer`.
 
-Those values are not the defining mechanism of the current `Renderer_F` frame pipeline.
-
-The active renderer currently relies primarily on:
+`ForwardRenderer` relies on:
 
 - camera distance culling
 - frustum culling
@@ -951,7 +1079,7 @@ The active renderer currently relies primarily on:
 - pass-specific filtering
 - GPU depth and face culling
 
-The presence of `LODManager` should therefore not be read as meaning that every current brush passes through an active LOD stage.
+There is no active LOD stage for brushes. (Terrain has its own per-chunk LOD grids.)
 
 ---
 
@@ -1015,11 +1143,29 @@ Transient execution data includes:
 
 The RenderTable and EntityTable themselves are persistent execution projections. Their arrays survive frame publication and are refreshed according to their change/update discipline.
 
+### GL resource ownership
+
+Because renderers can be replaced live, GL resource lifetime is part of the `Renderer` contract. The invariant is:
+
+> **No GL resource ID survives the lifetime of the renderer that owns it.**
+
+The rules:
+
+- **The renderer owns its GL resources:** its programs, buffers, VAOs, FBOs, the textures it loads (including through `load_texture`) and the models it loads. `cleanup()` deletes all of them; the renderer is not used afterwards. `cleanup()` is also called on a renderer whose `ready` is `False`, so it must cope with a partly initialised instance.
+- **The host holds no renderer-produced handle past `cleanup()`.** Before the old renderer is cleaned up, the host discards what it was given: the sprite texture table, and the terrain's renderer bindings (program and ground textures, dropped by `Terrain.release_renderer_resources()`; the next renderer binds its own the first time it draws the terrain).
+- **A replacement renderer starts with fresh resource tables.** The host reloads its sprites through the new renderer's `load_texture` and hands them over with `set_sprite_textures`; level textures are reloaded the same way.
+
+Textures cross the contract as GL texture names in the host's context, so a texture name from a retired renderer is a dangling handle, not a shared asset.
+
+The invariant is enforced by `tests/e2e/test_renderer_gl_lifetime.py`. It installs a **ledger** that records every `glGen*` / `glCreate*` made on a renderer's behalf, reading the owner from the call stack (the innermost caller that is a renderer, the terrain or the view). It draws frames in every display mode, with a selection and in Play through linked portals, swaps the renderer out, and asserts that none of the renderer's names is still a live GL object and that the host holds none of them. A renderer that fails to start must leave no GL names behind either.
+
+This test found and fixed several leaks in the built-in renderer: gizmo VAOs, the AABB VAO/VBO, the component-overlay VAO/VBO, the brush/sprite/effect instance VBOs and VAOs, the portal mask and rim programs, and an instanced program compiled twice under one name.
+
 ---
 
 # 31. Debugging and Observability
 
-The Debug Tables tool is part of the current renderer architecture, not just an external diagnostic.
+The [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) tool is part of the current renderer architecture, not just an external diagnostic.
 
 It can expose:
 
@@ -1034,6 +1180,25 @@ It can expose:
 - published-frame rates
 - declined swaps
 - dense row/classification information
+- the active renderer's registry name (`FORWARD`, `DEFERRED`, …)
+- scene draw calls and shadow-map draws
+- renderer-specific diagnostic lines
+
+Debug Tables reads only the published dense tables and the `Renderer` contract (`render_stats` and the registry name), so it works unchanged with any renderer.
+
+`RenderStats` is the renderer's half of this. A renderer resets and fills it each frame:
+
+| Field | Meaning |
+|---|---|
+| `draw_calls` | scene draws (excludes shadow maps and editor overlays such as the grid, selection outline and gizmo) |
+| `shadow_draw_calls` | shadow-map draws, counted at every shadow draw site |
+| `batched_draws`, `visible_tris`, `total_brushes`, `culled_brushes`, `visible_brushes`, `entity_candidates`, `culled_entities` | diagnostics a renderer fills where they apply |
+| `pass_ms` | CPU milliseconds per pass, filled by the `timed_pass` decorator |
+| `details` | renderer-published diagnostic lines: `name → text`, or a zero-argument callable evaluated only when a tool shows it; not cleared by `reset()` |
+
+`ForwardRenderer` publishes a `sprite texture array` detail line; the deferred example publishes `G-buffer`.
+
+For the built-in renderer, `draw_calls + shadow_draw_calls` equals the GL draws issued inside `render_scene` minus editor overlays. `tests/e2e/test_debug_tables_oracle.py` checks Debug Tables against an independent measurement that wraps `OpenGL.GL` and counts the draws actually issued, across Forward → Flat → Forward, and with a renderer it has never heard of (a test stand-in registered as "Deferred").
 
 This makes the data-oriented architecture measurable.
 
@@ -1146,8 +1311,23 @@ GPU interface
 
 | File | Role |
 |---|---|
-| `engine/renderer_core.py` | shared OpenGL infrastructure, GPU resources, lighting, models, sprites, materials and common passes |
-| `engine/renderer_F.py` | production forward renderer and frame/pass orchestration |
+| `engine/renderer/__init__.py` | the public renderer package: everything outside code may import; loads no OpenGL |
+| `engine/renderer/api.py` | the `Renderer` protocol, `FRAME_INPUT`, `RenderStats`, `SelectionOverlay` / `EffectBillboard`, the GL-state rule |
+| `engine/renderer/registry.py` | renderer registry: name → factory (`"Forward"` built in) |
+| `engine/renderer/core/base.py` | `RendererCore`: optional reusable infrastructure, and `cleanup()` of what it owns |
+| `engine/renderer/core/resources.py` | texture cache, sprite table, OBJ/GLB models, effect frames, shader loading |
+| `engine/renderer/core/geometry.py` | cube and sprite primitives, angled-brush mesh cache |
+| `engine/renderer/core/tables.py` | RenderTable/EntityTable lookups: matrices, texture ids, sprite recipes |
+| `engine/renderer/core/visibility.py` | culling, pass classification, light/shadow-caster selection, portal camera maths |
+| `engine/renderer/core/overlays.py` | editor and debug overlays: grid, gizmo, selection, portal wireframes, connection lines, … |
+| `engine/renderer/core/diagnostics.py` | `timed_pass` pass timing |
+| `engine/renderer/forward/renderer.py` | `ForwardRenderer`: `render_scene` frame/pass orchestration and `cleanup()` |
+| `engine/renderer/forward/passes.py` | opaque/textured/glow brushes, edges and triangle overlay, terrain, models, sprites, effects, water/glass/fog |
+| `engine/renderer/forward/lighting.py` | light UBO, fog/ambient upload, point-light cube-map shadows |
+| `engine/renderer/forward/portals.py` | stencil portals: aperture masks, recursion, portal virtual scene |
+| `engine/renderer/forward/instancing.py` | instance VBO/VAO layouts and packing from table columns |
+| `engine/renderer/forward/shaders.py` | forward shader set, instanced and low-power variants, sprite texture array |
+| `engine/renderer/forward/distance.py` | Wireframe/Points distance-colour pass |
 | `engine/render_table.py` | dense brush/render projection |
 | `engine/entity_table.py` | dense entity/light/portal/effect/model projection |
 | `engine/change_journal.py` | runtime change notification for dense projections |
