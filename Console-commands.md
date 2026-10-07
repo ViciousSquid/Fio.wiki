@@ -16,7 +16,7 @@ Commands can be entered directly into the debug console or invoked through the I
 | `ls`                      | Alias for `list`                 |
 | `ent <name>`              | Show information about an entity |
 | `info <name>`             | Alias for `ent`                  |
-| `spawn ...`               | Spawn an entity                  |
+| `spawn ...`               | Spawn an entity (`spawn prop gun1\|gun2\|custom1\|custom2` spawns that [item](https://github.com/ViciousSquid/Fio/wiki/Items)'s pickup) |
 | `delete <name>`           | Delete an entity                 |
 | `kill <name>`             | Alias for `delete`               |
 | `hide <name>`             | Hide an entity                   |
@@ -95,6 +95,17 @@ For example:
 message "You found the blue key"
 ```
 
+## HUD
+
+| Command                  | Description                                                      |
+| ------------------------ | ---------------------------------------------------------------- |
+| `hudstyle 0\|1\|2\|3\|4 [font]` | Select the HUD style (0 hides it; 4 takes a custom font)     |
+| `hudtext ...`            | Alias for `hudstyle`                                             |
+| `hudopacity 0..100`      | Set the HUD opacity                                              |
+| `hudfade 0\|1`            | Enable or disable the damage-driven health fade                  |
+
+Beside the health count the HUD shows ammunition (for a weapon that fires; `∞` for one that spends none) and armor (when the player has any), in the ammo colour with armor underneath. Styles 2 and 3 put them along the bottom line instead, two spaces apart.
+
 ## Level and Save Games
 
 | Command        | Description                   |
@@ -113,27 +124,57 @@ message "You found the blue key"
 
 ## Rendering
 
-| Command                     | Description                              |
-| --------------------------- | ---------------------------------------- |
-| `r_list`                    | List renderer information/settings       |
-| `r_wireframe`               | Toggle wireframe rendering               |
-| `r_shadows`                 | Toggle shadow rendering                  |
-| `r_fog`                     | Toggle fog                               |
-| `fog`                       | Alias for `r_fog`                        |
-| `disablefog`                | Explicitly disable distance fog          |
-| `enablefog`                 | Explicitly enable distance fog           |
-| `nofog`                     | Alias for `disablefog`                   |
-| `r_disablefog`              | Alias for `disablefog`                   |
-| `r_enablefog`               | Alias for `enablefog`                    |
-| `r_viewdistance <distance>` | Set the renderer far-plane/view distance |
-| `r_water`                   | Toggle water rendering                   |
-| `r_glass`                   | Toggle glass rendering                   |
-| `r_lighting`                | Toggle lighting                          |
-| `r_deferred`                | Toggle deferred rendering                |
-| `r_vsync`                   | Toggle VSync                             |
-| `r_clearcolor`              | Set the renderer clear colour            |
-| `r_reloadshaders`           | Reload shaders                           |
-| `r_info`                    | Display renderer information             |
+| Command                          | Description                                                                 |
+| -------------------------------- | --------------------------------------------------------------------------- |
+| `r_list`                         | Show all current render settings                                            |
+| `r_info`                         | Same as `r_list`                                                            |
+| `r_renderer [name]`              | List the registered renderers, or switch to one live                        |
+| `r_wireframe [on\|off]`          | Wireframe display (the Display box); off returns to the previous mode       |
+| `r_shadows`                      | Toggle shadows                                                              |
+| `r_waterquality [cheap\|expensive]` | Debug cap on water quality; no argument toggles                          |
+| `r_vsync`                        | Toggle VSync                                                                |
+| `r_clearcolor <r> <g> <b>`       | Set the background colour                                                   |
+| `r_viewdistance <units>`         | Set the maximum render/cull/fog distance (the far plane)                    |
+| `r_distancefog [on\|off]`        | Toggle far-plane distance fog                                               |
+| `r_fogdistance <start> <end>`    | Where fog ramps up and goes opaque (`auto` to track the view distance)      |
+| `r_fogstart <units>`             | Where fog begins (`auto`)                                                   |
+| `r_fogend <units>`               | Where fog is fully opaque (`auto`)                                          |
+| `r_fogdensity <value>`           | 0 = linear ramp; higher thickens the near half                              |
+| `r_fogcolor <R> <G> <B>`         | Fog colour, and the sky behind it                                           |
+| `ambient <level>`                | Global omnidirectional light (`<R> <G> <B>` or `off` also accepted)         |
+
+The earlier `r_fog`, `r_water`, `r_glass`, `r_lighting` and `r_deferred` toggles (and their aliases `fog`, `water`, `glass`, `lighting`, `deferred`) were removed in 3.0: they toggled settings no renderer had.
+
+### `r_renderer`
+
+With no argument, `r_renderer` lists the registered renderers, marking the active one `(active)`. For example, with the example deferred-renderer plugin installed:
+
+```text
+r_renderer
+Renderers: Forward (active), Deferred
+```
+
+`r_renderer <name>` switches to that renderer **live**, in the editor or in Play. Names match case-insensitively. If the new renderer fails to start, the current one keeps running and the console reports the error. Renderers come from the built-in registry (`Forward`) and from plugins; see the [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide).
+
+`r_renderer` is a user-only command: map logic (a [`logic_command`](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) entity) cannot run it, because a renderer swap may start plugin code.
+
+### `r_wireframe`
+
+`r_wireframe [on|off]` (alias `wireframe`) drives the editor's **Display** box, so the two always agree:
+
+* `on` selects **Wireframe**.
+* `off` returns to the mode that was showing before (**Solid Lit** if there was none).
+* No argument toggles.
+
+It is not renderer-specific: it only changes the editor's display mode, which every renderer receives as frame input. The other Display modes (Points, Solid Lit, Textured, Overlay) are chosen from the Display box.
+
+### `r_waterquality`
+
+`r_waterquality cheap|expensive` (alias `waterquality`) is a session-only debug cap over each water brush's own **High quality** flag. `expensive` lets every brush choose; `cheap` forces all water to the cheap path. With no argument it toggles. It is never saved.
+
+### `r_list`
+
+`r_list` shows the active **Renderer** (its registry name) and the current **Display** mode, followed by shadows, the water-quality cap, and the view-distance and fog settings.
 
 ### View Distance and Fog
 
@@ -145,36 +186,38 @@ For example:
 
 ```text
 r_viewdistance 4096
-enablefog
+r_distancefog on
 ```
 
 sets a 4096-unit rendering horizon with distance fog enabled.
 
 ```text
 r_viewdistance 6000
-disablefog
+r_distancefog off
 ```
 
 sets a 6000-unit rendering horizon while leaving fog disabled. The far-plane boundary will therefore remain visible.
 
-`disablefog` and `enablefog` explicitly set the fog state rather than toggling it, making them safe to invoke repeatedly through bindings or the I/O system.
+`r_distancefog on` and `r_distancefog off` explicitly set the fog state rather than toggling it, making them safe to invoke repeatedly through bindings or the I/O system.
 
 ## Rendering aliases
 
 The following shorter aliases are provided:
 
-| Alias           | Equivalent        |
-| --------------- | ----------------- |
-| `wireframe`     | `r_wireframe`     |
-| `shadows`       | `r_shadows`       |
-| `fog`           | `r_fog`           |
-| `nofog`         | `disablefog`      |
-| `water`         | `r_water`         |
-| `glass`         | `r_glass`         |
-| `lighting`      | `r_lighting`      |
-| `deferred`      | `r_deferred`      |
-| `vsync`         | `r_vsync`         |
-| `reloadshaders` | `r_reloadshaders` |
+| Alias                                                                  | Equivalent       |
+| ---------------------------------------------------------------------- | ---------------- |
+| `wireframe`                                                            | `r_wireframe`    |
+| `shadows`                                                              | `r_shadows`      |
+| `waterquality`                                                         | `r_waterquality` |
+| `vsync`                                                                | `r_vsync`        |
+| `viewdistance`, `culldistance`, `cullfogdist`, `cullfogdistance`, `farplane`, `r_culldistance`, `r_cullfogdist`, `r_cullfogdistance` | `r_viewdistance` |
+| `distancefog`                                                          | `r_distancefog`  |
+| `fogdistance`, `fogdist`                                               | `r_fogdistance`  |
+| `fogstart`                                                             | `r_fogstart`     |
+| `fogend`                                                               | `r_fogend`       |
+| `fogdensity`                                                           | `r_fogdensity`   |
+| `fogcolor`, `fogcolour`, `r_fogcolour`                                 | `r_fogcolor`     |
+| `r_ambient`                                                            | `ambient`        |
 
 ## Debugging
 
