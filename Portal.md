@@ -6,6 +6,8 @@ Portals act as windows which the player can step through. Use this to make endle
 
 > Renderer intensive, use sparingly
 
+> In the editor a portal never displays a sprite: its aperture wireframe shows where it is and how big it is.
+
 > ### Demonstrated in `maps/Portal_Test.json`
 
 
