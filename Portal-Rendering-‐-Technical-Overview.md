@@ -46,6 +46,12 @@ A portal can therefore connect arbitrary surfaces and orientations within the sa
 
 ---
 
+## In the Editor
+
+Portals never display an editor sprite (there is no `portal.png`). The editor shows a portal by its **aperture wireframe**, drawn directly from the portal's EntityTable row.
+
+---
+
 ## Stencil Aperture
 
 Portal visibility begins by defining the portal's screen-space aperture.
@@ -473,12 +479,17 @@ The portal system spans several engine and editor subsystems.
 Primary implementation areas include:
 
 * `editor/things.py` — `Portal` entity definition
-* `engine/renderer_core.py` — portal rendering state, limits and portal-specific resources
-* `engine/renderer_F.py` — portal view rendering and transformed scene passes
+* `engine/entity_table.py` — dense portal state (topology, aperture, active/fade, colour, rim)
+* `engine/renderer/core/visibility.py` — portal camera maths: virtual views, oblique clipping, apertures
+* `engine/renderer/core/overlays.py` — the portal aperture wireframe the editor shows
+* `engine/renderer/forward/portals.py` — `ForwardRenderer`'s stencil portals: limits, aperture masks, recursion, the portal virtual scene and its GL resources
 * `engine/shaders.py` — portal shader resources
+* `engine/portal_transform.py` — the portal frame/link transform shared by rendering and gameplay
 * `editor/io_system.py` — portal-related I/O registration
 * `editor/io_handlers.py` — portal activation and I/O handling
-* `engine/logic_thread.py` — runtime portal traversal
+* `engine/logic_thread.py` / `engine/logic_portals.py` — runtime portal traversal
+
+Portal rendering as described here is the built-in `ForwardRenderer`'s technique. Since Fio 3.0 renderers are swappable (see the [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview)); the camera maths in `core` is available to any renderer, but how portals are composited is each renderer's choice.
 
 The system therefore spans:
 
