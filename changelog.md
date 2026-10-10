@@ -1,3 +1,74 @@
+## 3.0.0.1010
+
+Fio 3.0 is a substantial engine and editor revision, not just a feature update. It preserves Fio's live-world workflow and dense numerical execution model while restructuring runtime ownership, establishing a renderer plugin boundary, adding gameplay and authoring systems, tightening input validation, and expanding automated coverage.
+Major changes
+Engine architecture and runtime
+- Split the monolithic logic loop into owned runtimes. Responsibilities such as player control, combat, collision, movers, portals, parenting, rendering, session lifecycle and world logic now live in separate runtime modules. LogicThread coordinates them instead of owning all those systems directly.
+- Extend the dense data-oriented core. Add Effect and Projectile stores and supporting structure-of-arrays utilities. Existing dense tables and published render state remain central to the execution path.
+- Unify world gravity. Player, monsters, dropped props and physics bodies read the live physics world's gravity rather than maintaining conflicting per-system values.
+- Add runtime cutscenes. JSON-authored sequences run through a LogicCamera and support camera keyframes, temporary actors, timed I/O events and editor preview.
+- Add map and save validation. Malformed input is rejected with field-specific feedback before it can leave the runtime in an invalid state.
+Renderer architecture
+- Replace the old renderer-core module layout with engine.renderer. The package separates common renderer facilities from the forward renderer and exposes a named renderer protocol/registry as the plugin boundary.
+- Support live renderer switching in the editor and Play mode. r_renderer lists registered renderers and selects one by name; a renderer that fails to start leaves the current renderer running.
+- Include a deferred-renderer example under docs/examples/deferred_renderer/ and document renderer development.
+- Expand display modes. Points mode draws a distance-coloured point-cloud view; Overlay combines textured surfaces with brush-triangle edges; Wireframe draws true brush edges. The r_wireframe command is tied to the Display control.
+- Add renderer-independent diagnostics. Debug Tables identifies the active renderer, can display renderer-published details and shadow-map draw counts, and exposes selected-object table rows.
+- Improve rendering correctness and resource lifetime. Fix terrain shader compilation and repeated compilation attempts, terrain paint/height texture binding, portal fade opacity, Solid Lit/Wireframe behaviour, and GPU-resource cleanup when renderers are replaced.
+Gameplay, physics and items
+- Move player movement toward Quake II rules: walk at 200 units/s, sprint at 300, crouch at 100, Quake II-style acceleration and friction, air control, slope limits, crouch clearance and step handling. Gravity is unified across the simulation.
+- Add sprint (hold Shift) and a revised jump impulse. Jump height is intentionally lower than in 2.5.10.
+- Introduce data-driven item definitions. gun1, gun2, custom1 and custom2 are item definitions. The new Custom Items editor can define hitscan, projectile or melee weapons with configurable damage, range, cooldown, pellets, ammunition, sound, noise and sprites; it can also define health, ammo, armour, key and weapon pickups.
+- Add weapon slots 1–4, HUD weapon feedback and weapon/ammunition carry-over through LevelChanger transitions.
+- Add armour pickups and damage absorption before health is reduced.
+- Add HUD styles and controls for opacity and damage fade, including hudstyle, hudopacity, hudfade and the hudtext alias.
+- Improve spawn and level-transition authoring. PlayerStarts can be explicitly Primary; LevelChangers can name a destination PlayerStart in the target map. Missing destinations and missing target-map starts produce authoring/runtime feedback instead of silently spawning somewhere else.
+- Make generated-level transitions reusable. A LevelChanger can generate another level with the same generator settings and a fresh seed.
+- Add a pause menu opened with Esc in Play, with Resume, Save/Load Game, audio and display options, plugin-provided entries and Exit. Save games use version 3; version 2 saves remain loadable.
+Editor and authoring workflow
+- Add Visgroups & Cordon in a dedicated window: create and manage named groups, show/hide members, and limit the visible/editable area to a box. These authoring filters do not change Play simulation.
+- Add editor view filters for brushes, movers, triggers, terrain, water, glass, fog, lights, path nodes, monsters, props, effects, portals, logic entities, speakers, PlayerStarts and other entity types. Filtering is applied consistently to 3D/2D views, picking and I/O lines.
+- Add a Custom Items editor and improve property editing, item synchronisation and selection overlays.
+- Expand the Asset Browser with an Audio tab for assets/sounds and assets/music, speaker assignment, animated GIF texture support and texture type/dimension information on hover.
+- Add a large-level load indicator that remains animated while the editor is occupied parsing/building a level and is terminated with the editor.
+- Improve terrain tools with persistent axis-aligned-box CSG subtraction, texture stamping and related authoring fixes.
+- Improve 2D interaction. Shift-click selects a brush; a plain click with the Brush tool starts drawing, matching the empty-space workflow. The Q shortcut now cycles through the complete tool sequence.
+- Improve unsaved-change protection. Replacing a level through Recent Files, console commands or procedural generation prompts before discarding edits. A level change requested during Play saves the edited world where required by the restore-world setting.
+Audio, textures, models and packaging
+- Support animated GIF textures on brushes/faces in Play, with pause-aware animation and optional renderer animation hooks. Editor previews and asset-browser thumbnails remain safe to display.
+- Add music playback from assets/music, independently controlled from sound volume. Speakers are restricted to the supported sound/music asset folders.
+- Correct OBJ orientation and parsing. Detect Z-up models and orient them upright by default, with # fio:up=y / # fio:up=z overrides. Correct material-group index ranges and tolerate non-numeric OBJ/MTL coordinates as zero.
+- Fix GLB loading with NumPy 2, including indexed models, and decode accessors, interleaved vertices and triangle lists in bulk. The engineering audit reports a 200,000-vertex model parsing in about 13 ms versus about 490 ms before the bulk-decoding change.
+- Improve game-package export. Include cutscenes and assets required by actors they spawn; resolve package map transitions against the package's own map set. Package builds no longer accidentally depend on the developer's local maps/cutscenes.
+- Add a native Windows ARM64 build workflow and update the standalone/Android player's GLES shader handling and packaging support.
+Reliability, security and performance
+- Validate maps and save games when loading, and reject malformed files before they corrupt the live session.
+- Bound .fiopak extraction by the player's asset-size budget; reject manifests/maps over 64 MiB before inflation.
+- Restrict GLB external buffers to relative paths to regular files, cap model size, and discard primitives with invalid indices/offsets. Bound OBJ/MTL reads to regular files up to 256 MiB.
+- Write settings.ini atomically. Prevent map logic from invoking VSync settings writes and prevent the map fps toggle from mutating the settings file.
+- Fix Play lifecycle handling so a failed logic tick uses the normal Stop/restore path.
+- Fix GL resource cleanup across renderer swaps, map-replacement edge cases, notifications, console history, cutscene export, terrain bounds, portal fades and several editor/Qt object-lifetime issues.
+- Improve performance in measured hot paths, including shadow-sampler caching, empty mover groups, terrain chunk-uniform calculation and bulk GLB decoding.
+- Expand end-to-end testing across real editor/runtime paths: input-to-render state, edit/undo/save/reload, Play/Stop cycles, renderer hot-swapping and GL resource lifetime.
+- Update CI so the Qt/offscreen tier runs on pushes and the GL job requires the reference shader compiler instead of silently skipping that check. CI workflows default to a read-only GitHub token; only the release job needs repository write access.
+AUDIT_3.0.md records a same-interpreter, same-dependency comparison against 2.5.10. In the audit snapshot, the non-GL suite reached 4,327 passed, 0 failed, and the Mesa llvmpipe GL tier reached 161 passed. The audit notes that no physical GPU was available, so those GL results verify real contexts, shader compilation and draws under software rendering, not all hardware-driver behaviour. These are audit-snapshot figures, not a claim that this document has independently re-run CI for the current branch head.
+Breaking changes and upgrade notes
+- Python: CPython 3.14 or newer with the GIL enabled is required. Free-threaded Python is refused at startup; Python 3.10–3.12 is no longer the supported baseline.
+- Jumping: jump impulse changes from 355 to 270 units/s. Ledges previously reachable in the roughly 64–79 unit range may no longer be reachable.
+- Cosmetic weapons: cig is renamed custom1; custom2 is added. Update map pickups and asset references using the old name/path.
+- PathNodes: patrol_speed is no longer migrated to speed; author the speed key.
+- Settings: [Renderer] arm_mode is no longer read; use lowpower_mode.
+- Legacy pickups: pre-2.5.10 pickup entities load as preserved inert unknown entities. Re-author them as collectible Props.
+- Renderer plugins: the renderer API is now 1.6.0. Renderer implementations using the old 1.3–1.5 factory/forward-renderer interface are not compatible; there is no compatibility shim. Ordinary plugins that do not implement a renderer and do not depend on removed internals are less affected.
+- LogicThread internals: code that accessed moved LogicThread attributes directly must use the runtime that now owns that responsibility.
+- Console toggles: r_fog, r_water, r_glass, r_lighting, r_deferred and their unprefixed aliases are removed because they toggled attributes no renderer consumed.
+- Items and saves: weapon pickups now use collect_type: "item" and collect_item; legacy map fields are migrated on load. The old gun2_obtained runtime field and weapon constant tables are removed in favour of combat_runtime.weapons and item definitions. Version 2 saves still load; new saves use version 3.
+- OBJ orientation: Z-up models may now load upright automatically. Remove any map-authored X rotation that was only compensating for a Z-up export; use the model's fio:up comment to override detection.
+- 2D Brush tool: a plain click on a brush begins drawing rather than selecting it; use Shift-click to select.
+- Esc in Play: Esc opens the pause menu rather than leaving Play, except when the player is dead.
+
+---
+
 ## 2.5.10.110 (Milestone 10)
 
 * **Dense execution:** Major performance and architecture pass across the pipeline, making table updates change-driven rather than rescanning scene objects every frame. Journalled rows are refreshed in place, table references and visibility masks are retained between reconciliations, and unnecessary per-frame allocations and object walks were removed.
