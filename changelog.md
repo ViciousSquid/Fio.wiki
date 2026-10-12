@@ -1,8 +1,8 @@
 ## 3.0.0.1010
 
 Fio 3.0 is a substantial engine and editor revision, not just a feature update. It preserves Fio's live-world workflow and dense numerical execution model while restructuring runtime ownership, establishing a renderer plugin boundary, adding gameplay and authoring systems, tightening input validation, and expanding automated coverage.
-Major changes
-Engine architecture and runtime
+### Major changes
+**Engine architecture and runtime**
 - Split the monolithic logic loop into owned runtimes. Responsibilities such as player control, combat, collision, movers, portals, parenting, rendering, session lifecycle and world logic now live in separate runtime modules. LogicThread coordinates them instead of owning all those systems directly.
 - Extend the dense data-oriented core. Add Effect and Projectile stores and supporting structure-of-arrays utilities. Existing dense tables and published render state remain central to the execution path.
 - Unify world gravity. Player, monsters, dropped props and physics bodies read the live physics world's gravity rather than maintaining conflicting per-system values.
