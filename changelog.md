@@ -1,3 +1,13 @@
+## 3.0.0.1810
+
+* Fio Player for Android ([see here](https://github.com/ViciousSquid/Fio/tree/3.0.0.1810/player))
+
+* Further optimisation passes over `engine` and `editor` - aggressively removed unnecessary Python work
+
+* Terrain grass height can now be adjusted
+
+* Fio can read directly from [`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) archives in the `assets` folder
+
 ## 3.0.0.1010
 
 Fio 3.0 is a substantial engine and editor revision, not just a feature update. It preserves Fio's live-world workflow and dense numerical execution model while restructuring runtime ownership, establishing a renderer plugin boundary, adding gameplay and authoring systems, tightening input validation, and expanding automated coverage.
