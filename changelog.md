@@ -6,6 +6,8 @@
 
 * Terrain grass height can now be adjusted
 
+* NEW: Filters, Cordons and Visgroups
+
 * Fio can read directly from [`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) archives in the `assets` folder
 
 ## 3.0.0.1010
