@@ -10,6 +10,8 @@ Export standalone worlds as `.fiopak` files from desktop and play them on mobile
 
 * NEW: Filters, Cordons and Visgroups
 
+* NEW: View modes; Solid Lit, true-edge Wireframe, Points and Overlay
+
 * Fio can read directly from [`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) archives in the `assets` folder
 
 * Full releases for Windows X64 and ARM64, MacOS, Linux and Android (player only)
