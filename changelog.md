@@ -2,13 +2,17 @@
 
 * Fio Player for Android ([see here](https://github.com/ViciousSquid/Fio/tree/3.0.0.1810/player))
 
+Export standalone worlds as `.fiopak` files from desktop and play them on mobile (Tools > Export game package)
+
 * Further optimisation passes over `engine` and `editor` - aggressively removed unnecessary Python work
 
-* Terrain grass height can now be adjusted
+* Terrain grass height can be adjusted
 
 * NEW: Filters, Cordons and Visgroups
 
 * Fio can read directly from [`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) archives in the `assets` folder
+
+* Full releases for Windows X64 and ARM64, MacOS, Linux and Android (player only)
 
 ## 3.0.0.1010
 
