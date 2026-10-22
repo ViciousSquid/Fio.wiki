@@ -6,6 +6,8 @@ Export standalone worlds as `.fiopak` files from desktop and play them on mobile
 
 * Further optimisation passes over `engine` and `editor` - aggressively removed unnecessary Python work
 
+* Fixed MacOS mouse sensitivity issues
+
 * Terrain grass height can be adjusted
 
 * NEW: Filters, Cordons and Visgroups
