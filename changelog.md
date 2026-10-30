@@ -4,15 +4,15 @@
 
 * Toggle editor freelook with `Z`
 
-* BigWorld now extends into the editor
+* BigWorld now works in both `editor` and `play` modes
 
-* NEW: Fio UI font family with normalised font metrics intended to match across Windows and macOS.
+* NEW: Fio UI font family with normalised metrics intended to match across Windows and macOS.
 
 * NEW: `LightStream` handles lights spatially instead of reconsidering every light every frame.
 
 * Faster loading of large maps
 
-* Scene Hierarchy can collapse into an edge strip
+* Scene Hierarchy collapses into an edge strip
 
 * Asset Browser thumbnails have 3 size settings
 
