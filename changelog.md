@@ -1,3 +1,25 @@
+## 3.0.0.3010 (Milestone 12)
+
+* Toolbar defaults to the right and scales to available space
+
+* BigWorld now extends into the editor
+
+* NEW: Fio UI font family with normalised font metrics intended to match across Windows and macOS.
+
+* NEW: `LightStream` handles lights spatially instead of reconsidering every light every frame.
+
+* Faster loading of large maps
+
+* Scene Hierarchy can collapse into an edge strip
+
+* Asset Browser thumbnails have 3 size settings
+
+* Native build correctness fixes for Android Player
+
+* GitHub Actions workflow tests editor presentation on native Windows and macOS runners at different display scales
+
+---
+
 ## 3.0.0.1810 (Milestone 11)
 
 * Fio Player for Android ([see here](https://github.com/ViciousSquid/Fio/tree/3.0.0.1810/player))
