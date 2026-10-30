@@ -2,6 +2,8 @@
 
 * Toolbar defaults to the right and scales to available space
 
+* Toggle editor freelook with `Z`
+
 * BigWorld now extends into the editor
 
 * NEW: Fio UI font family with normalised font metrics intended to match across Windows and macOS.
