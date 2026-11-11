@@ -1,23 +1,16 @@
-During Play mode, press F9 or use the console command `ss` to toggle Split-screen mode
+> Applies to Fio 3.5.0.1111.
 
-> Example: Enter Play Mode, then F12 to enter Full-screen and then F9 to enter split-screen
+Split-screen puts a second local player in the running game. In Play, press **F9** or run the console command `ss` (Play only). Example: enter Play (F5), F12 for full screen, then F9.
 
+- Player 2 spawns 32 units beside the last Player Start, facing the same way (`QtGameView._toggle_splitscreen`), and is handed to the logic thread as `player_runtime.player2`. Toggling off removes them.
+- Player 2 is controlled with the cursor arrow keys or an attached gamepad (through pygame). With no gamepad the editor logs "No gamepad connected - using arrow keys for P2".
+- Turn sensitivity: Settings > Split-Screen, stored as `[Controls] p2_turn_sensitivity` (30-500 degrees/s).
 
-_Player 2 is controlled via the cursor arrow keys or an attached gamepad (via PyGame)_
+## Limits
 
-> Sensitivity is adjusted via File Menu > Settings > Split-Screen<br>
+- Collectables are shared.
+- Monsters target player 1 only.
+- The players do not see each other.
+- Damage indicators are drawn for player 1 only, over the whole view.
 
----------------------
-
-
-Current limitations:
-
-
-* Pickups are global
-* Monsters only target player 1
-* Players are invisible to each other
-* Work in progress (proof of concept)<br><br><br><br><br><br>
-
-
-
-_Thanks to StarlitWolf for suggesting this feature_
+_Thanks to StarlitWolf for suggesting this feature._

@@ -1,44 +1,45 @@
-Fio has four item slots, each with a stable id. The player selects a weapon they are carrying with the number keys **1–4** in Play.
+> Applies to Fio 3.5.0.1111.
 
-| Key | Id        | Ships as   | Behaviour                                   |
-| --- | --------- | ---------- | ------------------------------------------- |
-| 1   | `gun1`    | Pistol     | Hitscan, 25 damage, never runs out of ammo  |
-| 2   | `gun2`    | Shotgun    | Hitscan, 75 damage, 1 s cooldown, 8 shells on first pickup, 1 per shot |
-| 3   | `custom1` | Cigarette  | Held and shown, never fires                 |
-| 4   | `custom2` | Wine Glass | Held and shown, never fires                 |
+An **item** is something the player holds or collects. Fio has four stable item slots whose ids never change; maps refer to them (`Prop.collect_item`) and the loadout carries them. Module: `engine/items.py` (no GL, no Qt); editor: `editor/item_editor.py`.
 
-A number key only switches to a weapon the player has picked up; otherwise it does nothing. When it switches, the weapon's sprite shows briefly in the bottom-right corner; collected key icons move left to make room while it shows. The player keeps their weapons and ammunition through a LevelChanger.
+| Slot (key) | Id | Default definition |
+| --- | --- | --- |
+| 1 | `gun1` | Pistol -- hitscan, infinite ammo |
+| 2 | `gun2` | Shotgun -- hitscan, 1 s cooldown, uses ammo |
+| 3 | `custom1` | Cigarette -- held and shown, never fires |
+| 4 | `custom2` | Wine Glass -- held and shown, never fires |
 
-## Custom items
+`gun1` and `gun2` are built in. `custom1` and `custom2` can be redefined per map; their definitions are saved in the map's top-level `items`.
 
-**Tools → Custom Items…** configures `custom1` and `custom2` for the open map. The tabs are titled by slot and name, for example *Custom 1 — Cigarette*. Each slot can be:
+## Two forms
 
-* **a weapon**, with a mode (*None* holds it without firing; *Hitscan*; *Projectile*, fired into the same projectile system monsters use; *Melee*, a short hitscan that leaves no bullet mark), damage, range, cooldown, pellets and spread, ammunition given on first pickup, ammunition per shot (0 = infinite), sound, noise (how loudly monsters hear it), muzzle-flash sprite and projectile speed; or
-* **a pickup**, collected by walking over it or pressing Use, which gives health, ammo, armor, a key, or one of the four weapons, and can respawn.
+- **Authoring**: plain dicts (`DEFAULT_DEFINITIONS`), held by `ItemDefinitions` on the editor state and saved with the map.
+- **Runtime**: frozen `Item` objects compiled once by `compile_definition` and looked up through `ItemRegistry` (`combat_runtime.items.resolve(id)`). Nothing reads the authoring dicts during play. A definition that does not validate does not compile: its id resolves to `None`, the error is kept on the registry, and it never stands in for another item.
 
-Every slot has a name, a world sprite (the pickup in the level; 60×60 recommended), a HUD sprite (held in the player's view) with its position (right hand, centre, left hand) and height. *Reset to Default* restores the shipped definition. Applying is one undo step.
+## Schema
 
-A Prop gives an item with **Collect as: Item** and the item chosen by name. The Prop references the item by id, so it always shows and gives what the definition says; editing the definition updates every such Prop.
+`Item`: `id`, `name`, `kind` (`weapon` or `pickup`), `world_sprite`, `hud_sprite`, `hud_align` (`right`, `center`, `left`), `hud_height` (on a 600-pixel-tall view), and one of:
 
-There is one ammunition pool, shared by every weapon. Armor absorbs damage before health, from every source of damage, up to 100.
+| `WeaponSpec` field | Meaning |
+| --- | --- |
+| `mode` | `none` (held, never fires), `hitscan`, `projectile`, `melee` |
+| `damage` | Whole hit points |
+| `range`, `cooldown` | Reach; seconds between shots |
+| `pellets`, `spread` | Pellets per shot; cone half-angle in degrees |
+| `ammo` | Ammunition granted the first time it is picked up |
+| (ammo per shot) | Ammunition each shot spends; 0 never runs out |
 
-## In the map file
+| `PickupSpec` field | Meaning |
+| --- | --- |
+| `activation` | `walk_over` or `use` |
+| `effect` | `health`, `ammo`, `armor`, `weapon`, `key` |
+| `amount` | How much |
+| `item_id` | The weapon an `effect: weapon` pickup gives |
+| `key_name` | The key an `effect: key` pickup gives |
+| `respawns`, `respawn_time` | Whether and when it returns |
 
-Definitions that differ from the shipped ones are saved in the map's top-level `items` object, keyed by slot id. `gun1` and `gun2` cannot be redefined. A definition that does not validate is kept as written and reported, but its item does nothing in play: a Prop that gives it is not collected, and it never turns into another item. Props save `collect_type: "item"` and `collect_item: "<id>"`; maps written with the older `collect_type: "weapon"` / `collect_weapon` load as items.
+## Giving items
 
-```json
-"items": {
-  "custom1": {
-    "name": "Ember", "kind": "weapon",
-    "world_sprite": "assets/sprites/custom1.png",
-    "hud_sprite": "assets/sprites/custom1HUD.png",
-    "hud_align": "right", "hud_height": 200,
-    "weapon": {"mode": "projectile", "damage": 40, "ammo": 10,
-               "ammo_per_shot": 1, "projectile_speed": 600, "sound": "shoot2.wav"}
-  }
-}
-```
+A collectable [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) with `collect_type: "item"` and `collect_item: "<id>"` gives the item. `combat_runtime.weapons` is the set of weapons the player has; number keys 1-4 select by slot. All pellets of one hitscan shot trace the same instant of the world and their hits are applied afterwards.
 
-Settings left out take the defaults of an unarmed, display-only item, never another slot's values.
-
-The `.map` exporter writes `gun1` and `gun2` pickups as its historical Quake weapons, a custom pickup as the Quake item it gives, and anything without a Quake equivalent as `info_notnull`.
+Tests: `tests/e2e/test_custom_items.py`.

@@ -1,210 +1,239 @@
+> Applies to Fio 3.5.0.1111.
+
 <img width="45" height="45" alt="LogicRelay" title="LogicRelay" src="https://github.com/user-attachments/assets/5e794714-b5f9-4a05-a3a8-0af16e819a10" />
-
 <img width="45" height="45" alt="LogicGate" title="LogicGate" src="https://github.com/user-attachments/assets/8ceb4c08-1524-4d53-95cc-5245ce3270df" />
-
-
-
 <img width="45" height="45" alt="LogicTimer" title="LogicTimer" src="https://github.com/user-attachments/assets/49fd7ffe-a11a-4edd-bc8e-d58bb1aa591d" />
-
-
-
 <img width="45" height="45" alt="LogicCommand" title="LogicCommand" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" />
 <img width="45" height="45" alt="LogicCamera" title="LogicCamera" src="https://github.com/user-attachments/assets/c1462757-f244-4df0-a6ab-fe2e1abf2b9b" />
 <img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" />
-<img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
+<img width="45" height="45" alt="LogicState" title="LogicState" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
 
----
+**Logic entities** are Things with no presence in the game world. They exist only as nodes in the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System): they receive inputs, hold a little state, and fire outputs. None of them is evaluated per frame except the timer's countdown; everything else happens because a connection delivered an input.
 
-**Logic entities** are invisible helper "things" that don't appear in the game world — they exist purely to build **map logic**. Instead of doing anything on their own, they are wired together with other entities through the [I/O (Input/Output) system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System): an **output** on one entity (for example a trigger brush's `OnTrigger`) is connected to an **input** on another (for example a door's `Open`).
+| Entity | Class (`editor/things.py`) | `type` in the map | Purpose | Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| LogicRelay | `LogicRelay` | `logic_relay` | Pass an event on, gated by enabled / fire-once | this page |
+| LogicGate | `LogicGate` | `logic_gate` | Combine several signals with AND / OR / XOR / NAND / NOR | this page |
+| LogicTimer | `LogicTimer` | `logic_timer` | Fire after an interval, once or repeatedly | [LogicTimer](https://github.com/ViciousSquid/Fio/wiki/LogicTimer) |
+| LogicCommand | `LogicCommand` | `logic_command` | Run a console command | [LogicCommand](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) |
+| LogicState | `LogicState` | `logic_state` | Typed, persistent key/value state | [LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState) |
+| LogicCamera | `LogicCamera` | `logic_camera` | Cinematic camera along PathNodes, or a JSON cutscene | [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera), [Cutscenes](https://github.com/ViciousSquid/Fio/wiki/Cutscenes) |
+| LogicSpawner | `LogicSpawner` | `logic_spawner` | Create entities at runtime | [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) |
 
-Logic entities sit *between* those endpoints and shape the signal — delaying it, gating it on a condition, repeating it, storing a value, or running a command — so you can build behaviour without writing any code.
+## Placing and wiring
 
-Add them by **right-clicking in the 2D view** and choosing from the **Logic** submenu, then wire them up visually in the [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) (**Ctrl+L**).
+Right-click an empty spot in a 2D view (`editor/view_2d.py`):
 
-Every connection you make in the graph has three parts, edited in the [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor):
+* **Logic Entities** submenu — *LogicRelay*, *LogicTimer*, *LogicGate*, *LogicCommand*, *State Store* (a LogicState).
+* **Nodes** submenu — *_Camera* (a LogicCamera) and *PathNode*.
+* **Spawner** is in the top level of the menu.
 
-* **Name** — the target entity the signal is sent to
-* **Type** — which input (or output) fires
-* **Value** — an optional parameter passed with the signal (and an optional time delay)
+Wire them from the Property editor's **I/O** tab, the [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) (`Ctrl+L`), the Logic Wizard (`Ctrl+Shift+W`) or `Ctrl+K` linking. A connection has an output, a target (name and UUID), an input, a parameter, a delay and a fire-once flag — see [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System).
+
+All Things share these keys: `name`, `id` (UUID), `type`, `io_enabled` (default `true`; when `false` the entity sends and receives nothing). Logic entities also honour the generic inputs `Hide`, `Show`, `ToggleVisibility`, `Kill`, `SetTint` and `ClearTint`, which only set flags on them.
+
+Handlers for every input below are in `editor/io_handlers.py: register_all_input_handlers` and run on the logic thread.
 
 ------------------------------------------------
 
 ## <img width="45" height="45" alt="LogicRelay" title="LogicRelay" src="https://github.com/user-attachments/assets/5e794714-b5f9-4a05-a3a8-0af16e819a10" /> LogicRelay
 
-A simple pass-through switch. When its `Trigger` input fires, it fires its own `OnTrigger` output — but only while it is **enabled**. This lets you turn a whole chain of logic on or off from one place, or fan a single trigger out to many targets from one reusable node.
+Fires `OnTrigger` whenever its `Trigger` input is called, unless it is disabled or has already fired as a one-shot. Use it to fan one event out to many targets, to switch a whole chain on and off from one place, or to add a named hop that `CancelPending` can cancel.
 
-* Set `Fire Once` so the relay fires a single time and then stops.
-* `Enable` / `Disable` / `Toggle` gate whether incoming triggers pass through.
-* `CancelPending` clears any delayed triggers that haven't fired yet.
+| Property | Type | Default | Meaning |
+| :--- | :--- | :--- | :--- |
+| `disabled` | bool | `false` | A disabled relay drops `Trigger` |
+| `fire_once` | bool | `false` | The first `Trigger` passes; later ones are dropped until `Reset` |
 
-| Input | Description |
-| :--- | :--- |
-| `Trigger` | Fire the `OnTrigger` output (if enabled) |
-| `Enable` | Enable this relay |
-| `Disable` | Disable this relay |
-| `Toggle` | Toggle enabled state |
-| `CancelPending` | Cancel any pending (delayed) triggers |
+| Input | Parameter | Effect |
+| :--- | :--- | :--- |
+| `Trigger` | any (optional) | If enabled and not latched, fires `OnTrigger`, forwarding the parameter as the output's value |
+| `Enable` | — | `disabled = false` |
+| `Disable` | — | `disabled = true` |
+| `Toggle` | — | Flips `disabled` |
+| `Reset` | — | Clears the fire-once latch |
+| `CancelPending` | — | Removes every queued delayed event whose source name equals this relay's name |
 
-| Output | Description |
-| :--- | :--- |
-| `OnTrigger` | Fired when the relay is triggered |
+| Output | Payload | Fired when |
+| :--- | :--- | :--- |
+| `OnTrigger` | the `Trigger` parameter, if any | `Trigger` passes |
+
+Notes:
+
+* The relay is transparent to parameters: a value arriving on `Trigger` is passed through to connections on `OnTrigger` whose own parameter is blank.
+* The fire-once latch is the property `_relay_fired`. It is separate from a *connection's* `fire_once` flag, and unlike that flag it is **not** cleared when Play starts: a one-shot relay that has fired stays latched until it receives `Reset` (and the key is written to the map if the level is saved in that state).
+* `CancelPending` matches by source **name**, so it also cancels events queued by another entity that shares the relay's name. It has no effect when it is itself delivered through a delayed connection (see *Known limitations* on the I/O page).
+
+```json
+{"type": "logic_relay", "pos": [0, 0, 0],
+ "properties": {"name": "Relay_1", "id": "…", "type": "logic_relay",
+                "io_enabled": true, "disabled": false, "fire_once": false},
+ "io_connections": []}
+```
 
 ------------------------------------------------
 
-##  <img width="45" height="45" alt="LogicGate" title="LogicGate" src="https://github.com/user-attachments/assets/8ceb4c08-1524-4d53-95cc-5245ce3270df" /> LogicGate
+## <img width="45" height="45" alt="LogicGate" title="LogicGate" src="https://github.com/user-attachments/assets/8ceb4c08-1524-4d53-95cc-5245ce3270df" /> LogicGate
 
-A multi-input boolean gate. It remembers the on/off state of each source that feeds its `Trigger` input and fires `OnTrigger` only when the combination satisfies the chosen **logic type**.
+Holds a **set of asserted input signals** and, every time a signal changes, tests that set against its logic type and fires `OnTrigger` (condition met) or `OnFalse` (not met).
 
-* `Logic Type` — one of `AND`, `OR`, `XOR`, `NAND`, `NOR`.
-* `Initial State` — the gate's starting output state (`on` / `off`).
-* Use it to require several conditions at once (e.g. *two* switches held down → open a door with an `AND` gate), or to branch behaviour.
+| Property | Type | Default | Meaning |
+| :--- | :--- | :--- | :--- |
+| `logic_type` | string | `AND` | `AND`, `OR`, `XOR`, `NAND` or `NOR` (case-insensitive) |
+| `initial_state` | string | `off` | Stored and shown in the editor; not read by the runtime |
+| `disabled` | bool | absent (`false`) | Set by `Enable` / `Disable` / `Toggle` |
 
-| Input | Description |
+The 2D icon follows the type (`assets/sprites/logic_<type>.png`).
+
+**Signals.** Each signal has a name: the input's parameter, or — when the parameter is blank — the UUID of the entity that fired the connection (`IOManager.current_source_id()`), or `anonymous` when there is none (for example `ent_fire` from the console). Two sources wired without parameters are therefore two distinct signals.
+
+**Expected count.** `expected = max(1, N)` where `N` is the number of connections in the scene that call this gate's `Trigger` input (addressed by UUID or by name; counted from the cached reverse index, `io_system.count_incoming_connections`). Connections to `ClearInput`, `ToggleInput`, `Reset` and the rest are not counted.
+
+| `logic_type` | `OnTrigger` when (`active` = number of asserted signals) |
 | :--- | :--- |
-| `Trigger` | Send an input signal into the gate |
-| `Reset` | Reset all remembered input states |
-| `Enable` | Enable the gate |
-| `Disable` | Disable the gate |
+| `AND` | `active >= expected` |
+| `OR` | `active > 0` |
+| `XOR` | `active == 1` |
+| `NAND` | `active < expected` |
+| `NOR` | `active == 0` |
 
-| Output | Description |
+Any other value is treated as `OR` and logs an error. The editor's *Logic Type* combo also lists `NOT` and `XNOR`; neither is implemented, so both behave as `OR`.
+
+| Input | Parameter | Effect |
+| :--- | :--- | :--- |
+| `Trigger` | signal name (optional) | Asserts the signal (idempotent), then evaluates |
+| `ClearInput` | signal name (optional) | De-asserts the signal, then evaluates |
+| `ToggleInput` | signal name (optional) | Flips the signal, then evaluates |
+| `Evaluate` | — | Re-tests without changing any signal |
+| `Reset` | — | De-asserts every signal. Does not evaluate and fires nothing |
+| `Enable` / `Disable` / `Toggle` | — | Clear / set / flip `disabled` |
+
+| Output | Fired when |
 | :--- | :--- |
-| `OnTrigger` | Fired when the gate condition is met |
+| `OnTrigger` | An evaluation finds the condition met |
+| `OnFalse` | An evaluation finds it not met |
+
+Notes:
+
+* Evaluation happens on **every** `Trigger`, `ClearInput`, `ToggleInput` and `Evaluate`, so an `OR` gate fires `OnTrigger` each time any source triggers it, and an `AND` gate fires `OnFalse` for each signal that arrives before the last one. Put a fire-once connection or a fire-once LogicRelay after the gate when the result must act once.
+* A disabled gate ignores `Trigger`, `ClearInput`, `ToggleInput` and `Evaluate` (signals are not recorded). `Reset` works regardless.
+* If two `Trigger` connections send the **same** explicit signal name, they assert one signal but count as two expected inputs, so an `AND` gate cannot close.
+* Signal sets are kept in `IOManager.gate_inputs`, keyed by the gate's UUID. They are session state: cleared when Play starts and stops, and not written to maps or save games.
+* Worked example: the Logic Wizard's *Puzzle Door (Multi-Switch)* and *Arena Battle* scenarios wire triggers or monster deaths into an `AND` gate that opens a door.
+
+```json
+{"type": "logic_gate", "pos": [0, 0, 0],
+ "properties": {"name": "Gate_1", "id": "…", "type": "logic_gate",
+                "io_enabled": true, "logic_type": "AND", "initial_state": "off"},
+ "io_connections": [
+   {"output": "OnTrigger", "target": "BossDoor", "input": "Open",
+    "parameter": "", "delay": 0.0, "fire_once": true, "target_id": "…"}]}
+```
 
 ------------------------------------------------
 
 ## <img width="45" height="45" alt="LogicTimer" title="LogicTimer" src="https://github.com/user-attachments/assets/49fd7ffe-a11a-4edd-bc8e-d58bb1aa591d" /> LogicTimer
 
-A countdown / interval timer that fires `OnTimer` after a set duration — once, or repeatedly. Ideal for delayed actions or things that happen on a beat (spawning waves, flashing lights, timed sequences).
+Counts down `interval` seconds and fires `OnTimer`, repeating unless `one_shot` is set. Full reference: **[LogicTimer](https://github.com/ViciousSquid/Fio/wiki/LogicTimer)**.
 
-> Full details: **[LogicTimer](https://github.com/ViciousSquid/Fio/wiki/LogicTimer)**
-
-* `Interval` — time in seconds before it fires.
-* `Start On` — start the timer automatically at level load.
-* `FireTimer` fires it immediately; `ResetTimer` restarts the countdown.
-
-| Input | Description |
+| | |
 | :--- | :--- |
-| `Enable` | Start the timer |
-| `Disable` | Stop the timer |
-| `Toggle` | Toggle the timer on/off |
-| `FireTimer` | Fire immediately |
-| `SetTime` | Set the interval in seconds [float] |
-| `ResetTimer` | Reset to the initial time |
-
-| Output | Description |
-| :--- | :--- |
-| `OnTimer` | Fired each time the interval elapses |
+| Properties | `interval` (1.0), `timer_enabled` (false), `start_on` (false), `one_shot` (false) |
+| Inputs | `Enable`, `Start`, `Disable`, `Stop`, `Toggle`, `FireTimer`, `SetTime`, `ResetTimer` |
+| Outputs | `OnTimer`, `OnFinished` |
 
 ------------------------------------------------
 
 ## <img width="45" height="45" alt="LogicCommand" title="LogicCommand" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" /> LogicCommand
 
-Runs a [debug-console command](https://github.com/ViciousSquid/Fio/wiki/Console-commands) when triggered, letting map logic drive anything the console can do (`cam 2`, `wireframe`, `ent_fire`, spawning, and more).
+Queues a [console command](https://github.com/ViciousSquid/Fio/wiki/Console-commands) for the UI thread. Full reference: **[LogicCommand](https://github.com/ViciousSquid/Fio/wiki/LogicCommand)**.
 
-> Full details: **[LogicConsoleCommand](https://github.com/ViciousSquid/Fio/wiki/LogicConsoleCommand)**
-
-* `Command` — the command line to run when no parameter is supplied (default `cam`).
-* The connection's **Value** parameter overrides the `Command` property.
-* The command is queued and executed on the main UI thread, so it is safe to touch the renderer and editor state.
-
-| Input | Description |
+| | |
 | :--- | :--- |
-| `RunCommand` | Run a console command (param: the command line; blank uses `Command`) [string] |
-| `SetCommand` | Set the default command string [string] |
-| `Enable` | Allow this entity to run commands |
-| `Disable` | Prevent this entity from running commands |
+| Properties | `command` (`""`), `disabled` (false) |
+| Inputs | `RunCommand`, `Trigger`, `SetCommand`, `Enable`, `Disable` |
+| Outputs | `OnCommand` |
 
-| Output | Description |
+------------------------------------------------
+
+## <img width="45" height="45" alt="LogicState" title="LogicState" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" /> LogicState
+
+Typed key/value state shared by `store_name` across levels, with arithmetic, comparison and change events. Full reference: **[LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState)**.
+
+| | |
 | :--- | :--- |
-| `OnCommand` | Fired after a command is queued (param: the command line) [string] |
+| Properties | `store_name` (the entity name), `initial_data` (`{}`), optional `capacity` (25) |
+| Inputs | `SetValue`, `GetValue`, `ClearKey`, `ClearAll`, `CopyFrom`, `CopyValue`, `Increment`, `Decrement`, `Add`, `Subtract`, `Multiply`, `Divide`, `Min`, `Max`, `Clamp`, `Toggle`, `Compare`, `Exists`, `Missing`, `TestValue`, `SetObjectValue`, `GetObjectValue`, `ClearObjectState` |
+| Outputs | `OnValueSet`, `OnValueChanged`, `OnValueRead`, `OnValueCleared`, `OnKeyCleared`, `OnStoreFull`, `OnKeyNotFound`, `OnTrue`, `OnFalse`, `OnCompareTrue`, `OnCompareFalse` |
 
 ------------------------------------------------
 
 ## <img width="45" height="45" alt="LogicCamera" title="LogicCamera" src="https://github.com/user-attachments/assets/c1462757-f244-4df0-a6ab-fe2e1abf2b9b" /> LogicCamera
 
-A cinematic camera that takes control away from the player and glides along a chain of [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) — used for cutscenes and scripted reveals. Control returns to the player when the sequence stops.
+Takes the view away from the player and either plays an authored JSON cutscene (`cutscene_file`, which takes precedence) or glides along a chain of [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) starting at `path_target`. Player input is consumed while it is active. Full reference: **[Camera](https://github.com/ViciousSquid/Fio/wiki/Camera)** and **[Cutscenes](https://github.com/ViciousSquid/Fio/wiki/Cutscenes)**; `maps/_SHOWCASE.json` contains one.
 
-> Full details: **[Camera](https://github.com/ViciousSquid/Fio/wiki/Camera)** &nbsp;·&nbsp; Demonstrated in `maps/Maze.json`
+| Property | Type | Default | Meaning |
+| :--- | :--- | :--- | :--- |
+| `cutscene_file` | string | `""` | Cutscene JSON to play; when set, PathNode playback is not used |
+| `path_target` | string | `""` | Name of the first PathNode of the chain |
+| `speed` | float | `200.0` | World units per second along the chain |
+| `fov_override` | float | `0.0` | Field of view during the sequence; `0` keeps the player's |
+| `look_ahead` | bool | `true` | Look at the next node (`true`) or along the path direction (`false`) |
+| `lookat_return_time` | float | `5.0` | Seconds a `LookAt` focus is held before the path facing resumes; `0` holds it indefinitely |
 
-* `Path Target` — the first PathNode of the chain to follow.
-* `Speed` — travel speed in world units per second.
-* `FOV Override` — optional field-of-view during the shot.
-* `Look Ahead` — aim at the next node (`true`) or follow the path tangent (`false`).
+| Input | Parameter | Effect |
+| :--- | :--- | :--- |
+| `Start` | — | Begins the sequence (replacing any JSON cutscene already playing). Aborts with a log line if `path_target` is not a PathNode |
+| `Stop` | — | Ends the sequence and returns the view to the player; `OnFinished` is not fired |
+| `Pause` / `Resume` | — | Freeze / continue the active sequence |
+| `SetSpeed` | float, minimum 1 | Overrides the travel speed of the active sequence |
+| `LookAt` | entity name or UUID | Faces that entity; ignored unless this camera is the active one |
 
-| Input | Description |
+| Output | Fired when |
 | :--- | :--- |
-| `Start` | Begin the cinematic sequence |
-| `Stop` | Abort and return the camera to the player |
-| `Pause` | Freeze the camera at its current position |
-| `Resume` | Continue a paused sequence |
-| `SetSpeed` | Override travel speed [float] |
-
-| Output | Description |
-| :--- | :--- |
-| `OnStart` | Fired when the sequence begins |
-| `OnReachNode` | Fired each time the camera arrives at a PathNode |
-| `OnFinished` | Fired when the camera reaches the last node |
+| `OnStart` | The sequence begins |
+| `OnReachNode` | The camera arrives at a PathNode (the node itself fires `OnCameraArrived`) |
+| `OnFinished` | The sequence reaches its end |
 
 ------------------------------------------------
 
 ## <img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" /> LogicSpawner
 
-Creates a new entity at a [PathNode's](https://github.com/ViciousSquid/Fio/wiki/PathNodes) position when triggered — monsters, pickups, even another spawner. Great for waves, ambushes and dynamically populated rooms.
+Creates a new entity each time `Spawn` is called. Full reference: **[Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner)**; demonstrated in `maps/Spawner_Test.json`.
 
-> Full details: **[Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner)** &nbsp;·&nbsp; Demonstrated in `maps/Spawner_Test.json`
+| Property | Type | Default | Meaning |
+| :--- | :--- | :--- | :--- |
+| `spawn_type` | string | `Monster` | A key of `editor.things.ENTITY_TYPES` (matched case-insensitively as a fallback) |
+| `target_node` | string | `""` | PathNode whose position is used; if blank or not found the spawner's own position is used |
+| `max_spawn` | int | `0` | Total spawns allowed; `0` is unlimited |
+| `spawn_properties` | object | `{}` | Properties given to each spawned entity. For `Monster`, `"random": true` picks a random monster type and variant |
+| `disabled` | bool | absent (`false`) | Set by `Enable` / `Disable`; a disabled spawner ignores `Spawn` |
 
-* `Spawn Type` — which entity type to create (default `Monster`).
-* `Target Node` — the PathNode used as the spawn point.
-* `Max Spawn` — cap on total spawns (`0` = unlimited).
-* `Spawn Properties` — extra properties merged into each spawned entity.
+| Input | Parameter | Effect |
+| :--- | :--- | :--- |
+| `Spawn` | — | Spawns one entity, appends it to the world and rebuilds the entity caches |
+| `Enable` / `Disable` | — | Clear / set `disabled` |
+| `SetTargetNode` | PathNode name | Sets `target_node` (blank ignored) |
 
-| Input | Description |
+| Output | Fired when |
 | :--- | :--- |
-| `Spawn` | Spawn one entity at the target PathNode |
-| `Enable` | Allow spawning |
-| `Disable` | Prevent spawning |
-| `SetTargetNode` | Change the spawn location to a different PathNode [string] |
+| `OnSpawn` | An entity was spawned |
+| `OnMaxReached` | `Spawn` was called with the `max_spawn` limit already reached |
 
-| Output | Description |
-| :--- | :--- |
-| `OnSpawn` | Fired each time an entity is spawned |
-| `OnMaxReached` | Fired when the `Max Spawn` limit is hit |
+The running count is the property `_spawn_count`. It is not reset when Play starts and is saved with the map.
 
 ------------------------------------------------
 
-## <img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" /> LogicKeyValueStore
+## Developer notes
 
-A small global store (up to 25 key/value pairs) that **survives level changes**, so events in one map can affect another — quest flags, puzzle state, counters, and simple inventories.
-
-> Full details: **[LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore)**
-
-* Give stores in different levels the **same** `store_name` and they share the same data automatically.
-* `SetValue` writes, `GetValue` reads, and `TestValue` compares-and-branches via `OnCompareTrue` / `OnCompareFalse`.
-* `Increment` / `Decrement` treat values as numbers; `ClearKey` / `ClearAll` reset them.
-
-| Input | Description |
-| :--- | :--- |
-| `SetValue` | Store a `key=value` pair |
-| `GetValue` | Read a key and fire `OnValueRead` with the value |
-| `TestValue` | Compare a stored key and fire `OnCompareTrue` / `OnCompareFalse` |
-| `ClearKey` | Remove a single key |
-| `ClearAll` | Remove all keys |
-| `Increment` / `Decrement` | Adjust a numeric value up or down |
-
-| Output | Description |
-| :--- | :--- |
-| `OnValueSet` | Fired when a key is set or modified |
-| `OnValueRead` | Fired by `GetValue` with the value |
-| `OnCompareTrue` / `OnCompareFalse` | Result of a `TestValue` comparison |
-| `OnKeyNotFound` / `OnStoreFull` | Error signals |
-
-*(See the dedicated page for the full input/output list and cross-level persistence details.)*
-
-------------------------------------------------
+* **Declarations** are in `editor/io_system.py: register_default_io`; **handlers** in `editor/io_handlers.py`. `io_system.audit_io_coverage` reconciles the two and `tests/io/test_io_contract.py` asserts on it.
+* Enabled state for relays, gates, spawners and commands is the shared `disabled` flag, written through `engine.spatial.set_authored_flag` so it survives Big World parking.
+* Session-only state: gate signals (`IOManager.gate_inputs`), timer countdowns (`LogicTiming.timer_states`), the camera sequence (`cutscene_runtime.state`).
+* Tests: `tests/logic/test_logic_primitives.py` (relay, gate, timer), `tests/logic/test_logic_composition.py`, `tests/logic/test_logic_camera.py`, `tests/logic/test_cutscene_io.py`, `tests/logic/test_logic_state.py`, `tests/persistence/test_logic_round_trip.py`.
 
 ## Related
 
-* [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) — how inputs, outputs, parameters and delays work
-* [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) — the visual wiring editor (**Ctrl+L**)
-* [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) — waypoints used by the LogicCamera and LogicSpawner
-* [Console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands) — everything the LogicCommand entity can run
+* [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) — connections, dispatch order, parameters and delays
+* [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) — the visual wiring editor
+* [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) — waypoints used by LogicCamera and LogicSpawner
+* [Console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands) — what LogicCommand can run

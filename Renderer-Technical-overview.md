@@ -1,1408 +1,774 @@
+> Applies to Fio 3.5.0.1111.
+
 # Renderer Technical Overview
 
-Fio's built-in renderer, `ForwardRenderer`, is a forward OpenGL 3.3 Core renderer designed for low-power hardware, with Snapdragon 8cx Gen 3 / Adreno-class hardware as a development and validation target.
+Fio draws through a replaceable renderer. The package `engine.renderer` defines the contract (`Renderer`, a `typing.Protocol`), a name -> factory registry, optional shared infrastructure (`engine.renderer.core.RendererCore`) and the built-in implementation, `engine.renderer.forward.ForwardRenderer`, registered as `"Forward"`. `ForwardRenderer` is a forward OpenGL 3.3 core renderer that consumes two dense NumPy projections of the world — `RenderTable` (brushes) and `EntityTable` (entities) — published by the logic thread, and submits them as instanced runs.
 
-> **Fio 3.0 / plugin API 1.6 is a major architectural shift from 1.5.** The renderer is no longer one fixed implementation (`engine/renderer_core.py` + `Renderer_F`). It is a **plugin boundary**: the `engine/renderer` package defines a `Renderer` protocol, a registry of named renderers, optional shared infrastructure (`core`) and the built-in `ForwardRenderer` (`forward`). The host draws through whichever renderer is active and can swap it live (`r_renderer`). Renderer implementations written for API 1.3–1.5 are not compatible (there is no shim); plugins that do not use the renderer contract load and run unchanged.
->
-> To write your own renderer, see the **[Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide)**.
+This page describes how a frame is produced, published and drawn, and everything `ForwardRenderer` does with it. To write or replace a renderer see the [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide). Related pages: [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable), [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable), [Cell Occlusion Culling](https://github.com/ViciousSquid/Fio/wiki/Cell-Occlusion-Culling), [Portal Rendering - Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-‐-Technical-Overview), [Split-Screen](https://github.com/ViciousSquid/Fio/wiki/Split‐Screen), [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain), [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables), [Console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands).
 
-The renderer deliberately separates two concerns:
-
-- **Authoring and world authority:** flexible, object-oriented Python world state.
-- **Execution state:** persistent dense numerical projections used for visibility, classification, sorting, batching, simulation hand-off and GPU submission.
-
-The renderer does not treat the authored Python object graph as its primary frame-time execution representation.
-
-The defining boundary is:
-
-```
-authoritative world
-      │
-      ▼
-object-oriented world state
-      │
-      ├── RenderTable
-      └── EntityTable
-              │
-              ▼
-      dense numerical execution state
-              │
-        ┌─────┴─────┐
-        ▼           ▼
-   visibility   classification
-        │           │
-        └─────┬─────┘
-              ▼
-        render keys / runs
-              │
-              ▼
-      packed instance payloads
-              │
-              ▼
-        OpenGL 3.3 Core
+```text
+EditorState ─► LogicThread ─► RenderTable / EntityTable ─► engine.renderer (contract) ─► active renderer ─► OpenGL
+ (authored)    (logic thread)   (RenderState, double-buffered)      ▲
+                                                                    └─ QtGameView (host, GUI thread)
 ```
 
-This is the defining characteristic of the current renderer.
+`engine/renderer_core.py` and `Renderer_F` no longer exist; nothing outside `engine/renderer/` imports an implementation module.
 
-Since Fio 3.0 the path from the tables to OpenGL runs through one public boundary:
+**Contents**
 
-```
-EditorState → LogicThread → RenderTable / EntityTable → Renderer API (engine.renderer) → active renderer → OpenGL
-```
-
-Everything a renderer needs arrives through the dense tables and the per-frame input; it never needs editor objects, the logic thread, or another renderer's internals.
+1. [Requirements and platform paths](#1-requirements-and-platform-paths)
+2. [Package layout](#2-package-layout)
+3. [The frame: logic thread](#3-the-frame-logic-thread)
+4. [The frame: publication](#4-the-frame-publication)
+5. [The frame: host paint](#5-the-frame-host-paint)
+6. [ForwardRenderer: passes in order](#6-forwardrenderer-passes-in-order)
+7. [Culling stages](#7-culling-stages)
+8. [Brushes](#8-brushes)
+9. [Entities: models, sprites, effects](#9-entities-models-sprites-effects)
+10. [Lighting](#10-lighting)
+11. [Shadows](#11-shadows)
+12. [View distance, distance fog and ambient](#12-view-distance-distance-fog-and-ambient)
+13. [Water, glass and fog volumes](#13-water-glass-and-fog-volumes)
+14. [Terrain](#14-terrain)
+15. [Portals and split-screen](#15-portals-and-split-screen)
+16. [Display modes and render modes](#16-display-modes-and-render-modes)
+17. [Overlays, post-scene drawing and HUD](#17-overlays-post-scene-drawing-and-hud)
+18. [Shader set and uniform conventions](#18-shader-set-and-uniform-conventions)
+19. [Settings and console commands](#19-settings-and-console-commands)
+20. [Diagnostics](#20-diagnostics)
+21. [Source files and tests](#21-source-files-and-tests)
 
 ---
 
-# 1. Representation Boundary
+## 1. Requirements and platform paths
 
-Fio's renderer is a sequence of representation changes:
+| Requirement | Value | Where set |
+|---|---|---|
+| OpenGL version / profile | 3.3, core profile | `main.py` (`QSurfaceFormat.setDefaultFormat`) and `QtGameView.__init__` (`setFormat`) |
+| Depth / stencil | 24-bit depth, 8-bit stencil (portals need the stencil) | same |
+| Swap interval | 1 if `[Display] vsync` (default `True`), else 0; read once at start-up | `main.py` |
+| Shading language | `#version 330 core` for every program | `engine/shaders.py`, `forward/occlusion.py`, `forward/distance.py` |
+| Rendering thread | the GUI thread that owns the `QOpenGLWidget` context | `QtGameView.paintGL` |
 
-```
-world authority
-    ↓
-Python objects / authored dictionaries
-    ↓
-persistent dense execution projections
-    ↓
-change-driven row updates
-    ↓
-visibility / classification
-    ↓
-numerical render keys
-    ↓
-stable sorting
-    ↓
-contiguous runs
-    ↓
-packed GPU instance data
-    ↓
-OpenGL submission
-```
+Features the renderer relies on beyond plain 3.3 are probed, not assumed: the occlusion query target ([Cell Occlusion Culling](https://github.com/ViciousSquid/Fio/wiki/Cell-Occlusion-Culling)), line-width and point-size ranges (`OverlaysMixin._set_line_width` / `_set_point_size` clamp to `GL_ALIASED_LINE_WIDTH_RANGE` / `GL_ALIASED_POINT_SIZE_RANGE`, queried once), and each instanced program (a driver that rejects one leaves the per-object path in use).
 
-The dense tables are **derived execution representations**.
+OpenGL 3.3 has no base-instance draw, no explicit UBO binding qualifier and no dynamic sampler-array indexing. The code works within that: instance attribute pointers are re-aimed per run, the light block is bound with `glUniformBlockBinding`, and the shadow cube lookup is an `if` ladder.
 
-They do not replace the authoritative world.
+### PyOpenGL error checking
 
-A brush, `Thing`, entity or other authored object remains the source of truth. The renderer projects only the information it needs into compact numerical columns.
+`main.py` sets `PYOPENGL_ERROR_CHECKING=0` before `OpenGL.GL` is imported unless `FIO_GL_DEBUG=1`. With checks off, `QtGameView._report_gl_errors` reads `glGetError` after each of the first three paints and logs any error to the Debug Console. `FIO_GL_DEBUG=1` keeps per-call checks and routes the raw per-row uniform uploads through PyOpenGL's wrappers.
 
-The important design rule is:
+### Low-power path
 
-> **The authoring model is object-oriented. The execution model is data-oriented.**
+`engine.shaders.detect_low_power_arm()` returns `(is_low_power, reason)`:
 
-The renderer therefore is not simply an object renderer with NumPy added around it. Once the relevant state has crossed the projection boundary, the expensive path stays numerical wherever practical.
-
----
-
-# 2. Change-Driven Execution
-
-The current renderer is **change-driven**, not poll-driven.
-
-Fio maintains a runtime change journal for render-relevant mutations.
-
-Conceptually:
-
-```
-world mutation
-     ↓
-change journal
-     ↓
-affected object / slot
-     ↓
-row-local projection update
-     ↓
-dense execution state
-```
-
-There are three important update classes:
-
-- **Row-set changes:** a full reconciliation is required when brushes/entities are added, removed or replaced.
-- **Journalled changes:** only affected rows are refreshed when an object's render-relevant state changes.
-- **Continuously dynamic rows:** mover/door transforms are maintained by dense runtime state and published to the render projection as they move.
-
-Editor transactions can also refresh only the affected rows when the row set is unchanged.
-
-This distinction matters because a dense table that reread every Python object every frame would merely hide object traversal behind array construction.
-
-The intended hot-path behaviour is:
-
-```
-unchanged world
-     ↓
-little or no row resolution
-
-changed world
-     ↓
-resolve affected rows
-
-moving runtime state
-     ↓
-update the genuinely dynamic rows
-```
-
-The Debug Tables instrumentation exposes how many rows were actually read during preparation.
-
----
-
-# 3. RenderTable
-
-`engine/render_table.py` contains the dense render projection for brush and geometry-oriented state.
-
-It is one row per brush and is addressed by an integer slot.
-
-Representative columns include:
-
-| Column | Purpose |
+| Machine | Result |
 |---|---|
-| `bounds[N,6]` | contiguous centre + half-extent data used by culling |
-| `rot[N,4]` | rotation axis/angle information |
-| `hidden[N]` | live visibility state |
-| `class_bits[N]` | dense render classification |
-| `tex_name_id[N,6]` | interned texture-name IDs |
-| `uv_scale[N,6,2]` | per-face UV scale |
-| `uv_angle[N,6]` | per-face UV rotation |
-| `uv_shift[N,6,2]` | per-face UV offsets |
-| `uv_natural[N,6]` | natural-scale flags |
-| `uv_has_scale[N,6]` | explicit scale flags |
-| `colour[N,3]` | resolved base colour |
-| `glow_colour[N,3]` | resolved glow colour |
-| `geo_epoch[N]` | geometry invalidation epoch |
-| `geometry_id[N]` | dense convex-geometry record ID |
-| `water_tint[N,3]` | resolved water tint |
-| `water_params[N,7]` | water material parameters |
-| `glass_color[N,3]` | resolved glass colour |
-| `glass_params[N,5]` | glass material parameters |
-| `fog_color[N,3]` | fog-volume colour |
-| `fog_params[N,2]` | fog-volume parameters |
+| `FIO_ARM_MODE` = `1`/`true`/`yes`/`on` | low-power (forced) |
+| `FIO_ARM_MODE` = `0`/`false`/`no`/`off` | not low-power (forced) |
+| x86 / x86-64 | not low-power |
+| ARM on macOS (Apple Silicon) | not low-power |
+| ARM whose CPU name contains `x elite`, `x1e`, `x plus`, `x1p`, `oryon`, `ampere`, `graviton` or `neoverse` | not low-power |
+| any other ARM (for example Snapdragon 8cx / SQ3) | low-power |
 
-The exact columns can evolve.
+What it changes in `ForwardRenderer`:
 
-The architectural rule does not:
+| Setting | Default | Low-power |
+|---|---|---|
+| `lowpower_mode` (overridable: `[Renderer] lowpower_mode`) | `False` | `True` |
+| lit/textured programs | `lit.*`, `textured.*` | `lit_arm.*`, `textured_arm.*` (no precision qualifiers, ambient 0.12 instead of 0.1) |
+| light cap of the lit/textured/instanced programs | 64 | 16 (`MAX_LIGHTS_ARM`) |
+| `shadows_enabled` default (overridable: `[Renderer] shadows_enabled`) | `True` | `False` |
+| sprite texture-array layer size | up to 512 px | up to 256 px |
+| occlusion probe ceiling / thresholds | 8 probes | 4 probes, stricter governor |
 
-> `RenderTable` is a derived execution projection, not a second source of truth.
+The Settings window's renderer tab uses the same function for its defaults.
 
-It also maintains execution-side structures such as:
+### macOS
 
-- stable brush IDs
-- slot mappings
-- dense references
-- dynamic mover/door slots
-- interned texture names
-- convex geometry records
-- cached shown-slot masks
-
-These are execution structures, not authored world state.
+- The context is requested as 3.3 core on every platform; nothing in the renderer uses the compatibility profile. Line widths and point sizes above the driver's reported range are clamped (above), because a core profile need only support width 1.
+- Apple's GLSL compiler assigns uniform location 0 to real uniforms (`normalMatrix`). Every optional-uniform test in the renderer compares with `-1`; `tests/renderer/test_uniform_location_checks.py` fails the build on any `> 0` / `>= 1` comparison of a location.
+- A built `Fio.app` is read-only: `ShaderLoader` only writes the editable shader copies into `assets/shaders` when the directory is writable, and every program is compiled from the sources embedded in `engine.shaders.DEFAULT_SHADERS`.
+- Apple Silicon is never treated as low-power.
 
 ---
 
-# 4. RenderTable Classification
+## 2. Package layout
 
-Brush classification is resolved into compact bit fields.
-
-Representative flags include:
-
-```
-CLASS_HIDDEN_AUTHORED
-CLASS_WATER
-CLASS_FOG
-CLASS_GLASS
-CLASS_GLOW
-CLASS_TRIGGER
-CLASS_SUBTRACT
-CLASS_HAS_GEOMETRY
-CLASS_TEXTURED
-CLASS_SHADOW_CASTER
-CLASS_DYNAMIC
-CLASS_TEXTURE_TILING
-```
-
-This replaces repeated frame-time dictionary/string/material tests with numerical masks.
-
-Examples:
-
-```
-class_bits & CLASS_NON_OPAQUE
-class_bits & CLASS_TEXTURED
-class_bits & CLASS_DYNAMIC
-class_bits & CLASS_SHADOW_CASTER
-```
-
-The same projection also records geometry identity. Ordinary boxes use shared cube geometry; convex brushes can use dense geometry records keyed by `geometry_id`.
-
-Convex geometry invalidation is tracked separately through `geo_epoch`, so reshaping a convex brush can refresh the affected geometry rows without rebuilding unrelated rows.
-
----
-
-# 5. EntityTable
-
-`engine/entity_table.py` provides the dense entity projection.
-
-It is the entity half of the same execution architecture.
-
-Representative state includes:
-
-- position
-- class bits
-- hidden state
-- light colour and parameters
-- light enable/shadow state
-- portal target slot
-- portal activity/direction
-- portal dimensions and basis
-- portal fade/colour/rim state
-- effect type and playback state
-- sprite identity and size
-- fixed billboard yaw
-- render alpha
-- model recipe identity
-- model transforms
-- model normal matrices
-
-The table also maintains dense slot vectors such as:
-
-```
-all_slots
-light_slots
-portal_slots
-monster_slots
-path_node_slots
-effect_slots
-```
-
-Classification is represented through compact bits such as:
-
-```
-ENT_SKIP
-ENT_ALWAYS_SPRITE
-ENT_HAS_MODEL
-ENT_MODE_MODEL
-ENT_MODE_BILLBOARD
-ENT_HAS_SPRITE
-ENT_ENTITY_SPRITE
-ENT_PROP
-ENT_LIGHT
-ENT_MONSTER
-ENT_PORTAL
-ENT_PATH_NODE
-ENT_EFFECT
-ENT_CULL_EXEMPT
-```
-
-This lets the renderer select model, sprite, effect, portal and other execution paths with numerical masks instead of repeatedly traversing Python entity objects.
-
-Dynamic state is still represented correctly: moved entities, hidden/collected Props, respawn fades, portal fades, effect state and other render-relevant runtime changes update only the rows that need them.
-
----
-
-# 6. Why There Are Two Tables
-
-The two projections represent different execution domains:
-
-```
-authoritative world
-       │
-       ├──────────────► RenderTable
-       │                 brush / material / geometry state
-       │
-       └──────────────► EntityTable
-                         entity / light / portal / effect / model state
-```
-
-They are not redundant copies of the world.
-
-The authoring model does not need to be redesigned merely because the renderer benefits from a different memory layout.
-
-The projection is deliberately narrower than the authoritative world.
-
----
-
-# 7. Threaded Frame Publication
-
-Since 2.5.10, Fio uses **strict double-buffered render publication**.
-
-There are two persistent `RenderState` objects:
-
-```
-logic thread
-     │
-     ▼
-write buffer
-     │
-     │ completed frame
-     ▼
- publish
-     │
-     ▼
-read buffer
-     │
-     └── borrowed by renderer for one paint
-```
-
-The renderer acquires a lease on the published read buffer for the duration of `paintGL()`.
-
-If the read buffer is still borrowed when the logic thread completes another frame, the swap is declined. The completed write buffer remains intact until the current paint releases its borrow.
-
-This gives the key invariant:
-
-> **The renderer never reads a render state that the logic thread is simultaneously rewriting.**
-
-There is no third spare render buffer.
-
-The same persistent RenderTable/EntityTable projections therefore survive buffer recycling rather than being reconstructed from scratch merely because a frame was published.
-
-UI code that only needs an isolated scalar or flag can use the published-value path without borrowing the complete frame.
-
----
-
-# 8. QtGameView
-
-`engine/qt_game_view.py` owns the Qt/OpenGL viewport and frame orchestration.
-
-Responsibilities include:
-
-- OpenGL context ownership
-- viewport state
-- camera state
-- projection state
-- frame acquisition
-- release of render-state leases
-- editor/runtime view coordination
-- split-screen layout
-- HUD and editor overlays
-- renderer selection and live renderer replacement
-- the host's own resources: the sprite texture table and level textures, loaded *through* the active renderer
-
-`QtGameView` is the **host**. It depends only on what `engine.renderer` exports and uses only `Renderer` protocol members (`tests/renderer/test_renderer_boundary.py` checks this). Each frame it builds the frame input (`FRAME_INPUT`) and calls `render_scene(...)` once per view, then its post-scene operations (`draw_billboards`, `draw_player_glasses`, `draw_bullet_marks`, `draw_connection_lines`, …) for the same view.
-
-When threading is enabled, `paintGL()` borrows the published render state and releases it in a `finally` block when the paint completes.
-
-The active view-distance configuration is also owned at the camera/view layer rather than being treated as a world-streaming limit. The host assigns its one shared `ViewDistance` instance to the renderer, so a renderer swap keeps it.
-
-### Display mode
-
-The editor's **Display** box (bottom bar) is published to the renderer as the frame input `brush_display_mode`:
-
-| Display | Meaning |
-|---|---|
-| `Wireframe` | the world as lines |
-| `Points` | the world as points |
-| `Solid Lit` (default) | brushes shaded with their colour, **no textures** |
-| `Textured` | everything drawn as normal |
-| `Overlay` | `Textured`, with the world's wireframe drawn over it |
-
-Changing the box repaints immediately; the renderer simply receives the new value with the next frame. How each mode looks is the renderer's choice. In Play the host publishes `Textured` unless `Wireframe`, `Points` or `Overlay` is selected — those carry over into Play as debug views. The console's `r_wireframe` drives the same box.
-
-### Renderer hot swap
-
-`QtGameView.renderer_mode` is the registry name of the active renderer. `QtGameView.switch_renderer(name)` replaces it **live**, in the editor or in Play (the console's `r_renderer <name>`):
-
-1. The new renderer is created with the view's GL context current.
-2. If creation raises, or the new renderer's `ready` is `False` (it is then cleaned up and discarded), the current renderer keeps running and the call returns `False`.
-3. Session settings carry over: `shadows_enabled`, `water_quality` and the shared `view_distance`.
-4. The host drops every GL name it held from the old renderer: the terrain's renderer bindings are released (`Terrain.release_renderer_resources()`), the sprite texture table is rebuilt, and assets, sprites and level textures are reloaded through the new renderer.
-5. Only then is `old.cleanup()` called.
-
-It returns `True` when `name` is the active renderer afterwards. Nothing else needs carrying across: the frame input is rebuilt every frame, so a renderer needs nothing from its predecessor.
-
----
-
-# 9. The `engine/renderer` Package
-
-Before Fio 3.0 the renderer was a single implementation: `engine/renderer_core.py` plus the `Renderer_F` forward renderer. In 3.0 it is the `engine/renderer` package:
-
-```
+```text
 engine/renderer/
-├── __init__.py   public surface: Renderer, RenderStats, SelectionOverlay, EffectBillboard,
-│                 FRAME_INPUT, WATER_QUALITIES, DEFAULT_RENDERER, register_renderer,
-│                 create_renderer, available_renderers, renderer_factory
-├── api.py        the Renderer protocol (the contract), FRAME_INPUT, RenderStats,
-│                 selection descriptors, the GL-state rule
-├── registry.py   name → factory
-├── core/         optional, renderer-independent infrastructure (RendererCore)
-└── forward/      ForwardRenderer, Fio's built-in renderer
+├── __init__.py      public surface: Renderer, RenderStats, SelectionOverlay, EffectBillboard,
+│                    FRAME_INPUT, WATER_QUALITIES, DEFAULT_RENDERER, register_renderer,
+│                    create_renderer, available_renderers, renderer_factory
+├── api.py           the Renderer protocol, FRAME_INPUT, RenderStats, selection descriptors
+├── registry.py      name -> factory ("Forward" built in, resolved by import path on first use)
+├── core/            optional renderer-independent infrastructure
+│   ├── base.py          RendererCore (state, ready, cleanup)
+│   ├── resources.py     texture cache, animated GIF textures, OBJ/GLB models, effect frames,
+│   │                    ShaderLoader, UniformCache, the `simple` overlay program
+│   ├── geometry.py      cube and sprite VAOs, convex (angled) brush mesh cache
+│   ├── tables.py        batched model matrices, per-table texture ids/sizes, sprite recipes, model radii
+│   ├── visibility.py    distance/frustum culls, pass classification, light and shadow-caster
+│   │                    selection, fog/ambient values, portal camera maths, RenderView
+│   ├── light_stream.py  LightStream: lights near the player, with hysteresis and fade (no GL)
+│   ├── overlays.py      grid, gizmo, selection outlines, portal wireframes, connection lines,
+│   │                    face highlight, component overlay, collision boxes, bullet marks
+│   ├── uniform_rows.py  per-row uniform uploads by raw address
+│   └── diagnostics.py   timed_pass
+└── forward/         ForwardRenderer
+    ├── renderer.py      __init__, render_scene (frame orchestration), cleanup
+    ├── passes.py        brush, terrain, model, sprite, effect, water, glass, fog passes
+    ├── lighting.py      light UBO, fog/ambient upload, shadow cube-maps
+    ├── portals.py       stencil portals and the portal virtual scene
+    ├── occlusion.py     cell-group occlusion queries
+    ├── distance.py      Points / Wireframe distance-colour pass
+    ├── instancing.py    instance buffers, VAOs, packing, face batches
+    └── shaders.py       program compilation, instanced variants, terrain binding, sprite layers
 ```
 
-Importing `engine.renderer` loads no OpenGL: the contract can be imported, implemented and tested without a GL context.
-
-### The `Renderer` protocol
-
-`engine/renderer/api.py` defines `Renderer`, a `runtime_checkable` `typing.Protocol`. A renderer is any object that satisfies it; it inherits from nothing in Fio. The contract covers:
-
-- **settings:** `view_distance`, `shadows_enabled`, `water_quality` (one of `WATER_QUALITIES`: `'cheap'`, `'expensive'`)
-- **diagnostics:** `render_stats` (`RenderStats`)
-- **lifecycle:** `ready`, `cleanup()`
-- **the frame:** `render_scene(projection, view, camera_pos, primary_selection, config, clear=True, brush_slots=None)`, `set_grid(world_size, grid_size)`
-- **resources:** `load_texture`, `set_sprite_textures`, `get_loaded_model`
-- **host drawing operations:** `draw_billboards`, `draw_player_glasses`, `draw_bullet_marks`, `draw_connection_lines`, `draw_face_highlight`, `draw_component_overlay`, `draw_collision_visualization`
-
-`config` is the frame input: the keys documented in `FRAME_INPUT` (`render_table`, `all_brush_slots`, `entity_table`, `visible_thing_slots`, `thing_hidden`, `terrain`, `primary_selection`, `play_mode`, `render_mode`, `brush_display_mode`, …). A renderer may ignore any key; it must not require keys outside the set. The primary selection arrives as a `SelectionOverlay` descriptor built by the editor, so a renderer needs nothing else about the selected object.
-
-**GL state rule:** a renderer sets whatever state it needs at the start of each call and may leave any state behind. The host restores only what its own Qt painter relies on before painting the 2D overlay.
-
-### The boundary
-
-The boundary is enforced on the import graph by `tests/renderer/test_renderer_boundary.py`:
-
-- `engine.renderer` imports nothing from `editor`
-- the public surface (`api`, `registry`, `__init__`) imports no OpenGL, Qt, glm or implementation
-- `core` never imports `forward`
-- code outside the package imports only `engine.renderer` itself, never an implementation module
-- the world, logic and editor-state layers do not import the renderer at all
-- the host uses only the protocol, and every frame-input key the built-in renderer reads is documented in `FRAME_INPUT`
-
-### Registry
-
-`engine/renderer/registry.py` maps names to factories. `"Forward"` is built in (and is `DEFAULT_RENDERER`); it is named by import path and resolved on first use. A factory is called as `factory(config)`, with the host's GL context current, where `config` is the application `ConfigParser` or `None` — usually the factory is the renderer class itself.
-
-Plugins add renderers with `api.register_renderer(name, factory)` in `register(api)` (or `host.register_renderer`), declaring `api_version = "1.6.0"`. `docs/examples/deferred_renderer/` is a complete worked example. See the [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide).
-
-### `core` — RendererCore
-
-`engine/renderer/core` is optional infrastructure a renderer may reuse (by subclassing `RendererCore`) or ignore: texture/model/effect-frame/shader resources, the cube and sprite primitives and the angled-brush mesh cache, dense-table lookups, culling and pass classification, light/shadow-caster selection, portal camera maths, editor and debug overlays, and the `timed_pass` decorator. None of it assumes a lighting model or pass structure.
-
-### `forward` — ForwardRenderer
-
-`ForwardRenderer` (`engine/renderer/forward`) is Fio's production forward renderer, registered as `"Forward"`. It implements the protocol and builds on `RendererCore`; its technique-specific parts are split into `renderer.py` (`render_scene` orchestration), `passes.py`, `lighting.py`, `portals.py`, `instancing.py`, `shaders.py` and `distance.py`.
-
-The main scene requires the dense projections:
-
-- dense RenderTable brush slots
-- dense EntityTable state
-- published visibility selections
-- numerical classification data
-
-The main frame pipeline is:
-
-```
-RenderTable slots
-      ↓
-camera distance selection where enabled
-      ↓
-dense brush classification
-      ↓
-depth ordering for state-sensitive passes
-      ↓
-batched / instanced submission
-
-EntityTable slots
-      ↓
-camera distance selection where enabled
-      ↓
-dense entity classification
-      ↓
-model / sprite / effect selection
-      ↓
-instanced submission
-```
-
-The authored Brush/Thing lists remain available to systems that genuinely require world objects.
-
-They are not the primary render batching input.
-
-The renderer does not fall back to the old object-level sprite or brush renderer when dense execution state is available.
+`ForwardRenderer` is `class ForwardRenderer(PassesMixin, LightingMixin, PortalsMixin, InstancingMixin, DistanceMixin, OcclusionMixin, ShadersMixin, RendererCore)`. Importing `engine.renderer` loads no OpenGL; `engine.renderer.core` loads `RendererCore` lazily so `light_stream` and `timed_pass` import without PyOpenGL.
 
 ---
 
-# 10. Camera Distance Culling
+## 3. The frame: logic thread
 
-`engine/view_distance.py` owns the active camera view-distance setting.
+`LogicThread` (`engine/logic_thread.py`, a daemon thread, `TICK_RATE = 60`) runs `_step_frame`: every whole fixed tick the accumulator holds, then `LogicRender.prepare_render_state()` (`engine/logic_render.py`), all under one acquisition of the tick lock. `_publish_frame` then asks `ThreadedGameState.request_swap()`.
 
-Current defaults are:
+`prepare_render_state` fills the **write** `RenderState`:
 
-```
-default: 4096 world units
-minimum: 500
-maximum: 20000
-```
+1. **Camera.** In Play: the cutscene camera if a cutscene supplies `cam_pos`, else a camera-mode transition blend, else the overhead camera, else first person (`player.pos + view_height`). Outside Play: the editor camera. Result: `camera_view_matrix`, plus `player_pos/angle/pitch` or `editor_camera_*`.
+2. **HUD and gameplay scalars** (health, ammo, armour, keys, HUD alphas, underwater flags, muzzle flash, weapon), `projectiles` (an `(N, 3)` float32 array), `bullet_marks`, monster debug rays.
+3. **Frustum.** `glm.perspective(fov, logic.camera.frustum_aspect, 1.0, view_distance.far_plane)` times the view matrix; six normalised planes from `extract_frustum_planes`.
+4. **RenderTable.** `table.begin_frame(brushes, world_epoch, dirty_objects, edited, peer, peer_dirty)` re-resolves only rows the editor's render-dirty journal or `engine.change_journal` names, the rows being dragged, or — when the row set changed — reconciles. In Play, `MoverTable.publish` then writes mover/door positions and spins straight into `bounds` / `rot`.
+5. **Brush visibility.**
+   - `keep, all_slots = table.shown()` — rows not `hidden`.
+   - Outside Play, the editor's view filters remove rows (`view_filters.hidden_brush_rows`).
+   - `visible_brush_slots = flatnonzero(keep & aabb_in_frustum_bounds(planes, table.bounds))` when `LogicRender.culling_enabled` (default `True`), else `all_slots`. The test is one matrix product: `(weights @ bounds.T >= -d).all(axis=0)` with `weights = [n | abs(n)]` (the positive-vertex AABB test).
+6. **EntityTable.** `etable.begin_frame(things, ...)` returns the live `thing_hidden` mask. `visible_thing_slots` is `etable.all_slots`, minus rows the view filters hide (editor), minus collected Props (Play). Entities are **not** frustum-culled here: lights, portals and effects need every row; the renderer culls sprites and models per view.
+7. **Split-screen.** With a second player, `player2_pos`, `player2_view_matrix`, P2 health and `splitscreen_active = True`.
+8. `prepare_ms` — the logic-thread milliseconds this took.
 
-The current view distance also defines the projection far plane.
-
-`engine/render_cull.py` contains the GL-free distance broad-phase.
-
-The test uses squared X/Z distance, avoiding per-object square roots.
-
-Where contiguous position arrays are available, the arithmetic is vectorised.
-
-The broad-phase is an optimisation. The projection far plane remains the final fragment-level clipping boundary.
-
-Large objects can therefore survive the broad-phase because their centres remain within the configured radius while their geometry extends beyond it.
-
-The main camera can enable or disable the CPU distance broad-phase independently of other views. Portal and shadow rendering use their own scene selection and do not simply inherit the main camera's distance-filtered set.
+If `prepare_render_state` raises, the half-built buffer is not published.
 
 ---
 
-# 11. Frustum Culling
+## 4. The frame: publication
 
-Frustum tests operate directly on the dense projections.
+`ThreadedGameState` (`engine/threaded_game_state.py`) holds exactly two persistent `RenderState` objects, each owning its own `RenderTable` and `EntityTable`.
 
-Brushes use:
+| Call | Thread | Behaviour |
+|---|---|---|
+| `get_write_state()` | logic | the buffer being built; clears `_write_ready` |
+| `peer_state()` | logic | the other buffer, read-only (used to adopt its tables instead of re-resolving every row) |
+| `request_swap()` | logic | swaps read/write unless the read buffer is leased; a declined swap sets `_write_ready`, increments `declined_swaps` and returns `False` |
+| `try_swap()` | GUI | `True` once per newly published frame |
+| `get_render_state()` | GUI | leases the read buffer and returns a shallow snapshot (`__dict__` copy) whose arrays and tables still belong to it |
+| `release_render_state(snap)` | GUI | ends the lease; if it was the last lease and a finished frame was held back, publishes it immediately |
+| `published(name, default)` | GUI | one field of the published frame under the lock, without a lease |
 
-```
-RenderTable.center
-RenderTable.half
-```
+Invariants:
 
-against the current view-frustum planes.
+- The renderer never reads a `RenderState` the logic thread is writing. While a paint holds the lease, publication waits; it is never forced.
+- There is no third buffer. A swap resets the old read buffer's scalars and empties its slot vectors but keeps its tables, so no table is reallocated per frame.
+- Each table has an integer `generation` that changes when slot addresses change; renderer caches keyed by a table use `(id(table), generation)` or the table's own name list.
+- A lease is also released by a `weakref.finalize` on the snapshot; `_OwnedLock` lets a finalizer running on the lock-holding thread defer instead of deadlocking.
 
-The resulting mask is numerical and produces slot indices for later classification and drawing.
-
-Portal virtual views apply the same principle from a different camera.
-
-Entity frustum selection operates directly on EntityTable positions and projected bounds.
-
-The important rule is:
-
-> **Once data has crossed into the execution projection, repeated visibility work remains numerical wherever practical.**
-
-The renderer therefore does not need to rebuild a list of Python objects merely to answer whether those objects are inside a view.
+`published_frames` and `declined_swaps` are shown as rates by Debug Tables.
 
 ---
 
-# 12. Visibility and GPU Culling
+## 5. The frame: host paint
 
-Fio has several distinct visibility stages:
+`QtGameView` (`engine/qt_game_view.py`) is the host: a `QOpenGLWidget` that owns the GL context, the active renderer, the shared `ViewDistance` and the host-side sprite texture table.
 
-```
-camera distance broad-phase
-            ↓
-frustum visibility
-            ↓
-hidden / collected state
-            ↓
-material / entity classification
-            ↓
-pass-specific filtering
-            ↓
-GPU depth + stencil + face culling
-```
+**Scheduling.** A 16 ms `QTimer` runs `update_loop`. With the logic thread running it calls `update()` only when `game_state.try_swap()` reports a new frame — repainting the frame already on screen would hold the lease and starve publication. Input that changes only editor overlays calls `update()` itself.
 
-These stages have different purposes.
+**`paintGL`.** Returns if the renderer is missing or not `ready`. Otherwise: lease the frame, `_animate_textures()` (calls the renderer's optional `animate_textures(clock)` with seconds of unpaused Play, 0 outside Play), `_paint_frame(render_state)`, and release the lease in `finally`. `paint_ms` records the CPU time.
 
-Distance culling reduces CPU-side preparation.
+**`_paint_frame`**, in order:
 
-Frustum culling rejects objects outside the current view volume.
-
-Dense state masks remove objects that should not enter a pass.
-
-GPU depth, stencil and back-face tests reject work that remains after CPU-side selection.
-
----
-
-# 13. Opaque Back-Face Culling
-
-The main opaque filled brush passes now use OpenGL back-face culling where it is safe.
-
-The culling path is enabled for filled lit/unlit opaque rendering and deliberately remains disabled for:
-
-- transparent rendering
-- wireframe mode
-- vertex mode
-
-The renderer restores the GL state after the opaque pass.
-
-This is a GPU-work reduction, not merely a CPU classification optimisation.
-
-On the 24k-brush stress map, profiling found that roughly half or more of submitted box faces could be facing away from the camera. Measurements under Mesa llvmpipe showed fewer depth-passing fragments and lower opaque-pass timings in several camera poses.
-
-Visual regression tests cover:
-
-- ordinary boxes
-- clipped convex brushes
-- lit mode
-- unlit mode
-- culling on/off equivalence
-- transparent/wireframe/vertex exclusions
-- post-pass GL state
+1. `QPainter(self)`, `beginNativePainting()`.
+2. Cache HUD scalars from the frame; `renderer.set_grid(world_size, grid_size)` if the grid changed.
+3. Camera and projection: near plane 0.1 (overhead Play: `max(1.0, 0.1 * overhead height)`), far plane `max(view_distance.far_plane, near + 1)`, `glm.perspective(camera.fov, aspect, near, far)`. `glClearColor` is set to `view_distance.fog_color`.
+4. Build the frame input (`self._render_config`) — see the [Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide) for every key. Notable derivations:
+   - `brush_display_mode`: the Display box while editing; in Play it is forced to `Textured` unless the box shows `Wireframe`, `Points` or `Overlay`.
+   - `primary_selection`: `editor.selection_overlay.describe_selection(...)`, a `SelectionOverlay`.
+   - `grid_visible`: the editor grid toggle and not Play.
+   - `terrain`: the editor's terrain, or `None` while editing with the terrain view filter off.
+   - `light_focus`: the player position in Play, else `None`; `light_fade_range` from the frame.
+   - `splitscreen_active`: Play and split-screen mode and the frame's `splitscreen_active`.
+5. Plugin event `render.pre_scene` (only if it has listeners).
+6. **Single view:** `renderer.render_scene(projection, view, camera_pos, selection, config, brush_slots=visible_brush_slots)`; then the overhead player sprite, spectator glasses, `draw_collision_visualization` (when `showcollision` is on), `draw_bullet_marks`, `draw_billboards` (projectiles), monster debug rays and the spatial-grid debug lines (host's own debug program).
+   **Split-screen:** see [section 15](#15-portals-and-split-screen).
+7. Editor-only: `draw_connection_lines` (I/O links, when enabled), `draw_face_highlight` (face mode), `draw_component_overlay` (component mode).
+8. `sysmon.update_stats(visible, culled, total)` from the logic thread's frustum result.
+9. Plugin event `render.post_scene`.
+10. `restore_default_pixel_store()`; disable scissor, depth test, stencil test, blend and face culling; full-widget viewport; `endNativePainting()`.
+11. 2D overlay with the `QPainter`: underwater tint, FPS counter, HUD (single or split-screen), death screen, level-complete overlay, view messages, SysMon, floating windows, terrain brush cursor, plugin event `render.overlay`, pause menu.
 
 ---
 
-# 14. Render Keys
+## 6. ForwardRenderer: passes in order
 
-`engine/render_keys.py` provides the numerical draw-key machinery.
+`ForwardRenderer.render_scene(projection, view, camera_pos, primary_selection, config, clear=True, brush_slots=None)`. It raises `RuntimeError` if `brush_slots`, `render_table`, `entity_table`, `visible_thing_slots` or `thing_hidden` is missing — there is no object-list fallback.
 
-`KeyLayout` declares fields that cannot vary inside one draw and packs them into sortable signed `int64` keys.
+`mode` below is `config['render_mode']` (`RENDER_MODE_LIT` 0, `UNLIT` 1, `WIREFRAME` 2, `VERTEX` 3); `display` is `config['brush_display_mode']`; `look` is `'Points'` or `'Wireframe'` when `display` is one of those, `mode` is LIT and this is not a portal scene.
 
-Conceptually:
+| # | Step | Method | Condition | Reads | Draws / does |
+|---|---|---|---|---|---|
+| 1 | Frame setup | `render_scene` | always | — | depth test `GL_LESS`; clear colour+depth+stencil if `clear` (clear colour is the host's fog colour, or black when `look`); `render_stats.reset()`; `_begin_geo_frame()`; reset per-frame light state; polygon mode from `mode` |
+| 2 | Grid | `draw_grid` (`grid`) | not `look`; `grid_visible`; not Play | grid VAO | grey lines, `simple` program |
+| 3 | Brush distance cull | `_distance_cull_slots` | `camera_distance_cull` (default: `play_mode`) | `table.center` | narrows `brush_slots` by XZ distance |
+| 4 | Occlusion filter | `_occlusion_filter_slots` | Play, not split-screen, enabled | cell index, probe book | drops hidden cells' slots |
+| 5 | Brush classification | `_classify_brush_slots` | always | `table.class_bits` | `opaque`, `textured`, `solid`, `transparent`, `water`, `glass`, `fog`, `glow`; transparent/water/glass sorted far-to-near by XZ |
+| 6 | Entity selection | `_distance_cull_thing_slots`, `entity_table.classify_slots`, `_cull_entity_rows` | always | `etable.pos`, `class_bits`, `sprite_size`, model radii | model slots, sprite slots, effect slots; fills `entity_candidates` / `culled_entities` |
+| 7 | Light selection | `_get_active_lights` | always | `etable.light_*`, `light_focus` | `(table, light slots)` nearest-first in Play |
+| 8 | Shadow maps | `render_shadow_maps` (`shadow maps`) | `mode` LIT and `shadows_enabled` and a selected light casts shadows | `all_brush_slots`, shadow-caster bits, model slots | depth cube-maps, only for lights whose signature changed |
+| 9 | Terrain | `render_terrain` (`terrain`) | `terrain` present and enabled | terrain, lights, frustum planes | heightfield chunks through the terrain's own draw code |
+| 10 | Portals | `draw_portals` (`portals (incl. their views)`) | Play and portal GL ready and portal rows exist | `etable.portal_*`, `all_brush_slots` | stencil-masked virtual scenes, depth flattened to the aperture |
+| 11 | Opaque brushes | `draw_textured_brushes_optimized` (`textured brushes`), `draw_lit_brushes_optimized` (`lit brushes`), or `draw_brush_edges` (`brush edges`) | see [section 16](#16-display-modes-and-render-modes) | brush columns | instanced runs; back-face culling on in LIT/UNLIT |
+| 12 | Glow brushes | `draw_glow_brushes` (`glow brushes`) | any | `table.glow_colour` | per-row draws, `lit` program |
+| 13 | Opaque models | `draw_models_instanced` (`models`) | model rows with `render_alpha >= 1` | `etable.model_*` | instanced per recipe; editor-only models (`ENT_EDITOR_MODEL`) last, and not when the camera is inside one |
+| 14 | Triangle overlay | `draw_triangle_overlay` (`triangle overlay`) | `display == 'Overlay'` and `mode` LIT | opaque + glow slots | every brush triangle as a white line |
+| 15 | Distance colour | `draw_distance_pass` (`distance colour`) | `look` | depth copy | one full-screen triangle; then the grid for Wireframe |
+| 16 | Path nodes | `draw_path_node_cubes` | not Play | `etable.path_node_slots` | editor cubes |
+| 17 | Portal outlines | `draw_portal_wireframes` | portal rows in `visible_thing_slots` with `portal_show_rim` | `etable.portal_*` | outline and normal lines, `simple` program |
+| — | State change | | | | blend on, depth writes off |
+| 18 | Fading models | `draw_models_instanced` | model rows with `render_alpha < 1` | | blended instances |
+| 19 | Effects | `draw_effects_instanced` (`effects`, `fire effects`) | effect rows | `etable.effect_*` | FIRE/ORB/CUSTOM billboards, EXPLOSION instances |
+| 20 | Sprites | `draw_sprites_instanced` (`sprites`) | sprite rows | `etable.pos`, `sprite_*`, `render_alpha` | one instanced draw, back to front |
+| 21 | Trigger volumes | `draw_lit_brushes_optimized(is_transparent_pass=True)` (UNLIT: textured pass) | editor only (`transparent` is empty in Play) | | cyan, alpha 0.3; filled if `show_triggers_as_solid`, else lines |
+| 22 | Water | `draw_water_brushes` (`water`) | `mode` LIT | `table.water_*` | scene colour (and depth) copy, per-row draws |
+| 23 | Glass | `draw_glass_brushes` (`glass`) | `mode` LIT | `table.glass_*` | scene colour copy, per-row draws |
+| 24 | Fog volumes | `draw_fog_volumes` (`fog`) | `mode` LIT | `table.fog_*`, 3D noise | ray-marched boxes, front and back faces |
+| 25 | Occlusion probes | `_occlusion_end_of_frame` | probe pass ready | finished depth | polls queries, issues probe boxes (no colour/depth writes) |
+| 26 | Selection overlays | `_draw_selection_overlays` | `primary_selection` | `SelectionOverlay` | outline, dashed bounds, Effect box, gizmo; depth test off |
+| 27 | Tail | | | | depth test on, blend off, program 0 |
 
-```
-dense render state
-       ↓
-key fields
-       ↓
-packed int64 key
-       ↓
-stable sort
-       ↓
-equal-key runs
-```
+Names in parentheses are the `timed_pass` keys that appear in `RenderStats.pass_ms`. Under `look`, steps 9–13 are drawn with colour writes off (depth only), glow/water/glass brushes are folded into the opaque set, and fog volumes are dropped.
 
-The governing rule is:
-
-> **Everything that cannot vary within one draw belongs in the render key. Everything that can vary within the draw travels as instance data.**
-
-The packing code validates field ranges so an oversized value cannot silently collide with another key field.
-
----
-
-# 15. Equal-Key Runs
-
-Equal keys become contiguous runs after sorting.
-
-A run represents a set of items that can share the GPU state encoded by that key.
-
-The renderer therefore works toward:
-
-```
-dense items
-    ↓
-numeric sort
-    ↓
-run A ─────────► one submission
-run B ─────────► one submission
-run C ─────────► one submission
-```
-
-The remaining Python control flow is concentrated around:
-
-- render runs
-- GPU state changes
-- pass boundaries
-- bounded irregular collections such as lights or portals
-
-The objective is not to remove Python completely.
-
-The objective is:
-
-> **No unnecessary Python loop whose cost scales with world population.**
+Rows 11–24 inside a portal's virtual scene are issued by `PortalsMixin._draw_portal_scene`, not by a recursive `render_scene`.
 
 ---
 
-# 16. Brush Rendering
+## 7. Culling stages
 
-Brush rendering consumes RenderTable slots.
+| Stage | Where | Thread | Applies to | Test |
+|---|---|---|---|---|
+| Hidden / filtered | `LogicRender.prepare_render_state` | logic | brushes, entities | `RenderTable.hidden`; editor view filters; collected Props |
+| Brush frustum | `LogicRender.aabb_in_frustum_bounds` | logic | main-view brushes | AABB positive-vertex test against six planes; far plane = view distance |
+| Brush distance | `VisibilityMixin._distance_cull_slots` | GUI | main-view brushes | `dx² + dz² <= view_distance.distance_sq` on brush centres; only when `camera_distance_cull` (default: Play) |
+| Cell occlusion | `OcclusionMixin._occlusion_filter_slots` | GUI | main-view box brushes | GPU-verified hidden cell groups; Play, no split-screen |
+| Entity distance | `VisibilityMixin._distance_cull_thing_slots` | GUI | sprites, models, effects | same XZ test on `etable.pos`; rows with `ENT_CULL_EXEMPT` (`ENT_LIGHT | ENT_PORTAL`) always survive; only when `camera_distance_cull` |
+| Entity frustum | `VisibilityMixin._cull_entity_rows` | GUI | sprites, models | bounding sphere against this view's planes: half the billboard diagonal, or mesh radius × longest model axis |
+| Portal view | `_portal_numeric_scene_inputs` | GUI | each portal's virtual scene | starts from `all_brush_slots` and every entity row; bounding-sphere test against the oblique virtual frustum |
+| Shadow casters | `_shadow_caster_slots`, `_casters_in_reach` | GUI | each shadow light | `CLASS_SHADOW_CASTER` rows of `all_brush_slots` whose bounding sphere the light reaches |
+| Terrain | `Terrain.advance` (host, before the frame) then `TerrainGL.render` | GUI | terrain chunks | the main view's frustum planes |
+| Far plane | projection | GPU | fragments | the view distance, per fragment |
+| Back faces | `_portal_begin_cull` | GPU | opaque brushes | see [section 8](#8-brushes) |
 
-The renderer classifies brushes into groups such as:
+How they compose for the main view's brushes:
 
-- opaque
-- textured opaque
-- solid opaque
-- transparent
-- glow
-- water
-- glass
-- fog
-
-The textured brush path uses a packed key consisting of:
-
-```
-texture
-face
-```
-
-The six cube faces map to fixed vertex ranges in the shared cube VAO.
-
-Per-instance data carries values that may vary within the draw, while the key identifies state that must remain shared.
-
-The submission path is:
-
-```
-RenderTable
-    ↓
-visible/classified slots
-    ↓
-texture + face key
-    ↓
-stable numerical sort
-    ↓
-equal-key runs
-    ↓
-packed instance data
-    ↓
-glDrawArraysInstanced
+```text
+live rows ─► hidden/filter mask ─► frustum (logic) ═ visible_brush_slots
+          ─► XZ distance (Play) ─► occlusion (Play, single view) ─► classification ─► passes
 ```
 
-Reusable staging arrays and buffers reduce per-frame allocation pressure.
+Rules worth knowing:
+
+- The distance cull is an approximation on brush **centres**; the far plane is what guarantees nothing is drawn past the view distance. It is off in the editor so a large brush whose centre is out of range does not blink out while being built.
+- Portal and shadow passes never inherit the main view's narrowed set; they start from `all_brush_slots`.
+- Split-screen: player 1's view uses `visible_brush_slots`; player 2's view is passed `all_brush_slots` (the logic thread computed the frustum for player 1 only), so it is narrowed only by the distance cull and the far plane.
+- There is no level-of-detail stage for brushes or models. Terrain has its own chunk LOD ([Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain)).
 
 ---
 
-# 17. Sprite Rendering
-
-Sprite rendering has a single dense execution path.
-
-```
-EntityTable
-    ↓
-sprite slots
-    ↓
-sprite recipe / texture IDs
-    ↓
-optional camera-depth calculation
-    ↓
-stable lexicographic sort
-    ↓
-texture runs
-    ↓
-packed instance buffer
-    ↓
-glDrawArraysInstanced
-```
-
-The sprite pass reads dense values such as:
-
-- position
-- sprite size
-- fixed billboard yaw
-- render alpha
-- sprite texture identity
-
-It does not touch the corresponding Python entity objects.
-
-Texture is the primary run key.
-
-When camera depth is supplied, depth is the secondary numeric sort key, so back-to-front ordering can be established within texture runs without a separate object-level sorting phase.
-
-Reusable scratch arrays and `out=` NumPy writes avoid repeatedly creating staging arrays simply to feed the GPU.
-
----
-
-# 18. Model Rendering
-
-Model rendering is a distinct execution path because models have different resource and geometry requirements.
-
-EntityTable stores:
-
-- model recipe identity
-- model transform
-- normal matrix
-- render alpha
-
-The actual model assets remain cached resources.
-
-The relationship is:
-
-```
-EntityTable model identity
-        ↓
-model recipe
-        ↓
-cached model resource
-        ↓
-GPU geometry
-```
-
-This keeps heavyweight model resources out of the per-frame projection.
-
-The production renderer uses the instanced model path rather than reviving a per-object legacy renderer.
-
----
-
-# 19. Procedural Effects
-
-The `Effect` primitive has a dedicated dense entity path.
-
-Effect rows are tracked through `EntityTable.effect_slots`.
-
-Examples include:
-
-- FIRE
-- EXPLOSION
-- ORB
-- CUSTOM effect content where supported
-
-Runtime playback state is represented numerically and advanced as column data.
-
-The renderer submits effect billboards through an instanced path rather than rebuilding effect objects for every frame.
-
----
-
-# 20. Portals
-
-Fio's native portal renderer uses stencil-buffer masking and bounded virtual views.
-
-Current limits include:
-
-```
-MAX_PORTALS = 4
-MAX_PORTAL_RECURSION = 1
-```
-
-Portal topology and render state are part of EntityTable.
-
-A portal view conceptually performs:
-
-```
-portal EntityTable row
-       ↓
-destination / basis
-       ↓
-virtual camera
-       ↓
-dense RenderTable frustum selection
-       ↓
-dense EntityTable frustum selection
-       ↓
-normal numeric material/entity passes
-       ↓
-stencil-masked portal image
-```
-
-Portal scenes do not fall back to reconstructing a Python object render list.
-
-A portal is another camera over the same dense world projection.
-
-Recursion is explicitly bounded so frame cost cannot grow through uncontrolled recursive scene traversal.
-
----
-
-# 21. Lighting
-
-`ForwardRenderer` uses forward lighting.
-
-The shared lighting path uses a dense CPU representation matching a GLSL std140 light block.
-
-Current shader capacities are:
-
-| Shader group | Light capacity |
-|---|---:|
-| General | 64 |
-| ARM variants | 16 |
-| Water | 8 |
-| Terrain | 8 |
-
-The renderer uploads the active light block once per frame and the lit shaders consume that shared data.
-
-This avoids repeatedly constructing and uploading essentially the same light state for individual draw calls.
-
-The renderer clamps active-light counts to the capacity declared by the shader actually being used.
-
----
-
-# 22. Shadows
-
-Point-light shadows use depth cube maps.
-
-Current defaults include:
-
-```
-MAX_SHADOW_LIGHTS = 8
-SHADOW_MAP_SIZE   = 384
-```
-
-Shadow resources are cached and reused.
-
-The shadow pass consumes dense light state from EntityTable and dense shadow-caster classification from RenderTable.
-
-It does not traverse authored Brush/Thing/Light collections simply to rediscover which objects cast shadows.
-
-Shadow rendering therefore shares the same execution boundary as the main renderer.
-
----
-
-# 23. Terrain
-
-Terrain maintains its own rendering/resource path rather than being forced into ordinary brush batching.
-
-It can share:
-
-- camera state
-- lighting
-- fog/environment state
-- renderer resource management
-
-while keeping terrain-specific GPU buffers and shader logic.
-
-The general rule is:
-
-> **Dense execution is the common strategy; one universal representation is not.**
-
----
-
-# 24. Water, Glass and Fog
-
-These are state-sensitive specialised passes.
-
-They may depend on blending, depth, stencil, scene-transmission textures and specialised shader parameters, so they are not forced through the ordinary opaque batching path.
-
-### Water
-
-The old planar water-reflection capture system has been removed.
-
-The current water path uses screen-space scene transmission/refraction and optional environment/cubemap resources.
-
-Maps that still contain the older saved `water_reflections` property remain loadable, but that obsolete property no longer drives a planar reflection pass.
-
-### Glass
-
-Glass can use the already-rendered scene as a transmission source and has its own state/resources.
-
-### Fog
-
-Fog volumes use dedicated volume rendering.
-
-The current pass renders all six faces of a box volume where required, including the bottom face when the camera is inside the volume, preventing the floor from remaining visibly unfogged.
-
-These specialised passes still consume dense RenderTable state.
-
----
-
-# 25. Frame Passes
-
-The renderer is organised as a collection of passes rather than one universal draw path.
-
-A frame broadly contains:
-
-1. framebuffer and view setup
-2. grid/editor rendering
-3. main-camera distance selection where enabled
-4. dense brush classification
-5. dense entity classification
-6. shadow-map generation when enabled
-7. terrain rendering
-8. portal virtual views in play mode
-9. opaque brush passes
-10. instanced model rendering
-11. editor path-node rendering where required
-12. portal/editor overlays
-13. transparent model/effect/sprite passes
-14. water/glass/fog passes
-15. selection and gizmo overlays
-
-Exact ordering is constrained by depth, stencil, blending and resource dependencies.
-
-The important architectural property is that these passes can consume the same dense projections without each pass rediscovering the world through Python object traversal.
-
-This is `ForwardRenderer`'s frame. Another renderer is free to organise its frame differently; the host only calls `render_scene` and the post-scene operations of the `Renderer` contract.
-
-### Display modes
-
-The host publishes the editor's **Display** box as `brush_display_mode`. `ForwardRenderer` draws each value as follows:
-
-| Display | ForwardRenderer |
+## 8. Brushes
+
+### Classification
+
+`engine/render_table.py` resolves each brush once per edit into `class_bits` (`uint16`):
+
+| Bit | Value | Meaning |
+|---|---:|---|
+| `CLASS_HIDDEN_AUTHORED` | `1 << 0` | authored hidden (not the live `hidden` column) |
+| `CLASS_WATER` | `1 << 1` | water brush |
+| `CLASS_FOG` | `1 << 2` | fog volume (`is_fog` or shader `Fog`) |
+| `CLASS_GLASS` | `1 << 3` | shader `Glass` |
+| `CLASS_GLOW` | `1 << 4` | shader `Glow` |
+| `CLASS_TRIGGER` | `1 << 5` | trigger volume |
+| `CLASS_SUBTRACT` | `1 << 6` | subtract brush |
+| `CLASS_HAS_GEOMETRY` | `1 << 7` | convex plane set: drawn from its own mesh |
+| `CLASS_TEXTURED` | `1 << 8` | at least one face has a texture other than `default.png` / `caulk.jpg` |
+| `CLASS_SHADOW_CASTER` | `1 << 9` | none of hidden-authored/trigger/fog/water/glass/glow/subtract |
+| `CLASS_DYNAMIC` | `1 << 10` | mover or door |
+| `CLASS_TEXTURE_TILING` | `1 << 11` | brush-wide constant texel size |
+
+Water, fog, glass, glow and trigger are mutually exclusive, tested in that order. `CLASS_NON_OPAQUE` is their union. `_classify_brush_slots` returns:
+
+| Group | Mask |
 |---|---|
-| `Textured` | everything as normal |
-| `Solid Lit` | brushes shaded with their colour and lit, **no textures** (before 3.0, Solid Lit drew exactly the same frame as Textured) |
-| `Wireframe` | true brush edges — 12 per box, the real convex edges for angled brushes, never the triangles a filled mesh is cut into; models and terrain as line meshes — on black, coloured by distance |
-| `Points` | a Scanner Sombre-style laser-scan point cloud on black: world-anchored, jittered points on every surface, coloured by distance |
-| `Overlay` | the `Textured` lit frame with every brush triangle drawn over it as white lines (the Quake `r_showtris` look) |
+| `opaque` | no `CLASS_NON_OPAQUE` bit |
+| `textured` / `solid` | `opaque` with / without `CLASS_TEXTURED` |
+| `transparent` | `CLASS_TRIGGER`, editor only (empty in Play) |
+| `water`, `glass`, `fog`, `glow` | the respective bit |
 
-### Distance-colour pass
+### Geometry
 
-`Wireframe` and `Points` share one technique (`engine/renderer/forward/distance.py`):
+- **Boxes** use the shared cube VAO (`vaos['cube']`): 36 vertices of `pos3 | normal3 | uv2` (stride 32), six per face in the order `south, north, west, east, down, top` (`render_table.CUBE_FACE_KEYS`; face *i* starts at vertex `i * 6`). The cube is wound clockwise-outward.
+- **Convex (angled) brushes** draw from `BrushGeoMesh` objects built from `RenderTable.geometry_records[geometry_id]` (`GeometryMixin._build_geo_mesh`). Meshes are cached by geometry signature, so they survive table reconciles and are shared by both render buffers; `_begin_geo_frame` frees meshes unused for more than 240 frames (swept every 240 frames). Convex meshes are wound counter-clockwise-outward and also carry an edge VAO for outlines.
+- Model and normal matrices come from `render_table.model_matrices(table, slots)` in one batch: `M = T(centre) · R(axis, angle) · S(size)`, column-major float32 `(V, 16)` and `(V, 9)`.
 
-```
-opaque geometry (brushes incl. water/glass, models, terrain)
-        ↓
-drawn for depth only, on black
-   (as lines for Wireframe, as surfaces for Points)
-        ↓
-one full-screen pass
-        ↓
-world position rebuilt from depth
-        ↓
-coloured by distance from the eye
-```
+### Render keys and runs
 
-The colour ramp runs red/orange near → yellow → green → cyan → blue far. In `Points`, the pass lights only pixels that fall on a scan point; points sit on a jittered grid laid across each surface in world space, so they stay put as the camera moves, are hidden by whatever is in front of them and shrink with distance. If the distance program is unavailable, brushes fall back to their edges in their own colours.
+`engine/render_keys.py`: `KeyLayout` packs per-item fields into a sortable `int64` (at most 63 bits; out-of-range values raise). `sort_into_runs(keys)` is a stable argsort plus run boundaries; `runs_in_order(keys)` reports runs without reordering, for blended passes whose order is their output.
 
-Before 3.0 the instanced lit brush path forced `GL_FILL`, so Wireframe silently drew filled brushes; the edge pass fixes this.
+Rule: what cannot vary within one draw is in the key; everything else is instance data.
 
----
+| Pass | Key | Instance payload |
+|---|---|---|
+| textured brush faces | `BRUSH_RUN_KEY = KeyLayout([('texture', 32), ('face', 3)])` | UV scale + shift; UV angle in `iNormal0.w` |
+| lit (flat-colour) boxes | same layout, both fields 0 (one run) | colour + alpha |
+| shadow depth | `SHADOW_RUN_KEY = KeyLayout([('face', 3)])` — the six runs share one instance array | none |
+| models | `model_recipe_id` | — (own layout) |
+| sprites | none (texture is a layer of one array) | layer index |
 
-# 26. Shader System
+### Brush instance layout
 
-Fio targets:
+One buffer, one VAO (`_brush_instance_vbo` / `_brush_instance_vao`) and one layout serve the textured, lit and shadow passes. 32 floats per instance (`BRUSH_INSTANCE_FLOATS`), attribute divisor 1:
 
-```
-OpenGL 3.3 Core
-```
+| Location | Attribute | Content |
+|---|---|---|
+| 0–2 | `aPos`, `aNormal`, `aTexCoords` | the cube |
+| 3–6 | `iModel0..3` | model matrix |
+| 7–9 | `iNormal0..2` | normal matrix columns in `xyz`; `iNormal0.w` is a spare scalar |
+| 10 | `iPayload` | pass-defined `vec4` |
 
-rather than fixed-function OpenGL.
+A run that starts part-way into the buffer is reached by re-aiming the eight attribute pointers (`_point_brush_instances_at`), through the raw `glVertexAttribPointer` entry point.
 
-Shared shader infrastructure includes:
+### Textured pass (`draw_textured_brushes_optimized`)
 
-- program caching
-- uniform-location caching
-- shared light UBO handling
-- environment/fog state
-- texture resources
-- instanced shader variants
-- low-power hardware variants
+`_build_face_batches` expands box rows into faces from `tex_name_id[:, 6]`, dropping faces whose texture id is `TEX_ID_SKIP` (`caulk.jpg`, never drawn), `TEX_ID_NODRAW` in Play (`nodraw.jpg`, editor-only), or `TEX_NONE`. Texture-name ids are local to a table; `TablesMixin._gl_texture_ids(table)` maps them to GL names once per new name. Each face's UV scale is: the authored `uv_scale` if present; a constant-texel "natural" scale (`face extent / texture size`) for faces flagged `uv_natural` or for unscaled faces of a `CLASS_TEXTURE_TILING` brush; else 1. Faces are sorted into `(texture, face)` runs and each run is one `glDrawArraysInstanced(GL_TRIANGLES, face * 6, 6, n)` with the `brush_instanced` program. Convex brushes then draw per texture run of their own mesh with the `textured` program. Without the instanced program the pass falls back to one draw per face.
 
-ARM-oriented variants can reduce shader-side light capacity and other costs without requiring a separate renderer architecture.
+### Lit pass (`draw_lit_brushes_optimized`)
 
-The representation boundary remains:
+All box rows go out as one `glDrawArraysInstanced(..., 0, 36, n)` with `lit_brush_instanced`. `lit_instance_payload` chooses the colour, last write wins: the brush's `colour`; red `(1, 0, 0)` for subtract brushes; yellow `(1, 1, 0)` for the selected brush; cyan `(0, 1, 1)` with alpha 0.3 for triggers. Convex rows draw one at a time with the `lit` program and the same precedence (trigger, selected, subtract, own colour).
 
-```
-world
-  → dense execution state
-  → shader inputs
-  → GPU
-```
+### Back-face culling
+
+`ForwardRenderer.cull_opaque_back_faces` (default `True`) sets `_opaque_cull_pass` around step 11 when `mode` is LIT or UNLIT. While it — or `_portal_scene_pass` — is set, `_portal_begin_cull` / `_portal_set_cull` enable `GL_CULL_FACE` and cull `GL_FRONT` for cubes and `GL_BACK` for convex meshes (they wind oppositely); `_portal_end_cull` restores culling off. It is not applied in wireframe or vertex modes, nor to glow, trigger, water or fog draws. In portal scenes the same mechanism hides interior faces exposed by the oblique near plane.
+
+### Per-row uniform uploads
+
+Passes that draw one row at a time (convex lit/textured rows, glow, water, glass, fog, brush edges, non-instanced shadow casters) upload `mat4` / `mat3` / `vec3` rows through `core.uniform_rows.uniform_rows(kind, rows)`, which calls PyOpenGL's own resolved entry point with a raw pointer into the array. The first upload of each kind is read back with `glGetUniformfv` and compared; a mismatch, an unresolvable entry point or `FIO_GL_DEBUG=1` falls back to the wrapper.
 
 ---
 
-# 27. Distance, Fog and BigWorld
+## 9. Entities: models, sprites, effects
 
-The renderer's view distance is a camera/rendering setting.
+`engine/entity_table.py` classifies each entity into `class_bits`: `ENT_SKIP`, `ENT_ALWAYS_SPRITE`, `ENT_HAS_MODEL`, `ENT_MODE_MODEL`, `ENT_MODE_BILLBOARD`, `ENT_HAS_SPRITE`, `ENT_EDITOR_MODEL`, `ENT_ENTITY_SPRITE`, `ENT_PROP`, `ENT_LIGHT`, `ENT_MONSTER`, `ENT_PORTAL`, `ENT_PATH_NODE`, `ENT_EFFECT`; `ENT_CULL_EXEMPT = ENT_LIGHT | ENT_PORTAL`. `classify_slots(table, slots, hidden, is_play, show_sprites)` returns `(model_slots, sprite_slots)` through a precomputed truth table: a visible model goes to the model pass; ordinary editor sprites are drawn only while editing or with `show_sprites_in_play_mode`.
 
-It is not itself a simulation residency limit.
+Every entity pass draws only rows in `visible_thing_slots`. A light left out still lights.
 
-The current default is 4096 world units and the projection far plane follows the active setting.
+### Models (`draw_models_instanced`)
 
-Distance fog can resolve a useful visual horizon before the far plane.
+- Rows are sorted into runs by `model_recipe_id`. A recipe is `(model_path, manual_texture, override_color, tint)` from `etable.model_recipes()`.
+- `RendererCore.load_model` loads OBJ (`engine/obj_loader.py`) or GLB (`engine/glb_loader.py`) on first use, relative to `assets/models`; a failed path is retried no more often than every 5 s.
+- Instance layout: 29 floats — model matrix (16, translation overwritten from `etable.pos`), normal matrix (12), `render_alpha` (1) — at attribute locations 3–10 added to the model's own VAO.
+- Programs: `textured_instanced` for textured material groups (optional per-model `model_tint`), `lit_instanced` for flat-colour groups. Material groups with `alpha < 1` are drawn after opaque groups with blending and no depth writes.
+- A single opaque model takes the non-instanced path (`_draw_dense_model_single`, programs `textured` / `lit`).
+- Face culling is disabled for the pass (OBJ winding is per asset) and restored afterwards.
 
-BigWorld can consume that visual horizon to decide how far world content needs to remain visually resident, but BigWorld's simulation tiers remain a separate system.
+### Sprites (`draw_sprites_instanced`)
 
-This distinction is important:
+- Texture per row: `monster_facing.sprite_keys_for_view` picks the sprite key (eight-direction monster sprites depend on the eye), `_sprite_gl_ids` maps it to a GL texture; rows resolving to 0 are dropped.
+- Order: back to front by XZ distance to the camera, with `sprite_overlay` as a tie-break so an attached flag paints over its carrier. The pass is blended with depth writes off, so the order is part of the picture.
+- With the `sprite_layered` program every sprite image is a layer of one `GL_TEXTURE_2D_ARRAY` (`engine/sprite_layers.py`, `SpriteLayers`), filled by CPU readback and `glTexSubImage3D`, and the whole pass is **one** `glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, n)`. Without the array (unsupported, or more images than layers) the pass draws one instanced call per equal-texture stretch of the depth-ordered sequence with `sprite_instanced`.
+- Instance layout, 8 floats (`SPRITE_INSTANCE_FLOATS`): location 1 centre (3), 2 world size (2), 3 fixed yaw (1; values `<= -9999` mean camera-facing), 4 alpha (1), 5 array layer (1). The staging array is shared by the sprite, FIRE/ORB and billboard paths, so every path writes every column.
 
-```
-camera view distance
-       ≠
-render frustum
-       ≠
-BigWorld simulation residency
-```
+### Effects (`draw_effects_instanced`)
 
-They interact, but they are not the same limit.
+`etable.effect_slots` restricted to drawn, live, alive rows. `effect_type`: 0 FIRE, 1 EXPLOSION, 2 ORB, 3 CUSTOM.
 
----
-
-# 28. LOD
-
-Earlier releases carried an `LODManager` (full/reduced/culled thresholds) on `BaseRenderer`. It never drove the forward frame pipeline, and it is gone in Fio 3.0 along with `BaseRenderer`.
-
-`ForwardRenderer` relies on:
-
-- camera distance culling
-- frustum culling
-- dense classification
-- pass-specific filtering
-- GPU depth and face culling
-
-There is no active LOD stage for brushes. (Terrain has its own per-chunk LOD grids.)
+- FIRE, ORB and CUSTOM are animated GIFs decoded once per renderer into GL textures (five authored variants each for FIRE and ORB; any path for CUSTOM). The frame is chosen on the render thread from `time.perf_counter() - effect_spawn_time`, plus `effect_phase`, so animation is not quantised to the logic rate. CUSTOM honours its loop flag (non-looping holds the last frame). Drawn through `sprite_instanced`, back to front.
+- EXPLOSION uses the `effect_instanced` program with 16 floats per instance and the 5×4 explosion atlas (`assets/textures/effects/explosion.png`, clamped, no mipmaps), back to front.
 
 ---
 
-# 29. Split-Screen and Multiple Views
+## 10. Lighting
 
-Multiple camera views consume the same authoritative world and dense projections.
+Forward, per-fragment, point lights only. In `lit.frag` / `textured.frag`: `result = (0.1 + uAmbient) * albedo`, plus for each light within its radius `diffuse * colour * intensity * (1 - dist / radius)² * (1 - shadow) * albedo`.
 
+### Selection (`VisibilityMixin._get_active_lights`)
+
+- Candidates: `etable.light_slots` with `light_enabled`; in Play also not `thing_hidden` (Big World parks out-of-range lights that way).
+- Without `light_focus` (editor): all of them, in table order.
+- With `light_focus` (Play): `LightStream.select` — lights within `ACTIVE_LIGHT_RANGE` (2048) light; a lit light stays lit out to `DEACTIVATION_RANGE` (2304); candidates are regathered over the whole map only on a 512-unit cell crossing, a table renumbering, or every `REFRESH_SECONDS` (0.5 s) within `CANDIDATE_RADIUS` (2816). Result is nearest first, with a render-only smoothstep intensity weight over the last `FADE_DISTANCE` (256) units (ending at `light_fade_range` if that is nearer). `light_range` in the frame input overrides the activation range.
+
+### Capacity
+
+| Program | Cap | Constant |
+|---|---:|---|
+| `lit`, `textured`, and their instanced variants | 64 | `shaders.MAX_LIGHTS` |
+| the same in low-power mode | 16 | `shaders.MAX_LIGHTS_ARM` |
+| `water` | 8 | `shaders.MAX_LIGHTS_WATER` |
+| `terrain` | 8 (nearest to the camera) | `shaders.MAX_LIGHTS_TERRAIN` |
+
+`_upload_lights_once(shader_name, lights)` sets `active_lights = min(len(slots), cap)`; every shader loop is also clamped to its own array size. Because the list is nearest-first in Play, a cap keeps the closest lights.
+
+### Light UBO
+
+Authored shader sources declare `struct Light { position; color; intensity; radius; shadowIndex; }` and `uniform Light lights[N]`. `shaders.light_ubo_source()` rewrites every fragment shader at compile time to a shared std140 block:
+
+```glsl
+struct Light { highp vec4 position; vec4 color; vec4 params; /* x=intensity, y=radius */ ivec4 indices; /* x=shadow index */ };
+layout(std140) uniform FioLightBlock { Light lights[N]; };
 ```
-                    ┌── Camera A
-                    │
-World → dense data ─┼── Camera B
-                    │
-                    └── Camera C
-```
 
-Each view maintains its own:
-
-- camera transform
-- projection
-- viewport
-- view-dependent visibility
-- depth/stencil context
-- portal state
-
-The world and persistent dense projections do not need to be duplicated merely because another camera exists.
+The CPU mirror is `LightingMixin.LIGHT_UBO_DTYPE` (four 16-byte fields, 64 bytes per light). The block is bound to binding point `shaders.LIGHT_UBO_BINDING` (2) with `glUniformBlockBinding` for `lit`, `textured`, `lit_instanced`, `textured_instanced`, `brush_instanced`, `lit_brush_instanced`, `water` and `terrain`. The buffer holds the frame's first `MAX_LIGHTS` lights and is uploaded at most once per distinct `(table, generation, slots, weights)` key, by respecifying the whole store (orphaning). `indices.x` is the light's shadow cube-map slot or -1.
 
 ---
 
-# 30. Resource Lifetime
+## 11. Shadows
 
-Fio separates three broad lifetimes:
+Omnidirectional point-light shadows as depth cube-maps (`LightingMixin`).
 
-```
-authoritative world state
-          ≠
-persistent GPU resources
-          ≠
-transient per-frame numerical state
-```
-
-Persistent resources include:
-
-- shader programs
-- textures
-- VAOs/VBOs
-- model resources
-- geometry caches
-- shadow maps/resources
-- terrain resources
-- scene-transmission resources
-
-Transient execution data includes:
-
-- visible slots
-- masks
-- sorted indices
-- render keys
-- run boundaries
-- instance payloads
-- reusable scratch arrays
-
-The RenderTable and EntityTable themselves are persistent execution projections. Their arrays survive frame publication and are refreshed according to their change/update discipline.
-
-### GL resource ownership
-
-Because renderers can be replaced live, GL resource lifetime is part of the `Renderer` contract. The invariant is:
-
-> **No GL resource ID survives the lifetime of the renderer that owns it.**
-
-The rules:
-
-- **The renderer owns its GL resources:** its programs, buffers, VAOs, FBOs, the textures it loads (including through `load_texture`) and the models it loads. `cleanup()` deletes all of them; the renderer is not used afterwards. `cleanup()` is also called on a renderer whose `ready` is `False`, so it must cope with a partly initialised instance.
-- **The host holds no renderer-produced handle past `cleanup()`.** Before the old renderer is cleaned up, the host discards what it was given: the sprite texture table, and the terrain's renderer bindings (program and ground textures, dropped by `Terrain.release_renderer_resources()`; the next renderer binds its own the first time it draws the terrain).
-- **A replacement renderer starts with fresh resource tables.** The host reloads its sprites through the new renderer's `load_texture` and hands them over with `set_sprite_textures`; level textures are reloaded the same way.
-
-Textures cross the contract as GL texture names in the host's context, so a texture name from a retired renderer is a dangling handle, not a shared asset.
-
-The invariant is enforced by `tests/e2e/test_renderer_gl_lifetime.py`. It installs a **ledger** that records every `glGen*` / `glCreate*` made on a renderer's behalf, reading the owner from the call stack (the innermost caller that is a renderer, the terrain or the view). It draws frames in every display mode, with a selection and in Play through linked portals, swaps the renderer out, and asserts that none of the renderer's names is still a live GL object and that the host holds none of them. A renderer that fails to start must leave no GL names behind either.
-
-This test found and fixed several leaks in the built-in renderer: gizmo VAOs, the AABB VAO/VBO, the component-overlay VAO/VBO, the brush/sprite/effect instance VBOs and VAOs, the portal mask and rim programs, and an instanced program compiled twice under one name.
-
----
-
-# 31. Debugging and Observability
-
-The [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) tool is part of the current renderer architecture, not just an external diagnostic.
-
-It can expose:
-
-- RenderTable row counts
-- EntityTable row counts
-- rows read during preparation
-- simulation tick timing
-- monster AI timing
-- render preparation timing
-- paint timing
-- per-pass CPU timing
-- published-frame rates
-- declined swaps
-- dense row/classification information
-- the active renderer's registry name (`FORWARD`, `DEFERRED`, …)
-- scene draw calls and shadow-map draws
-- renderer-specific diagnostic lines
-
-Debug Tables reads only the published dense tables and the `Renderer` contract (`render_stats` and the registry name), so it works unchanged with any renderer.
-
-`RenderStats` is the renderer's half of this. A renderer resets and fills it each frame:
-
-| Field | Meaning |
+| Constant | Value |
 |---|---|
-| `draw_calls` | scene draws (excludes shadow maps and editor overlays such as the grid, selection outline and gizmo) |
-| `shadow_draw_calls` | shadow-map draws, counted at every shadow draw site |
-| `batched_draws`, `visible_tris`, `total_brushes`, `culled_brushes`, `visible_brushes`, `entity_candidates`, `culled_entities` | diagnostics a renderer fills where they apply |
-| `pass_ms` | CPU milliseconds per pass, filled by the `timed_pass` decorator |
-| `details` | renderer-published diagnostic lines: `name → text`, or a zero-argument callable evaluated only when a tool shows it; not cleared by `reset()` |
+| `MAX_SHADOW_LIGHTS` | 8 (`shaders.MAX_SHADOW_LIGHTS`) |
+| `SHADOW_MAP_SIZE` | 384 px per face (default of `[Renderer] shadow_map_size`, clamped to 256–2048) |
+| `SHADOW_TEXTURE_UNIT_BASE` | 4 (cube-maps on texture units 4–11) |
+| format | `GL_DEPTH_COMPONENT24`, nearest filtering, clamp to edge |
 
-`ForwardRenderer` publishes a `sprite texture array` detail line; the deferred example publishes `G-buffer`.
+`render_shadow_maps` runs before any scene geometry when `mode` is LIT and `shadows_enabled`:
 
-For the built-in renderer, `draw_calls + shadow_draw_calls` equals the GL draws issued inside `render_scene` minus editor overlays. `tests/e2e/test_debug_tables_oracle.py` checks Debug Tables against an independent measurement that wraps `OpenGL.GL` and counts the draws actually issued, across Forward → Flat → Forward, and with a renderer it has never heard of (a test stand-in registered as "Deferred").
+1. Shadow lights are the selected lights with `light_casts_shadows`. More than eight: the eight nearest to the camera.
+2. Each light keeps its cube-map slot while it stays selected (`_shadow_slot_owner`).
+3. Casters per light: `CLASS_SHADOW_CASTER` rows of `all_brush_slots` whose bounding sphere the light's radius reaches, and model rows within twice the radius (`ENT_HAS_MODEL` and `ENT_MODE_MODEL`, not skipped/editor/always-sprite/hidden).
+4. A light's signature is its rounded position and radius plus the bytes of its casters' slots, bounds and rotations (and models' recipes, positions and matrices). A slot whose signature is unchanged is **not** re-rendered, so static lights cost nothing after the first frame.
+5. Rendering a light: six faces, 90° perspective, near `max(0.002 * radius, 1)`, far = radius. Box casters go out as one instanced draw per face (`depth_cube_instanced`, the shared brush instance buffer packed once per light); convex brushes and models are drawn individually with `depth_cube`. The fragment shader writes `gl_FragDepth = length(FragPos - lightPos) / far_plane`.
+6. FBO, viewport, scissor, cull, blend and program state are restored afterwards.
 
-This makes the data-oriented architecture measurable.
-
-A large map can contain tens of thousands of rows while having a small preparation workload when the dense projections are unchanged.
-
-The useful performance question is therefore not only:
-
-> How many objects exist?
-
-but also:
-
-> How many rows had to be resolved or reread this frame?
+Receivers use `SHADOW_GLSL` (`calcPointShadow`): 20-tap PCF over a disk of radius `0.004 * far * (1 + depth / far)` with a slope-scaled bias. Draws are counted in `RenderStats.shadow_draw_calls`.
 
 ---
 
-# 32. Performance Design
+## 12. View distance, distance fog and ambient
 
-Fio's renderer is designed around one central observation:
+`engine/view_distance.py: ViewDistance` — one instance shared by `QtGameView`, the renderer and `LogicRender` (the host adopts the logic thread's instance in `_start_logic_thread` and assigns it to each renderer in `_sync_view_distance`).
 
-> **Don't make the CPU repeatedly do work that can be expressed as bulk data transformation.**
+| Property | Default | Notes |
+|---|---|---|
+| `distance` | 4096 (`DEFAULT_VIEW_DISTANCE`) | clamped to 500–20000 (`MIN_`/`MAX_VIEW_DISTANCE`) |
+| `limit` | `None` | a world-imposed horizon (Big World sets its activation radius during Play); only ever narrows |
+| `effective_distance` | = `distance` | with a limit: `min(distance, limit / 0.92)` with fog on, `min(distance, limit)` with fog off |
+| `far_plane`, `distance_sq` | from `effective_distance` | the projection far plane and the XZ cull radius are the same number |
+| `fog_enabled` | `True` | |
+| `fog_start`, `fog_end` | `None` (automatic) | automatic = 0.60 and 0.92 of `effective_distance` |
+| `fog_density` | 0.0 | 0 = linear ramp; > 0 adds an exponential-squared curve |
+| `fog_color` | `(0.10, 0.10, 0.15)` | also the frame's clear colour |
+| `ambient` | `(0, 0, 0)` | added to each lit shader's own ambient constant |
 
-The important mechanisms are:
+`resolve()` returns the `(start, end)` the shaders use and enforces: `end <= 0.98 * effective_distance` (`MAX_FOG_END_FRAC`), `end <= limit`, and `start <= end - 1` (`MIN_FOG_BAND`). Fog is therefore always opaque before the far plane; with the frame cleared to the fog colour the clip is invisible.
 
-- persistent dense RenderTable
-- persistent dense EntityTable
-- change-driven row reconciliation
-- numerical classification masks
-- interned resource IDs
-- numerical distance culling
-- numerical frustum culling
-- packed render keys
-- stable sorting
-- contiguous render runs
-- GPU instancing
-- packed instance payloads
-- reusable NumPy scratch buffers
-- reusable GPU buffers
-- shared per-frame light UBO
-- cached shader/uniform state
-- cached geometry/model resources
-- bounded portal recursion
-- opaque back-face culling
-- ARM-oriented shader variants
+`FOG_GLSL` is spliced into every fragment shader that draws world geometry. Uniforms (`LightingMixin.ENV_UNIFORMS`): `uFogEnabled`, `uFogColor`, `uFogStart`, `uFogEnd`, `uFogDensity`, `uFogCamPos`, `uAmbient`. Distance is radial (`length(FragPos - uFogCamPos)`), not view depth. `fogFactor` is the linear ramp, or the larger of it and `1 - exp(-(density * (d - start))²)`. `_upload_env_uniforms` writes all seven unconditionally whenever a program is prepared, which is why console and spinbox changes show on the next frame. `ViewDistance.fog_factor(dist)` is the GL-free reference implementation.
 
-NumPy is not being used merely as a faster spelling of a Python loop.
-
-The dense arrays are the execution representation of the hot path.
-
-The intended flow is:
-
-```
-dense world projection
-       ↓
-dense classification
-       ↓
-dense visibility
-       ↓
-dense sorting
-       ↓
-dense run generation
-       ↓
-dense instance packing
-       ↓
-GPU
-```
-
-Small Python loops remain where they are naturally appropriate, especially around:
-
-- GPU run submission
-- GL state transitions
-- small bounded light/portal sets
-- irregular control flow that is genuinely cheaper to express procedurally
-
-The goal is not "no Python loops".
-
-The goal is:
-
-> **No unnecessary Python loop whose cost scales with world population.**
+There is no sky pass. The background is the fog colour; the water shader's reflection falls back to a procedural `skyColor()`.
 
 ---
 
-# 33. What the Renderer Is Not
+## 13. Water, glass and fog volumes
 
-The current renderer should not be described as:
+All three run only when `mode` is LIT, after the sprites, with blending on and depth writes off, one draw per brush, sorted far to near (water and glass).
 
-- a renderer that walks every Thing every frame
-- a renderer that classifies every brush by Python dictionary/string inspection every frame
-- a renderer with one Python draw operation per entity
-- a renderer that rebuilds dense tables every frame
-- a renderer that requires authored maps to be compiled into a separate runtime representation
-- a renderer that replaces the authoritative world with a giant global array
-- a renderer with a separate ARM execution architecture
+### Scene captures
 
-Instead:
+| Texture | Unit | Made by | Used by |
+|---|---:|---|---|
+| scene colour, `GL_RGBA8`, viewport-sized | 2 | `_capture_glass_scene` — `glCopyTexSubImage2D` of the current framebuffer | water and glass refraction / transmission |
+| scene depth, `GL_DEPTH_COMPONENT24`, viewport-sized | 3 | `_capture_scene_depth` — only if the read framebuffer has a single-sampled depth buffer | high-quality water; the distance-colour pass |
 
-```
-Authoring model
-    = flexible and object-oriented
+Each copy is made once per pass, before any surface of that pass is drawn; textures are reallocated only when the viewport size changes.
 
-Execution model
-    = persistent, dense and data-oriented
+### Water (`draw_water_brushes`)
 
-GPU interface
-    = packed numerical state
-```
+- Per-brush columns: `water_tint[3]`, `water_params[7]` = opacity, fresnel/reflectivity, wave height, waves enabled, distortion, refraction index, roughness; `water_plane`; `water_high_quality`.
+- Geometry: the four side faces of the cube (`0..24`) unless `water_plane`, and the top as a 64×64 tessellated grid (`vaos['water_surface']`) that the vertex shader displaces with Gerstner waves. Wave amplitude: `wave_height * 30` when waves are enabled (values above 2 are treated as percentages), else 1.2; capped at 45 % of the brush height and 30 units. Convex water brushes draw their sides and a flat top grid or their own top faces.
+- **Quality** is per brush. A brush with `water_high_quality` additionally gets depth-based colour, shoreline foam, caustics and screen-space reflections (`hasSceneDepth`, `ssrEnabled`); the depth copy is made only if some brush in the pass wants it and the framebuffer allows it. `renderer.water_quality` (`engine.renderer.WATER_QUALITIES = ('cheap', 'expensive')`, default `'expensive'`) is a session-only cap: `'cheap'` forces every brush cheap.
+- Lit by up to 8 lights; texture unit 0 is `water_normal.png`.
+
+### Glass (`draw_glass_brushes`)
+
+Columns `glass_color[3]`, `glass_params[5]` = opacity, distortion, refraction, roughness, fresnel. Samples the scene colour copy; drawn with `GL_CULL_FACE` enabled (`GL_BACK`). The glass program is optional: if a driver rejects it the pass is skipped and everything else still renders.
+
+### Fog volumes (`draw_fog_volumes`)
+
+Columns `fog_color[3]`, `fog_params[2]` = density, noise scale. The fragment shader ray-marches the brush's box in local space (`inverseModel`, 16 steps, 3D noise texture `assets/noise_3d.bin` on unit 1, animated by `time`) — the `fog_arm.frag` variant is used on every platform. Both the front and the back faces of all six sides are drawn so the volume works from inside, including over the floor. A polygon offset (`-1, -1`) lets faces coplanar with bounding walls win the depth tie.
+
+Volumetric fog brushes are unrelated to the distance fog of section 12.
 
 ---
 
-# 34. Source Files
+## 14. Terrain
+
+`render_terrain` draws the published terrain: the frame input's `terrain` is an immutable `engine.terrain_frame.TerrainFrame` (the host called `Terrain.advance` and `Terrain.publish` before the frame), never the `Terrain` object. The renderer keeps a `engine.renderer.core.terrain_gl.TerrainGL` under the frame's key and calls `TerrainGL.render(frame, projection, view, camera_pos, frustum_planes, active_lights_count, shadow_cubemaps, shadow_unit_base, env_uniforms)`. `TerrainGL` owns the buffers and draw code; the renderer supplies:
+
+- its `terrain` program and uniform table (`setup_terrain_shader`), rebound whenever `terrain.shader_program` is not this renderer's program (new terrain, or a renderer swap);
+- the four ground textures (`grass.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` from `assets/textures/terrain`);
+- the 8 lights nearest the camera, through the shared light UBO;
+- the shadow cube-maps and index map (when `shadows_enabled`);
+- the fog/ambient values as a dict (`env_uniform_values()`), because the terrain uploads its own uniforms;
+- the main view's frustum planes, whose far plane is the view distance.
+
+Before a renderer is retired the host calls `Terrain.release_renderer_resources()`, which zeroes the program, uniform table and texture names the renderer gave it. See [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain).
+
+---
+
+## 15. Portals and split-screen
+
+### Portals
+
+Full detail: [Portal Rendering - Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-‐-Technical-Overview). Placement in the frame:
+
+- Drawn in Play only, after terrain and **before** the main view's opaque brushes (step 10).
+- Candidates (`_portal_candidate_slots`): portal rows with a target, active or still fading (`portal_fade > 0.01`), within `PORTAL_RENDER_DISTANCE` (2048) of the camera.
+- Limits: `MAX_PORTALS = 4` apertures per frame; `MAX_PORTAL_RECURSION = 1`.
+- Per aperture (`_draw_one_portal`): scissor to the aperture's screen rectangle; write the aperture (inset by `PORTAL_APERTURE_INSET` = 4 units) into the stencil buffer; push its depth to the far plane; build the virtual camera from `EntityTable` portal columns and an oblique near-plane projection clipped at the destination; draw `_draw_portal_scene` where stencil equals the level; draw the rim and fade; then `_portal_flatten_depth` replaces the virtual scene's depth with the aperture plane's so later main-view passes depth-test against the portal, not the destination. Within `PORTAL_NEAR_STRADDLE` (24 units) of the plane the mask is drawn full-screen so the near plane cannot clip it.
+- The virtual scene runs the same brush, model, glow, effect, sprite, trigger, water, glass and fog passes on slots narrowed by the virtual frustum, with back-face culling on, and ends with the player glasses.
+- Portal scenes do not run shadow-map updates, terrain, the occlusion hooks or the distance-colour pass.
+
+### Split-screen
+
+Full detail: [Split-Screen](https://github.com/ViciousSquid/Fio/wiki/Split‐Screen). The host, not the renderer, implements it (`_paint_frame`): it clears the framebuffer once, then for the left and right halves sets scissor and viewport and calls `render_scene(..., clear=False)` followed by that view's post-scene draws (bullet marks, projectiles, debug rays, spatial grid, player glasses). Both halves use one projection with aspect `(width // 2) / height` and near plane 0.1. Player 1's call receives `visible_brush_slots`; player 2's receives `all_brush_slots` and `player2_view_matrix`. `splitscreen_active` is `True` in the frame input, which disables cell occlusion culling for both views. The renderer reads `GL_VIEWPORT` for its scene copies, so water, glass and portals work per half.
+
+---
+
+## 16. Display modes and render modes
+
+Two independent inputs select how brushes are drawn.
+
+**`brush_display_mode`** — the editor's **Display** box in the bottom bar (`MainWindow.display_mode_combobox`; items `Wireframe`, `Points`, `Solid Lit`, `Textured`, `Overlay`; default **`Textured`**). The console's `r_wireframe` drives the same box. In Play the host publishes `Textured` unless the box shows `Wireframe`, `Points` or `Overlay`.
+
+| Display | ForwardRenderer (with `render_mode` LIT) |
+|---|---|
+| `Textured` | textured brushes through the textured pass, untextured ones through the lit pass |
+| `Solid Lit` | every opaque brush through the lit pass: flat colour, lit, no textures |
+| `Overlay` | `Textured`, then every opaque and glow brush triangle as a white line (polygon offset `-1, -1`, `GL_LEQUAL`, no depth writes) |
+| `Wireframe` | brushes as their true edges (12 per box; a convex brush's real edges), models and terrain as line meshes, all depth-only on black, then coloured by distance |
+| `Points` | geometry depth-only on black, then a world-anchored point cloud coloured by distance |
+
+**Distance-colour pass** (`forward/distance.py`): after the depth-only geometry, the depth buffer is copied and one full-screen triangle rebuilds each pixel's world position (`uInvViewProj`) and colours it by distance from the eye along a ramp red → orange → yellow → green → cyan → blue over `SCAN_RANGE` = 1500 units, dimming beyond. In `Points` only pixels on a scan point light up: a jittered grid with `SCAN_SPACING` 9, core radius `SCAN_POINT_RADIUS` 2 and `SCAN_DENSITY` 0.5, laid on each surface in world space. If the program or the depth copy is unavailable, brushes are drawn as edges in their own colours instead. Grid: drawn after the pass for `Wireframe`, never for `Points`.
+
+**`render_mode`** — `QtGameView.current_render_mode`, default `RENDER_MODE_LIT`. The `[Shortcuts] key_toggle_wireframe` key (default `F2`) toggles it between `RENDER_MODE_LIT` and `RENDER_MODE_WIREFRAME`.
+
+| `render_mode` | Effect |
+|---|---|
+| `RENDER_MODE_LIT` (0) | everything above; shadows, water, glass and fog volumes are drawn only in this mode |
+| `RENDER_MODE_UNLIT` (1) | opaque brushes through the textured and lit passes; no shadows, water, glass or fog volumes |
+| `RENDER_MODE_WIREFRAME` (2) | `glPolygonMode(GL_LINE)`; all opaque brushes through the lit pass; no back-face culling |
+| `RENDER_MODE_VERTEX` (3) | `glPolygonMode(GL_POINT)`, point size 4 (clamped to the driver's range) |
+
+The host also contains an in-Play render-mode menu (`[1] Lit [2] Unlit [3] Wire [4] Vert`), but nothing in the code sets `show_render_menu` to `True`, so `UNLIT` and `VERTEX` are reachable only by assigning `view_3d.current_render_mode`.
+
+---
+
+## 17. Overlays, post-scene drawing and HUD
+
+Drawn by the renderer inside `render_scene` (all from `core/overlays.py`, `simple` program):
+
+| Overlay | When |
+|---|---|
+| grid (`set_grid`, `draw_grid`) | editing, grid visible |
+| path-node cubes | editing |
+| portal wireframes and normals | portal rows in `visible_thing_slots` with `portal_show_rim` |
+| selection (`_draw_selection_overlays`) | `primary_selection`: `outline` (or the brush's real edges for `brush_id`), `dashed_bounds`, `effect_billboard` preview box, `gizmo_pos` — depth test off |
+
+Drawn by the host after `render_scene`, through protocol methods:
+
+| Method | Host use |
+|---|---|
+| `draw_billboards(projection, view, positions, size, tex_id)` | monster projectiles: one instanced draw, size `(40, 40)`, sprite `projectile` (fallback `Monster`) |
+| `draw_player_glasses(projection, view, positions, width=40, height=18, lift=0, sprites=())` | players as glasses billboards (split-screen, spectators); portals draw them inside `_draw_portal_scene` |
+| `draw_bullet_marks(projection, view, marks)` | impact marks: 2-unit black cubes |
+| `draw_connection_lines` | editor I/O links |
+| `draw_face_highlight` | face mode hover |
+| `draw_component_overlay(projection, view, overlay, version)` | vertex/edge/face handles; buffer refilled only when `version` changes |
+| `draw_collision_visualization` | `showcollision` debug boxes |
+
+The host's own GL (monster debug rays, the `sg` spatial-grid lines) uses a small debug program it compiles itself in `_init_debug_resources`.
+
+The HUD, FPS counter, SysMon, messages, pause menu and plugin `render.overlay` drawing are 2D `QPainter` work after `endNativePainting()`; they are not part of any renderer. The host restores viewport, scissor, depth/stencil/blend/cull enables and pixel-store alignment before the painter draws.
+
+---
+
+## 18. Shader set and uniform conventions
+
+Sources are Python strings in `engine/shaders.py` (`DEFAULT_SHADERS`), compiled with `ShaderLoader.compile_from_source` (program validation off). `ShaderLoader` also writes them to `assets/shaders/` as an editable copy when that directory is writable; the renderer compiles the embedded strings (`_shader_source` reads a loose file only for a name missing from `DEFAULT_SHADERS`).
+
+### Programs (`renderer.shaders[name]`)
+
+| Name | Sources / derivation | Used for |
+|---|---|---|
+| `simple` | `simple.vert/frag` | overlays, brush edges, triangle overlay, bullet marks |
+| `lit` | `lit.*` (`lit_arm.*` in low-power) | convex lit brushes, glow, triggers, single flat models |
+| `textured` | `textured.*` (`textured_arm.*`) | convex textured brushes, single textured models |
+| `lit_brush_instanced` | `lit` with model/normal from instance attributes and colour/alpha from `iPayload` | box brushes, flat colour |
+| `brush_instanced` | `textured` with UV scale/shift from `iPayload`, UV angle from `iNormal0.w` | box brush faces |
+| `lit_instanced`, `textured_instanced` | `lit` / `textured` with model attributes and `iInstanceAlpha` | models |
+| `sprite` | `sprite.*` | player glasses |
+| `sprite_instanced` | `sprite` with centre/size/alpha per instance | FIRE/ORB/CUSTOM, projectiles, sprite fallback |
+| `sprite_layered` | `sprite_instanced` sampling `sampler2DArray sprite_layers` | entity sprites |
+| `effect_instanced` | `effect.*` | EXPLOSION |
+| `depth_cube`, `depth_cube_instanced` | `depth_cube.*` | shadow cube-maps |
+| `water` | `water.*` | water |
+| `glass` | `glass.*` (optional) | glass |
+| `fog` | `fog.vert` + `fog_arm.frag` | fog volumes |
+| `terrain` | `terrain.*` | terrain |
+| `distance` | `forward/distance.py` | Points / Wireframe |
+| `occlusion_probe` | `forward/occlusion.py` | occlusion probes |
+
+The portal mask, rim and fade programs (`portal_mask.*`, `portal_rim.*`, `portal_fade.frag`) are held in `_portal_*_shader` attributes, not in `shaders`. `DEFAULT_SHADERS` also contains `terrain_mesh.vert` and `grass.*`, compiled by the terrain.
+
+Instanced variants are **derived from the base source by text rewriting** (`ShadersMixin._instanced_vertex_source` and friends), so their lighting, fog and UV maths cannot drift from the path they accelerate. A rewrite that does not find the expected lines, or a compile failure, leaves the program absent and the pass uses its per-object path. Failure of a required program sets `_shader_init_failed`, so `ready` is `False`.
+
+### Conventions
+
+- **Matrices** are column-major; uniforms are named `projection`, `view`, `model`, `normalMatrix` (`mat3`, `transpose(inverse(mat3(model)))`).
+- **Uniform locations** are cached per program in `UniformCache` (`renderer.uniforms[name]`). `cache[name]` queries on first use; `cache.get(name, -1)` reads only what was preloaded. A location is valid from 0; only `-1` means absent.
+- **Vertex attributes**: 0 position, 1 normal, 2 texture coordinate; instance attributes from 3 (brush and model layouts) or 1 (sprite and effect layouts).
+- **Fragment output** is `FragColor`; lit shaders output `vec4(applyFog(result, FragPos), alpha)`.
+- **Lights**: `active_lights` (`int`) plus the `FioLightBlock` UBO at binding 2.
+- **Fog/ambient**: the seven `u*` uniforms of section 12.
+- **Texture units**:
+
+| Unit | Content |
+|---:|---|
+| 0 | `texture_diffuse`, `sprite_texture`, `sprite_layers`, water `normalMap`, `explosion_texture`, portal `behind` |
+| 1 | fog `noiseTexture` (3D) |
+| 2 | `sceneColor` (water, glass) |
+| 3 | `sceneDepth` (water), `uDepth` (distance pass) |
+| 4–11 | `shadowMaps[0..7]` (cube) |
+
+Sampler units for `shadowMaps[i]` are assigned once per program; the cube-maps (or texture 0) are bound on every lit pass because a `sampler2D` and a `samplerCube` may not share a unit at draw time.
+
+- **Portability**: no shader may define a function named like a GLSL built-in (`noise2` broke Intel) or use an identifier reserved by later GLSL / GLSL ES; `tests/renderer/test_shader_portability.py` enforces it and, where `glslangValidator` is installed, compiles every shader as desktop GLSL 3.30 and — through `player.gles_shaders.translate` — as GLSL ES 3.00.
+
+---
+
+## 19. Settings and console commands
+
+### `settings.ini`
+
+| Section / key | Default | Read by | Effect |
+|---|---|---|---|
+| `[Renderer] lowpower_mode` | detected (section 1) | `ForwardRenderer.__init__` | low-power shader set and light cap |
+| `[Renderer] shadows_enabled` | `True` (`False` on low-power) | `ForwardRenderer.__init__` | initial `shadows_enabled` |
+| `[Renderer] shadow_map_size` | 384 | `ForwardRenderer.__init__` | cube-map face size, clamped 256–2048 |
+| `[Renderer] occlusion_culling` | `True` | `OcclusionMixin._init_occlusion` | cell occlusion culling |
+| `[Display] vsync` | `True` | `main.py` at start-up | swap interval |
+| `[Display] show_fps` | `False` if absent | `QtGameView._paint_frame` | FPS counter |
+| `[Display] show_hud` | `True` | `QtGameView._paint_frame` | HUD |
+| `[Display] show_glasses` | `True` | `QtGameView.__init__` | player glasses |
+| `[Shortcuts] key_toggle_wireframe` | `F2` | `QtGameView.keyPressEvent` | LIT ↔ WIREFRAME render mode |
+
+Renderer settings are read when a `ForwardRenderer` is constructed; changing the file takes effect on the next start (or renderer swap).
+
+### Environment variables
+
+| Variable | Effect |
+|---|---|
+| `FIO_ARM_MODE` | force low-power detection on (`1`) or off (`0`) |
+| `FIO_GL_DEBUG=1` | keep PyOpenGL per-call error checks; wrapper uniform uploads |
+
+### Console commands
+
+Registered in `editor/console_commands.py`. All view-distance and fog commands write the shared `ViewDistance` and are on screen the next frame; none is saved.
+
+| Command (aliases) | Arguments | Effect |
+|---|---|---|
+| `r_list`, `r_info` | — | renderer name, Display mode, shadows, water quality cap, view distance and fog |
+| `r_renderer` | `[name]` | list registered renderers, or swap live (case-insensitive) |
+| `r_wireframe` (`wireframe`) | `[on\|off]` | sets the Display box to `Wireframe` / back to the previous mode; no argument toggles |
+| `r_shadows` (`shadows`) | — | toggles `renderer.shadows_enabled` |
+| `r_waterquality` (`waterquality`) | `[cheap\|expensive]` | session cap on water quality; no argument toggles |
+| `r_vsync` (`vsync`) | — | flips `[Display] vsync` in `settings.ini` (applies at next start) |
+| `r_clearcolor` | `r g b` (0–1) | sets `renderer.clear_color`; nothing reads that attribute — the frame is cleared to the fog colour (`r_fogcolor`) |
+| `r_viewdistance` (`r_culldistance`, `r_cullfogdist`, `r_cullfogdistance`, `viewdistance`, `culldistance`, `cullfogdist`, `cullfogdistance`, `farplane`) | `[units]` | view distance through `MainWindow.set_cull_distance` (keeps the **Cull Dist** spinbox in step); clamped to 500–20000; no argument prints it |
+| `r_distancefog` (`distancefog`) | `[on\|off]` | distance fog; no argument toggles |
+| `r_fogdistance` (`fogdistance`, `fogdist`) | `<start> <end>` \| `<end>` \| `auto` | pin or release the fog band |
+| `r_fogstart` (`fogstart`) | `<units>` \| `auto` | fog start |
+| `r_fogend` (`fogend`) | `<units>` \| `auto` | fog end (clamped before the far plane, with a warning) |
+| `r_fogdensity` (`fogdensity`) | `<value>` | exponential-squared coefficient; 0 = linear |
+| `r_fogcolor` (`r_fogcolour`, `fogcolor`, `fogcolour`) | `<r> <g> <b>` (0–255 or 0–1) | fog and background colour |
+| `r_ambient` (`ambient`) | `<level>` \| `<r> <g> <b>` \| `off` | global ambient light |
+| `showcollision` (`collisionvis`, `collision`) | see Console commands | collision debug boxes |
+| `sg` | — | spatial-grid debug lines (Play) |
+
+`r_renderer`, `r_vsync` and `vsync` are in `USER_ONLY_COMMANDS`: a map's `logic_command` entity cannot run them. The other commands can be fired from map logic (for example `r_fogcolor 40 30 60`).
+
+The commands `r_fog`, `r_water`, `r_glass`, `r_lighting` and `r_deferred` do not exist.
+
+### Editor controls
+
+| Control | Location | Maps to |
+|---|---|---|
+| **Display** | bottom bar | `QtGameView.brush_display_mode` → `brush_display_mode` |
+| **Cull Dist** | bottom bar; 500–20000, step 250, default 4096 | `MainWindow.set_cull_distance` → `ViewDistance.distance` |
+| Low-power Mode (reduced shaders), Enable Dynamic Shadows | Settings window | `[Renderer] lowpower_mode`, `shadows_enabled` |
+| `F3` in Play | `MainWindow.keyPressEvent` | toggles `show_sprites_in_play_mode` |
+
+---
+
+## 20. Diagnostics
+
+`RenderStats` (`engine/renderer/api.py`), reset at the start of each `render_scene`:
+
+| Field | Filled by ForwardRenderer |
+|---|---|
+| `total_brushes` | `len(all_brush_slots)` |
+| `visible_brushes` | brushes submitted by the lit, textured and edge passes |
+| `draw_calls` | incremented by: brush runs and per-row brush draws (lit, textured, glow, edges, triangle overlay), models, sprites, effects, water, glass, the distance pass, path-node cubes and `draw_billboards`. Not incremented by: shadow maps (counted separately), the grid, selection overlays, fog volumes, portal masks/rims, occlusion probes, player glasses, bullet marks |
+| `shadow_draw_calls` | every shadow-map draw |
+| `batched_draws` | texture binds / instanced batches |
+| `visible_tris` | triangles submitted by brush, model and terrain passes |
+| `entity_candidates`, `culled_entities` | sprite+model rows offered to the main view, and how many its frustum rejected |
+| `pass_ms` | CPU ms per `timed_pass` name (inclusive of nested passes) |
+| `details` | `'sprite texture array'` and `'occlusion'` lines (callables, evaluated when shown); not cleared by `reset()` |
+| `culled_brushes`, `total_tris` | not filled by `ForwardRenderer` |
+
+In split-screen the stats describe the last view drawn.
+
+Consumers: [SysMon](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon)) reads `draw_calls` and `visible_tris` (its brush counts come from the logic thread's frustum result). [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) shows the registry name of the active renderer, the counters, `pass_ms`, the `details` lines, `prepare_ms`, `paint_ms`, publication rates and the rows each table read.
+
+Tools: `tools/bench_compare.py` (scripted end-to-end frame benchmark through the real host), `tools/occlusion_compare.py` (A/B report for occlusion), `tools/profile_uniform_uploads.py` (per-pass uniform upload cost).
+
+---
+
+## 21. Source files and tests
 
 | File | Role |
 |---|---|
-| `engine/renderer/__init__.py` | the public renderer package: everything outside code may import; loads no OpenGL |
-| `engine/renderer/api.py` | the `Renderer` protocol, `FRAME_INPUT`, `RenderStats`, `SelectionOverlay` / `EffectBillboard`, the GL-state rule |
-| `engine/renderer/registry.py` | renderer registry: name → factory (`"Forward"` built in) |
-| `engine/renderer/core/base.py` | `RendererCore`: optional reusable infrastructure, and `cleanup()` of what it owns |
-| `engine/renderer/core/resources.py` | texture cache, sprite table, OBJ/GLB models, effect frames, shader loading |
-| `engine/renderer/core/geometry.py` | cube and sprite primitives, angled-brush mesh cache |
-| `engine/renderer/core/tables.py` | RenderTable/EntityTable lookups: matrices, texture ids, sprite recipes |
-| `engine/renderer/core/visibility.py` | culling, pass classification, light/shadow-caster selection, portal camera maths |
-| `engine/renderer/core/overlays.py` | editor and debug overlays: grid, gizmo, selection, portal wireframes, connection lines, … |
-| `engine/renderer/core/diagnostics.py` | `timed_pass` pass timing |
-| `engine/renderer/forward/renderer.py` | `ForwardRenderer`: `render_scene` frame/pass orchestration and `cleanup()` |
-| `engine/renderer/forward/passes.py` | opaque/textured/glow brushes, edges and triangle overlay, terrain, models, sprites, effects, water/glass/fog |
-| `engine/renderer/forward/lighting.py` | light UBO, fog/ambient upload, point-light cube-map shadows |
-| `engine/renderer/forward/portals.py` | stencil portals: aperture masks, recursion, portal virtual scene |
-| `engine/renderer/forward/instancing.py` | instance VBO/VAO layouts and packing from table columns |
-| `engine/renderer/forward/shaders.py` | forward shader set, instanced and low-power variants, sprite texture array |
-| `engine/renderer/forward/distance.py` | Wireframe/Points distance-colour pass |
-| `engine/render_table.py` | dense brush/render projection |
-| `engine/entity_table.py` | dense entity/light/portal/effect/model projection |
-| `engine/change_journal.py` | runtime change notification for dense projections |
-| `engine/render_cull.py` | distance-culling and visibility helpers |
-| `engine/render_keys.py` | packed numerical draw keys, stable sorting and run detection |
-| `engine/view_distance.py` | live camera view-distance and fog-distance settings |
-| `engine/threaded_game_state.py` | double-buffered render-state publication and ownership |
-| `engine/qt_game_view.py` | Qt/OpenGL viewport and frame orchestration |
-| `engine/mover_table.py` | dense mover/door runtime state used by simulation and render publication |
-| `engine/shaders.py` | shader sources, compilation and shared light-capacity definitions |
-| `tools/debug_tables.py` | live dense-table/render instrumentation |
+| `engine/renderer/` | see [section 2](#2-package-layout) |
+| `engine/shaders.py` | shader sources, light capacities, `light_ubo_source`, `SHADOW_GLSL`, `FOG_GLSL`, low-power detection |
+| `engine/render_table.py`, `engine/entity_table.py` | dense brush and entity projections |
+| `engine/change_journal.py` | runtime change notification for the tables |
+| `engine/mover_table.py` | mover/door state published into `RenderTable` in Play |
+| `engine/logic_render.py` | `LogicRender.prepare_render_state`, frustum |
+| `engine/threaded_game_state.py` | `RenderState`, double-buffered publication |
+| `engine/qt_game_view.py` | host: context, frame input, paint, renderer swap, HUD |
+| `engine/view_distance.py` | view distance, fog, ambient |
+| `engine/render_cull.py` | GL-free distance-cull and visible-XZ-box helpers |
+| `engine/render_keys.py` | `KeyLayout`, `sort_into_runs`, `runs_in_order` |
+| `engine/cell_cull.py` | cell groups, probe book, probe governor |
+| `engine/sprite_layers.py` | sprite texture array |
+| `engine/terrain.py` | terrain rendering |
+| `engine/sysmon.py`, `tools/debug_tables.py` | instrumentation |
 
----
+Tests (see the [Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide) for how to run each tier):
 
-# Design Summary
-
-Fio's current renderer is a **data transformation pipeline between world authority and the GPU**.
-
-```
-                    AUTHORING
-                        │
-                        ▼
-              authoritative world
-                        │
-              Python objects/data
-                        │
-            ┌───────────┴───────────┐
-            ▼                       ▼
-       RenderTable             EntityTable
-            │                       │
-            └───────────┬───────────┘
-                        ▼
-              dense execution state
-                        │
-          ┌─────────────┼─────────────┐
-          ▼             ▼             ▼
-      visibility   classification   runtime state
-          │             │             │
-          └─────────────┼─────────────┘
-                        ▼
-                    render keys
-                        ▼
-                 stable sorting
-                        ▼
-                 equal-key runs
-                        ▼
-              packed instance data
-                        ▼
-                 OpenGL 3.3 Core
-                        ▼
-                       GPU
-```
-
-The fundamental principle is:
-
-> **The authoring model is object-oriented. The execution model is data-oriented.**
-
-Fio does not require the entire engine to become one monolithic array structure.
-
-Instead, it projects the information needed by each execution domain into dense representations and keeps that information numerical through the expensive part of the frame.
-
-The current renderer therefore is not merely an OpenGL layer placed on top of the world model.
-
-It is:
-
-```
-world
-  → project
-  → journaled update
-  → classify
-  → cull
-  → sort
-  → batch
-  → pack
-  → GPU
-```
-
-The GPU is the final stage of that pipeline, not the place where the renderer's fundamental decisions begin.
+| Directory | Covers |
+|---|---|
+| `tests/renderer/` | tables, journals, render keys, culling, light budget and fade, instance payloads, the contract and import boundary, shader portability, uniform-location rule, occlusion bookkeeping; GL-marked files for real submission and line limits |
+| `tests/visual/` | real-GL pictures: lit scene, distance fog, fog floor, opaque face culling, sprite layers, water quality, scene-capture reuse, projection equivalence, terrain |
+| `tests/e2e/test_renderer_hot_swap.py`, `test_renderer_gl_lifetime.py`, `test_deferred_renderer_example.py`, `test_debug_tables_oracle.py`, `test_raw_uniform_uploads.py` | the host path: live swap, GL resource lifetime, the example renderer, counters against measured GL draws, raw uniform uploads |
+| `tests/performance/test_renderer_benchmark.py` | opt-in timing report |

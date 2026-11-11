@@ -1,348 +1,176 @@
+> Applies to Fio 3.5.0.1111.
+
 <img src="https://github.com/user-attachments/assets/23a671e6-624c-4900-95ae-b5cc8426c701" width="700">
 
-**Debug Tables** (**Dense Numerical Instrument**) is real-time developer tool for inspecting the dense data used by the [renderer](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview).
+# Debug Tables
 
-> Intended to make the [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable)/[EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable) rendering pipeline visible rather than treating it as a black box.
+Debug Tables is a read-only instrument window (`tools/debug_tables.py: DebugTablesWindow`) that shows the dense numeric state Fio renders and simulates from: the published [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable) and [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable), the monster AI's `MonsterTable`, the terrain's `TerrainTable`, the render keys and runs derived from them, the change records, per-pass timings and the active renderer's own counters. It reads only the `Renderer` contract (`render_stats`) and published data, so it works unchanged with any renderer. It is also the reporter used by the oracle capture/diff tools described at the end of this page.
 
-### More: [What Debug Tables is for](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables#what-debug-tables-is-for)<br><br>
+Open it with **Debug → Debug Tables**. The module is imported only when the action is first triggered; one window exists per main window (`show_debug_tables` raises the existing one).
 
-Open it from:
+## How it samples
 
-**Debug → Debug Tables**
+- A 250 ms `QTimer` calls `refresh()`; **Refresh** calls it immediately; a selection change (`MainWindow.selection_changed`) updates the follow views at once from the tables already copied.
+- `refresh()` leases the published frame (`ThreadedGameState.get_render_state()`), copies every non-object NumPy column of both tables into `FrozenTable` objects together with `visible_brush_slots`, `is_play_mode`, `timestamp` and `prepare_ms`, and releases the lease before doing anything else. It never keeps the frame, because a held lease stops the logic thread publishing (`tests/tools/test_debug_tables.py::test_sampling_does_not_hold_the_published_frame`).
+- `MonsterTable` is copied under the monster lock **only if the lock is free** (`acquire(blocking=False)`); when the AI holds it the previous copy is kept and its age is shown.
+- `TerrainTable` is copied from `main_window.terrain.table` on the GUI thread (which is where the terrain is advanced), with no lock. A map without an enabled terrain has no terrain table: the tab is empty and the dashboard says so.
+- Object columns (`refs`) are not copied.
+- Opening the window turns on change-detection timing (`engine.change_detection.timing(True)`), so the per-site microsecond figures are measured from then on.
 
-The **Debug** menu also contains **Project Overview…** and **Validate All Connections…**, providing map-level, I/O-level and dense-rendering diagnostics in one place.
+Nothing is written to the world, the tables or the renderer.
 
-## Purpose
+## Window controls
 
-Fio's renderer does not normally need to reconstruct authored objects in order to render the world. The runtime publishes dense numerical state through:
+| Control | Default | Effect |
+|---|---|---|
+| renderer label | — | registry name of the active renderer in upper case (`QtGameView.renderer_mode`; change it with `r_renderer`) |
+| **FOLLOW SELECTION** | on | trace the editor's primary selection through the tables (below) |
+| **ALWAYS ON TOP** | on | toggles `Qt.WindowStaysOnTopHint` (the window is a `Qt.Tool` window) |
+| **Refresh** | — | sample now |
+| **Export** | — | write the snapshot archive (below) |
 
-* `RenderTable` — dense brush/render-projection state
-* `EntityTable` — dense entity state
-* visible integer slot arrays — the rows selected for the current view
+The status line reads `DETACHED — ...` when there is no logic thread, `ATTACHED — dense tables not published yet` before the first frame, and otherwise `ATTACHED | frame age N ms | inspector sample N ms`, followed by `| FOLLOW ...` and, after an export, `| EXPORT <path>`.
 
-Debug Tables exposes those structures directly.
+## Tabs
 
-The window is **read-only**. It does not create a second world representation and does not modify the rendering pipeline.
+### PIPELINE
 
-The tool reads the published render-state snapshot used by the live editor/runtime.
+A bar chart (logic `prepare`, GUI `paint`, and the eight most expensive passes, in microseconds) above a text dashboard:
 
-## Renderer label
+| Section | Lines | Source |
+|---|---|---|
+| `PIPELINE / PUBLISHED STATE` | per table: rows, capacity, dense bytes, **rows read last frame**; total ndarray storage | `count`, column lengths, `nbytes`, `rows_read` |
+| `PUBLICATION (double-buffered)` | frames published per second; swaps declined per second | `ThreadedGameState.published_frames` / `declined_swaps`, as rates over at least 0.5 s |
+| `TIMINGS (measured, CPU)` | renderer name; simulation tick; monster AI update; prepare (logic thread); paint (GUI thread) | `LogicThread.tick_ms`, the AI thread's `update_ms`, `RenderState.prepare_ms`, `QtGameView.paint_ms` |
+| | draw calls, shadow-map draws, batched draws, visible triangles | `RenderStats.draw_calls`, `shadow_draw_calls`, `batched_draws`, `visible_tris` |
+| | entity rows offered, frustum-culled, drawn | `RenderStats.entity_candidates`, `culled_entities` |
+| | one line per entry of `RenderStats.details` | renderer-published text or callables (the forward renderer publishes `sprite texture array` and `occlusion`) |
+| `CHANGE RECORDS (M4)` | RenderTable `generation` and its `transform`, `material`, `extent`, `shown` versions; per change-detection site, rows examined and microseconds per published frame since the last refresh; `oracle ON` when `FIO_RENDER_ORACLE` is set | `engine.change_detection.DETECT.sites` |
+| `MONSTER AI (MonsterTable)` | pass (`dense` or the reason for the per-monster path); rows, capacity, bytes, rows read last tick, copy age; AI update time and how much of it waited for the monster lock; row count per mode; line-of-sight rays, shots fired, rows through Python, teams; dense phase times | `MonsterTable` and the AI thread |
+| `TERRAIN (TerrainTable)` | residency (streaming radius or bounded), resident / built / dirty / allocated / capacity; drawn and frustum-culled chunks, triangles drawn of built, terrain pass ms; built chunks per LOD grid; build budget and textures/grass flags; CPU table bytes and GPU heightfield bytes | `TerrainTable`, the terrain's counters copied back by the host, `Terrain.UPDATE_BUDGET_MS`, `MAX_UPDATES_PER_FRAME` |
+| `PASSES (inclusive)` | every `timed_pass` name and its CPU ms, most expensive first | `RenderStats.pass_ms` |
 
-The top bar shows the **active renderer's registry name**, upper-cased, in Fio orange (`#f08000`): `FORWARD`, `DEFERRED`, … Its tooltip points at `r_renderer`, the console command that switches renderer live.
+On a still frame every change-detection site should read 0 rows whatever the size of the world, and "rows read last frame" should be 0 for both tables. Pass times are inclusive: `portals (incl. their views)` and `shadow maps` include the passes they run. The `GPU heightfield` figure is computed from `_height_pages` / `_page_layers` read off the `Terrain` object; those attributes belong to the renderer's `TerrainGL`, so the line reports `0 page(s) x 0 layers = 0 bytes`.
 
-Debug Tables works **unchanged with any renderer** — the built-in `Forward`, a test renderer, a plugin renderer such as the Deferred example. It reads only the published dense tables and the renderer contract (`render_stats` and the registry name); it knows no renderer's internals. Switching renderer while the window is open simply updates the label and the renderer's figures on the next refresh.
+Monster modes are `skipped`, `dead`, `asleep`, `chase`, `search`, `scalar`, `waiting` (`engine.monster_table.MODE_NAMES`).
 
-**ALWAYS ON TOP** (on by default) keeps the window above the editor; untick it to let the editor cover it.
+### RENDERTABLE, ENTITYTABLE, MONSTERTABLE, TERRAINTABLE
 
-## Pipeline
+Each is a raw array browser (`RawTable`): an **ARRAY** drop-down listing every non-empty ndarray field of the copied table, a header line `shape=(...) dtype=... bytes=...`, and a grid with one row per slot. Multi-dimensional columns are flattened to one grid column per element, named `name[i]`. Only live rows are listed (`[:count]`; for `TerrainTable`, whose freed slots are reused, up to `row_extent`); `bytes` is the whole allocation. Integers print as integers, floats to five significant digits, booleans as `1`/`0`. The scroll position is kept across refreshes, and the grid is only reset when the selected array changed.
 
-The Pipeline tab shows the current dense execution path:
+`RenderTable`'s `center` and `half` are views of `bounds` and are browsed through `bounds`. `MonsterTable` exists only after a dense AI tick in Play.
 
-```text
-World / LogicThread
-        ↓
-RenderTable + EntityTable
-        ↓
-visible integer slots
-        ↓
-renderer key generation / sorting
-        ↓
-contiguous runs
-        ↓
-instanced GL submission
-```
+### KEY MICROSCOPE
 
-It also reports:
+Rebuilds the textured box pass's render keys from the copied tables: the visible slots without `CLASS_HAS_GEOMETRY`, their drawable faces (`tex_name_id >= 0`, not `TEX_ID_SKIP`, and not `TEX_ID_NODRAW` in Play), packed with `KeyLayout([('texture', 32), ('face', 3)])` and sorted with `sort_into_runs`. It lists the number of visible cube rows, drawable faces and contiguous runs, the first 80 runs (`rows a-b  n=  key=0x...  tex=  face=`) and a histogram of the first 32 distinct keys.
 
-* live RenderTable row count
-* RenderTable allocated capacity
-* live EntityTable row count
-* EntityTable allocated capacity
-* NumPy memory used by each table
-* total dense numerical storage
-* published render-state frame age
-* rows read last frame for each table
-* frames published and swaps declined per second
-* measured CPU timings: simulation tick, monster AI update, prepare (logic thread), paint (UI thread)
-* the active renderer (`renderer <name>`)
-* renderer draw-call count
-* **shadow-map draws**
-* batched draw count
-* visible triangle count
-* entity rows offered to the entity passes, frustum-culled and drawn
-* **renderer detail lines** — whatever diagnostics the active renderer publishes in `RenderStats.details` (for example `ForwardRenderer`'s `sprite texture array`, or the Deferred example's `G-buffer`)
-* a **MONSTER AI** section (MonsterTable rows, modes, line-of-sight rays, dense phase timings) in Play
-* a **TERRAIN** section (TerrainTable residency, built/dirty chunks, drawn/culled chunks, triangles, LOD grids, memory) when the map has terrain
-* per-pass CPU timings (inclusive)
+The key shown is the **logical** key: its texture field is the table's texture-name id. The forward renderer's `BRUSH_RUN_KEY` has the same layout with the resolved GL texture name in that field, so run boundaries correspond but key values differ. Convex brushes are not part of this view.
 
-**Draw calls** count scene draws only. **Shadow-map draws** are counted separately (`RenderStats.shadow_draw_calls`, counted at every shadow draw site), and editor overlays such as the grid, selection outline and gizmo are in neither. For the built-in renderer, draw calls + shadow-map draws equals the GL draws issued inside `render_scene` minus those overlays.
+### MEMORY
 
-The tool deliberately does **not** invent CPU stage timings. It reports only measurements that are actually available from the published state and renderer statistics.
+For every copied table, each ndarray field with its live shape, dtype and allocated bytes.
 
-## RenderTable
+### SELECTION
 
-The **RENDERTABLE** tab provides direct read-only access to the NumPy arrays held by the live `RenderTable`.
-
-Select any available array from the `ARRAY` selector to inspect its rows and values.
-
-Each array view reports its:
-
-* shape
-* dtype
-* allocated byte size
-* live row values
-
-The table contains dense render information such as transforms, classification flags, texture identifiers, UV state, colours, geometry identifiers and special-material state.
-
-This is the actual numerical representation consumed by the renderer; the Debug Tables window does not translate it back into Brush objects for display.
-
-## EntityTable
-
-The **ENTITYTABLE** tab performs the same inspection for the live `EntityTable`.
-
-This exposes the dense numerical representation of renderable entities, including fields used to classify and submit models, sprites and Effects.
-
-This makes it possible to inspect the data that reaches the renderer without relying on the original authored `Thing` representation.
-
-## MonsterTable
-
-The **MONSTERTABLE** tab shows the monster AI's dense `MonsterTable` in the same way. It exists only in Play mode.
-
-The table is copied only when the monster lock is free, so the instrument never makes the AI wait; when the lock is busy the previous copy is kept, and its age is shown on the dashboard.
-
-## TerrainTable
-
-The **TERRAINTABLE** tab shows the terrain's dense `TerrainTable`. A map without terrain, or with terrain switched off, has no table, and the dashboard says so explicitly.
-
-## Key Microscope
-
-The **KEY MICROSCOPE** shows the logical render-key stream generated from the visible RenderTable rows.
-
-For the cube-brush path, the logical key layout is:
+With **FOLLOW SELECTION** on, the primary selection's id (`brush['id']` or `properties['id']`) is looked up in each copied table's `slot_of_id`. The tab prints every column value of every row found, per table. The same rows are highlighted (orange) and scrolled into view in the raw tabs, and the status line shows the chain:
 
 ```text
-[ texture-name-id: 32 bits | cube-face: 3 bits ]
+FOLLOW id=<uuid> -> render-row=<slot> -> key=0x... -> run=<n>
+FOLLOW id=<uuid> -> entity-row=<slot> -> sprite-key=<id> -> monster-row=<row> mode=<name> -> target=player
 ```
 
-The tool:
-
-1. Starts from the current visible RenderTable slots.
-2. Filters out non-cube geometry.
-3. Examines the six texture slots for each visible cube brush.
-4. Removes faces marked as non-drawable.
-5. Packs each drawable face into an integer render key.
-6. Sorts those keys into contiguous runs.
-7. Reports the resulting runs and key distribution.
-
-The display includes:
-
-* visible cube rows
-* drawable faces
-* number of contiguous runs
-* run start/end positions
-* run lengths
-* packed hexadecimal keys
-* texture-name IDs
-* cube-face IDs
-* key frequency distribution
-
-For example:
-
-```text
-RENDER-KEY MICROSCOPE
-
-Logical key layout: [ texture-name-id:32 | cube-face:3 ]
-
-visible cube rows   1,024
-drawable faces      5,781
-contiguous runs        47
-
-RUNS
-  000  rows     0-  143  n=144  key=0x0000000123  tex=  36 face=3
-  001  rows   144-  287  n=144  key=0x0000000243  tex=  72 face=3
-  ...
-```
-
-This makes batching behaviour directly inspectable instead of relying on a single draw-call count.
-
-### Logical key vs final renderer key
-
-The microscope displays the **logical brush key**.
-
-The logical key uses `texture-name-id` so the numerical projection remains independent of OpenGL resource handles.
-
-At the renderer boundary, the texture-name ID is resolved to the corresponding **GL texture ID**, which is used by the renderer's final brush key.
-
-Therefore the microscope intentionally shows the key one step before the GL-resource resolution boundary.
-
-## Follow Selection
-
-Enable **FOLLOW SELECTION** to trace the currently selected object through the dense representation.
-
-When the selected object has an ID, Debug Tables resolves that ID against the live tables and can show:
-
-```text
-authored ID
-    ↓
-RenderTable row
-    ↓
-logical render key
-    ↓
-render run
-```
-
-For entity rows it can also show:
-
-```text
-authored ID
-    ↓
-EntityTable row
-    ↓
-sprite-key
-```
-
-This allows a specific object selected in the editor to be followed into the numerical rendering pipeline.
-
-In Play, a monster also shows its MonsterTable row:
-
-```text
-authored ID
-    ↓
-MonsterTable row (mode)
-    ↓
-target
-```
-
-The chain is shown on the status line and is re-applied on every refresh, so it stays visible. (Previously it was only re-added when it changed, so it vanished on the next 250 ms refresh.)
-
-If an ID cannot be found in any table, the tool reports, live:
-
-```text
-FOLLOW id=<id> -> ID NOT PRESENT IN RENDERTABLE, ENTITYTABLE OR MONSTERTABLE
-```
-
-(Previously this message appeared only in the export.)
-
-This is useful for diagnosing stale projections, missing rows, selection mismatches and unexpected classification.
-
-### Selection highlighting
-
-With **FOLLOW SELECTION** on, selecting an object anywhere — in the viewport or in the [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) — highlights its row in Fio orange in whichever of the **RENDERTABLE**, **ENTITYTABLE**, **MONSTERTABLE** and **TERRAINTABLE** views contain it. The row is selected and scrolled into view immediately, without waiting for the next refresh.
-
-## Selection
-
-The **SELECTION** tab shows the followed object's dense representation: every column of every row its ID has, table by table.
-
-```text
-SELECTION  id=<id>
-
-RenderTable  row 42
-  bounds                       ...
-  class_bits                   ...
-  ...
-```
-
-## Memory
-
-The **MEMORY** tab lists every NumPy array in every copied table (RenderTable and EntityTable, plus MonsterTable in Play and TerrainTable when the map has terrain).
-
-For each field it reports:
-
-```text
-TABLE / FIELD
-SHAPE
-DTYPE
-BYTES
-```
-
-Both live row count and allocated capacity matter here.
-
-Fio's dense tables retain allocated storage beyond the current live row count, so the displayed byte count represents the actual NumPy allocation rather than an estimate based only on populated rows.
-
-## Live Updates
-
-Debug Tables refreshes automatically every 250 ms while open.
-
-The raw array views expose the currently published tables. The window therefore follows the runtime's published render-state boundary rather than independently rebuilding scene state.
-
-The window can also be manually refreshed with **Refresh**.
+`key` and `run` appear only when the brush's row is in `visible_brush_slots` and has a drawable face (the first drawable face is used). `sprite-key` appears when `sprite_key_id >= 0`. Other outcomes: `NO SELECTION`, `SELECTION HAS NO ID`, `ID NOT PRESENT IN RENDERTABLE, ENTITYTABLE OR MONSTERTABLE`.
 
 ## Export
 
-Use **Export** to save a complete numerical debug snapshot as a ZIP archive.
+**Export** writes a ZIP (`fio_debug_tables_YYYYMMDD_HHMMSS.zip` by default):
 
-The exported format is:
+| Member | Content |
+|---|---|
+| `manifest.json` | format `fio-debug-tables-v1`, the member list, and a note that arrays are exported at full capacity |
+| `pipeline.json` | export and snapshot times, frame age, the timings dictionary, play mode, renderer name, rows/capacity/bytes of each table, the draw counters, and the monster and terrain summaries (or `"terrain_table": null`) |
+| `pipeline.txt` | the PIPELINE dashboard text |
+| `RenderTable/*.npy`, `EntityTable/*.npy` | every copied ndarray field, full allocated capacity |
+| `MonsterTable/*.npy` | in Play, after a dense tick |
+| `TerrainTable/*.npy` | maps with an enabled terrain |
+| `visible_brush_slots.npy` | the frame's visible slots |
+| `KeyMicroscope/*.npy`, `key_microscope.json`, `key_microscope.txt` | `visible_cube_slots`, `row`, `face`, `texture_name_id`, `logical_keys`, `sort_order`, `run_starts`, `sorted_keys`, `unique_keys`, `key_counts`; the layout; the tab text |
+| `memory.json`, `memory.txt` | per field: `shape`, `live_shape`, `dtype`, `bytes`; the tab text |
+| `follow_selection.txt` | the follow chain |
+
+Arrays are saved with `allow_pickle=False`. Use `count` / `live_shape` from `memory.json` to find the populated prefix.
+
+## What to use it for
+
+| Question | Where to look |
+|---|---|
+| Did an edit or I/O input reach the renderer's data? | SELECTION / the raw tab for the row; "rows read last frame" should rise by the rows touched |
+| Is something re-reading the world every frame? | "rows read last frame" and the change-detection sites on a still frame |
+| Why is a brush in the wrong pass? | `class_bits` of its row |
+| Why are there so many draws? | KEY MICROSCOPE run count; `draw calls` / `batched draws` |
+| Is the renderer starving publication? | `swaps declined /s` against `frames published /s` |
+| Which pass costs CPU? | PASSES |
+| Is a new renderer filling the contract's counters? | TIMINGS and the `details` lines with that renderer active |
+| Did a new column resolve correctly? | add it to the table's `_COLUMNS`; it appears in the raw tab, MEMORY and the export with no change to this tool |
+
+Debug Tables reports what the tables hold and what the renderer says it did; it measures neither. The oracle workflow below pairs it with an independent measurement for that reason.
+
+## Oracle capture and diff
+
+`tools/oracle_capture.py` and `tools/oracle_diff.py` compare two revisions of the engine by what they render and what Debug Tables reports.
+
+### Capture
 
 ```text
-fio-debug-tables-v1
+xvfb-run -a python tools/oracle_capture.py --out before.npz \
+    --unbudgeted-terrain maps/_SHOWCASE.json maps/BigWorld_streaming_test.json
 ```
 
-The archive can contain:
+| Argument | Default | Meaning |
+|---|---|---|
+| `maps...` | required | levels to capture |
+| `--out` | required | the `.npz` capture file |
+| `--tree` | this checkout | another checkout to capture (for example a `git worktree` at another commit); its `settings.ini` is restored afterwards |
+| `--ticks` | 120 | ticks to play |
+| `--every` | 20 | record every N ticks (tick 0 included) |
+| `--unbudgeted-terrain` | off | lift the terrain's wall-clock build budget (`Terrain.UPDATE_BUDGET_MS`, `MAX_UPDATES_PER_FRAME`) so streaming does not depend on timing |
+
+It needs a display with OpenGL. Each level runs in a `tests.helpers.session.FioTestSession` (240×136) on a **stepped clock** (`time.perf_counter` replaced by the effect clock origin plus whole 60 Hz ticks), with `random` and NumPy seeded to 1234 and scripted input (walk forward, alternate strafing every 30 ticks, turn ±5 every 25, fire every 15). A level with no Player Start is captured in the editor view. SysMon and the FPS counter are switched off, and `effect_spawn_time` is stored relative to the clock origin (zero stays zero).
+
+At every checkpoint it records, under keys `<source>/<level>/<tick>/...`:
+
+| Source | Records |
+|---|---|
+| `indep/` | read without Debug Tables: every column of the published `render_table` and `entity_table`, `visible`, the frame's `pixels`, and `gl_draws` — the number of `glDrawArrays`, `glDrawElements`, `glDrawArraysInstanced` and `glDrawElementsInstanced` calls issued inside `render_scene`, excluding `draw_grid` and `_draw_selection_overlays` |
+| `oracle/` | read from a `DebugTablesWindow` (timer stopped, `refresh()` called): every frozen column, `rows_read` per table, `visible`, and `draws` — the four counters parsed from the dashboard line `draw calls ... shadow-map draws ... batched draws ... visible triangles ...` |
+
+### Diff
 
 ```text
-manifest.json
-pipeline.json
-pipeline.txt
-
-RenderTable/
-EntityTable/
-MonsterTable/      (Play mode)
-TerrainTable/      (maps with terrain)
-
-visible_brush_slots.npy
-
-KeyMicroscope/
-key_microscope.json
-key_microscope.txt
-
-memory.json
-memory.txt
-follow_selection.txt
+python tools/oracle_diff.py before.npz after.npz [--noise again.npz]
 ```
 
-The RenderTable, EntityTable, MonsterTable and TerrainTable arrays are exported as NumPy `.npy` files.
+Compares the two captures record by record, bit for bit (shape, dtype and bytes). It prints the number of identical records, differing records and records present in only one capture, then one line per differing field with the number of checkpoints and an example (for `pixels`: how many pixels differ and their bounding box). With `--noise` — a second capture of the *after* revision — an element that differs before/after is reported only if it is stable between the two after-runs, which removes run-to-run noise. Exit status is 1 if anything remains, else 0.
 
-`pipeline.json` records the active `renderer` and `shadow_draw_calls` alongside the draw-call, batched-draw and triangle counts, plus monster and terrain figures when those tables exist.
+A change passes when both the `oracle/` and the `indep/` records agree with the other revision.
 
-The arrays are exported at their **full allocated capacity** rather than being truncated. The live row count and live shape are recorded separately in the memory metadata.
+### In the test suite
 
-This makes the export useful for offline analysis as well as immediate debugging.
+| Test | What it holds |
+|---|---|
+| `tests/e2e/test_debug_tables_oracle.py` | Debug Tables' counters against GL draws counted by wrapping `OpenGL.GL`, on the same frames, with Forward, then an unrelated renderer, then Forward again |
+| `tests/e2e/test_change_records.py` | Debug Tables' copy of the published RenderTable equals a table rebuilt from scratch from the same world, after each kind of write |
+| `tests/visual/test_oracle_crosscheck.py` | the table oracle (published RenderTable equals a rebuild) and the draw oracle (what reached the GPU, per triangle) checked against each other, with injected faults |
+| `tests/tools/test_debug_tables.py` | sampling does not hold the frame; the copy is a copy; every tab, control, follow chain and export member described on this page (the `test_wiki_*` cases) |
 
-## What Debug Tables is for
+`FIO_RENDER_ORACLE=1` is a different mechanism with a related purpose: it makes every site that trusts a change record redo the comparison the record replaced and raise `engine.change_detection.MissedChange`; `FIO_RENDER_ORACLE=record` appends the miss to `change_detection.MISSES` instead, and the suite's `conftest.py` fails any test that leaves one. Debug Tables shows `oracle ON` when it is active.
 
-Debug Tables is particularly useful when investigating:
+## Related tools
 
-* unexpected RenderTable contents
-* missing or duplicated dense rows
-* entity classification problems
-* sprite/model/Effect projection errors
-* incorrect render keys
-* excessive render runs
-* poor batching
-* stale selection mappings
-* live entity or brush insertion
-* dense-table capacity growth
-* render-state publication problems
-* discrepancies between dense state and visible rendering
-
-It is also useful when developing the renderer itself: the numerical data can be inspected before changing the rendering code, making it possible to determine whether a problem originates in projection, classification, key generation, batching or GL submission.
-
-## Using Debug Tables when writing a renderer
-
-Because it reads only the dense tables and the renderer contract, Debug Tables is the natural instrument for a new renderer: switch to it with `r_renderer`, and the label, the table rows, the visible slots and your renderer's own counters appear with no changes to the tool. Publish your renderer's own diagnostics through `RenderStats.details` and they appear as lines in the PIPELINE tab.
-
-Debug Tables reports what a renderer was given and what it *says* it did. Treat it as an **oracle to check against an independent measurement**, not as proof on its own: `tests/e2e/test_debug_tables_oracle.py` compares its readings with a measurement that never opens it — the published frame read directly and the GL draws counted by wrapping `OpenGL.GL` — across renderer swaps.
-
-See the [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide).
-
-## Design principle
-
-Debug Tables is deliberately built around the same dense representation used by the renderer.
-
-It does not maintain a parallel debug scene, duplicate the world model or convert the tables back into collections of authored objects.
-
-The purpose is simple:
-
-> **What the renderer sees should be inspectable.**
-
-That makes the dense rendering pipeline observable all the way from an authored object's identity through table rows and packed keys to the renderer's submission statistics.
+| Tool | Purpose |
+|---|---|
+| `tools/bench_compare.py` | scripted end-to-end frame benchmark through the real host (`--occlusion settings\|off\|on`, `--frames`, `--json`) |
+| `tools/occlusion_compare.py off.json on.json` | A/B report of two `bench_compare.py` runs; see [Cell Occlusion Culling](https://github.com/ViciousSquid/Fio/wiki/Cell-Occlusion-Culling) |
+| `tools/bench_instance_uploads.py` | change-detection rows and instance bytes uploaded per frame (`--no-raster`, `--logic`, `--scale N`) |
+| `tools/bench_terrain.py` | terrain draw cost |
+| `tools/perf_gate.py` | the production-path performance gate against a base revision |

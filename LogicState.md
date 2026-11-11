@@ -1,419 +1,180 @@
+> Applies to Fio 3.5.0.1111.
+
 # LogicState
 
 <img width="45" height="45" alt="LogicState" title="LogicState" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
 
-`LogicState` is Fio's general-purpose persistent state entity for the event-driven I/O system.
+`LogicState` is Fio's state primitive: a named store of typed key/value pairs that is read, written, compared and modified only through [I/O](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) inputs, and that reports every write and every test as an output. It is never evaluated per frame. Stores are identified by `store_name`; all `LogicState` entities with the same store name, in any level, are views of one store held in a process-wide registry.
 
-It provides a small, deterministic state model that can be read, written, compared and manipulated through normal Fio inputs and outputs. State is represented using typed values rather than a fixed-size collection of string key/value pairs.
+| | |
+| :--- | :--- |
+| Entity class | `editor/things.py: LogicState` (`map_type = 'logicstate'`, `properties['type'] = 'logic_state'`) |
+| Value type system | `editor/state_values.py` (no Qt, editor or engine imports) |
+| I/O declarations | `editor/io_system.py: register_default_io` (`logic_state`) |
+| I/O handlers | `editor/io_handlers.py` (`_STATE_INPUTS`), logic thread |
+| Editor panel | `editor/property_editor.py: PropertyEditor._build_keyvalue_group` |
+| Place it | 2D view right-click → Logic Entities → **State Store** |
 
-LogicState is designed to work with Fio's UUID-based entity identity, I/O connections, Logic Graph, save/load system and dormant-world systems.
+## Properties
 
-## State Types
+| Key | Type | Default | Meaning |
+| :--- | :--- | :--- | :--- |
+| `store_name` | string | the entity's name when it was created | Which store this entity is a view of. Not updated when the entity is renamed |
+| `initial_data` | object | `{}` | Designer defaults: `{key: value}` with JSON-native values. Used only when no store of this name exists yet (see *Persistence*) |
+| `capacity` | int | absent → `LogicState.MAX_PAIRS` = 25 | Maximum number of keys; never below 1. The editor's spin box allows 1–4096 |
+| `name`, `id`, `io_enabled` | | | Common to all Things |
 
-Fio supports six state types:
+The Properties tab shows a **Store** field, a **Capacity** spin box and a table with columns *Key*, *Type* (inferred, read-only), *Value* and *State*. Editing the table writes `initial_data` only; live values are displayed, not edited. *State* is `default` (a designer default nothing has written), `set` (written, equal to the default), `changed` (written, different from the default) or `runtime` (created at run time, no default). **Refresh Live Values** redraws the table, **Add Key** appends `new_key` (`new_key_2`, …), **Remove Selected** deletes a row, and a **Preset key** row appears when a plugin suggests keys for the store.
 
-| Type | Example | Description |
-|---|---|---|
-| `string` | `"left"` | Arbitrary text |
-| `int` | `42` | Integer value |
-| `float` | `3.14` | Floating-point value |
-| `bool` | `true` | Boolean state |
-| `null` | `null` | Explicitly empty value |
-| `uuid` | `550e8400-e29b-41d4-a716-446655440000` | Fio object identity |
+## Value types
 
-UUIDs are stored as their canonical string representation but have their own state type because a UUID represents persistent Fio object identity.
+Six types (`state_values.STATE_TYPES`):
 
-There is **no 25-key limit**.
+| Type | Stored as | Written in a parameter as |
+| :--- | :--- | :--- |
+| `int` | Python `int` | an integer literal: `5`, `-12`, `+3` |
+| `float` | Python `float` | a float literal: `2.5`, `.5`, `1e3` |
+| `bool` | Python `bool` | `true` / `false`, `yes` / `no`, `on` / `off` (case-insensitive) |
+| `null` | `None` | `null` or `none` (case-insensitive) |
+| `uuid` | the canonical string | `8-4-4-4-12` hex digits; a string that matches this pattern *is* a `uuid` |
+| `string` | the text, unchanged | anything else |
 
-Create as many state entries as the application requires. Organise state using multiple LogicState entities when that makes a world easier to author and understand.
+I/O parameters are text, so `state_values.parse` infers the type in this order: bool words, null words, integer literal, float literal, otherwise string. Matching ignores surrounding whitespace, but a value that matches nothing is stored exactly as given. To prevent inference, name the type in the key: `door_code:string=007`. An explicit type that the text cannot be converted to (`hp:int=abc`, `flag:bool=maybe`, `ref:uuid=xyz`) refuses the write.
+
+On the wire (`state_values.format_value`): booleans are `true` / `false`, null is `null`, floats use Python `repr` (`2.0`, `3.5`), integers and strings are themselves.
+
+Values loaded from a file are never re-typed. A legacy store holding the string `"10"` keeps the string; comparison and arithmetic understand numeric strings.
 
 ## Inputs
 
-LogicState exposes its state through the normal Fio I/O system.
+Parameters are split on the **first** `=` or `,`. An empty parameter makes every input except `ClearAll`, `GetValue`, `GetObjectValue` and `ClearObjectState` do nothing.
 
-| Input | Parameter | Description |
-|---|---|---|
-| `SetValue` | `key=value` | Sets a state value. The value is parsed into the appropriate state type. |
-| `GetValue` | `key` | Reads a state value and emits it through the corresponding output. |
-| `TestValue` | `key==value` | Compares a state value using `==`, `!=`, `>`, `<`, `>=` or `<=`. |
-| `ClearKey` | `key` | Removes one state entry. |
-| `ClearAll` | *(none)* | Removes all state entries. |
-| `Increment` | `key,amount` | Adds a numeric amount to a state value. Amount defaults to `1`. |
-| `Decrement` | `key,amount` | Subtracts a numeric amount from a state value. Amount defaults to `1`. |
-| `Add` | `key,amount` | Adds a numeric amount. |
-| `Subtract` | `key,amount` | Subtracts a numeric amount. |
-| `Multiply` | `key,amount` | Multiplies a numeric value. |
-| `Divide` | `key,amount` | Divides a numeric value. Division always produces a float. |
-| `Min` | `key,value` | Replaces the value with the lower of the two numeric values. |
-| `Max` | `key,value` | Replaces the value with the higher of the two numeric values. |
-| `Clamp` | `key,min,max` | Restricts a numeric value to a specified range. |
-| `Toggle` | `key` | Toggles a boolean state. |
+| Input | Parameter | Effect and outputs |
+| :--- | :--- | :--- |
+| `SetValue` | `key=value`, `key:type=value`, or bare `key` (stores integer `1`) | Writes the value. Outputs: *write outputs* (below) |
+| `GetValue` | `key` | `OnValueRead` with the value, or `OnKeyNotFound` (payload: the key; none when the parameter is blank) |
+| `ClearKey` | `key` | Removes the key. If it existed: `OnValueCleared`, then `OnKeyCleared` (payload: the key). Otherwise nothing |
+| `ClearAll` | — | Removes every key. Fires nothing |
+| `CopyFrom` | store name | Copies every pair of another store from the registry, stopping at the first new key that would exceed capacity. Fires `OnValueSet` with no payload if that store exists; nothing otherwise |
+| `CopyValue` | `from,to` or `store.from,to` | Copies one value to key `to`, optionally from another store. Source missing: `OnKeyNotFound` (payload: source key). Otherwise *write outputs* for `to`. A `.` in the source is always read as the store separator |
+| `Increment` | `key` or `key,amount` (default 1) | Adds. *Write outputs* |
+| `Decrement` | `key` or `key,amount` (default 1) | Subtracts. *Write outputs* |
+| `Add` | `key,amount` (default 1) | Adds. *Write outputs* |
+| `Subtract` | `key,amount` (default 1) | Subtracts. *Write outputs* |
+| `Multiply` | `key,factor` (default 1) | Multiplies. *Write outputs* |
+| `Divide` | `key,divisor` (default 1) | Divides; the result is always a float. Division by zero leaves the value unchanged and fires `OnStoreFull` |
+| `Min` | `key,value` (default 0) | Stores the smaller of the current value and the operand. *Write outputs* |
+| `Max` | `key,value` (default 0) | Stores the larger. *Write outputs* |
+| `Clamp` | `key,low,high` | Confines the value to the range (reversed bounds are swapped). Fewer than three fields: ignored. *Write outputs* |
+| `Toggle` | `key` | Inverts the value as a boolean and stores a `bool`. *Write outputs* |
+| `Compare` | `key<op>value`, op one of `>=` `<=` `==` `!=` `>` `<` | Tests the key. Missing key: `OnKeyNotFound` (payload: key). Otherwise the *branch outputs* with the **stored** value as payload. No operator in the parameter: an error is logged and nothing fires |
+| `TestValue` | as `Compare` | Legacy name for `Compare` (same handler) |
+| `Exists` | `key` | *Branch outputs*: true if the key is present (payload: the key) |
+| `Missing` | `key` | *Branch outputs*: true if the key is absent (payload: the key) |
+| `SetObjectValue` | `key=value` (same forms as `SetValue`) | Writes to the object-local key of the firing entity. *Write outputs*, whose payload names the full object key. No firing entity: an error is logged |
+| `GetObjectValue` | `key` | `OnValueRead`, or `OnKeyNotFound` (payload: the full object key; none when the parameter or the firing entity is missing) |
+| `ClearObjectState` | — | Removes every object-local key of the firing entity. If any existed: `OnValueCleared`, then `OnKeyCleared` (payload: the entity's UUID) |
 
-The exact input set available to an entity is defined by Fio's I/O registry and handlers. Inputs are not merely editor labels: Fio validates the relationship between declared I/O contracts and executable handlers.
+**Write outputs.** A refused write fires `OnStoreFull` (payload: the key). An accepted write fires `OnValueSet` (payload `key=value`), then, only if the stored value actually changed, `OnValueChanged` (same payload). A write is refused when the key is blank, when it would add a new key to a store already at capacity, when an explicit type does not fit, or when the arithmetic is undefined (division by zero). A full store still accepts writes to keys it already holds.
 
-## Typed Values
+**Branch outputs.** True fires `OnTrue` then `OnCompareTrue`; false fires `OnFalse` then `OnCompareFalse`.
 
-I/O parameters are strings on the wire, but LogicState interprets them using Fio's state type system.
+Arithmetic rules (`state_values.arithmetic`, `LogicState.arithmetic`):
 
-For example:
-
-```text
-health=100
-```
-
-creates an integer value.
-
-```text
-alive=true
-```
-
-creates a boolean value.
-
-```text
-speed=2.5
-```
-
-creates a floating-point value.
-
-An explicit type can be requested when necessary:
-
-```text
-health:int=100
-```
-
-```text
-code:string=007
-```
-
-This prevents values such as `007` from being interpreted as an integer when the designer intends them to remain text.
+* A missing key, or a current value that is not numeric, counts as `0`; so `Increment` on a fresh key stores `1`. A non-numeric operand counts as `0` (as `1` for `Decrement`).
+* Numeric strings are read as numbers, so a legacy `"4"` incremented becomes the integer `5`. Booleans count as `0` / `1`.
+* Integer operands give integer results for everything except `Divide`.
+* `Toggle`: a missing key or `null` becomes `true`; a bool is inverted; a number becomes `false` if non-zero, `true` if zero; the words `true/yes/on` become `false` and `false/no/off` become `true`; any other non-empty string becomes `false`.
 
 ## Outputs
 
-LogicState outputs allow state to participate directly in normal Fio I/O chains.
+| Output | Payload | Fired when |
+| :--- | :--- | :--- |
+| `OnValueSet` | `key=value` (none for `CopyFrom`) | Every accepted write |
+| `OnValueChanged` | `key=value` | An accepted write changed the stored value or its type |
+| `OnValueRead` | the value | `GetValue` / `GetObjectValue` found the key |
+| `OnValueCleared` | key (or entity UUID) | A key was removed by `ClearKey` / `ClearObjectState` |
+| `OnKeyCleared` | same | Legacy name; always fired immediately after `OnValueCleared` |
+| `OnStoreFull` | key | A write was refused (see *Write outputs*) |
+| `OnKeyNotFound` | key, when known | A read, comparison or copy targeted a missing key |
+| `OnTrue` | stored value (`Compare`) or key (`Exists`, `Missing`) | A test passed |
+| `OnFalse` | same | A test failed |
+| `OnCompareTrue` / `OnCompareFalse` | same | Legacy names; fired immediately after `OnTrue` / `OnFalse` |
 
-Typical outputs include:
+Payloads reach a connection only when its own parameter is blank (parameter pass-through). `OnValueRead → LogicCommand.RunCommand` with a blank parameter, for example, runs the stored string as a console command.
 
-| Output | Payload | Description |
-|---|---|---|
-| `OnValueSet` | changed value | Fired when a state value is successfully changed. |
-| `OnValueRead` | stored value | Fired by `GetValue`. |
-| `OnCompareTrue` | actual value | Fired when a `TestValue` comparison succeeds. |
-| `OnCompareFalse` | actual value | Fired when a `TestValue` comparison fails. |
-| `OnKeyCleared` | key | Fired when an existing key is removed. |
-| `OnKeyNotFound` | key | Fired when an operation targets a missing key. |
+Change detection (`things._same_value`) compares type as well as value: writing integer `1` over boolean `true` is a change, and so is `5` over `5.0`.
 
-Payload-carrying outputs can pass their payload through connections whose authored parameter is blank.
+## Comparison semantics
 
-For example:
+`state_values.compare(actual, expected, operator)`; the expected side is typed with the same `parse` rules as a stored value.
 
-```text
-story.GetValue "ending"
-        ↓
-story.OnValueRead
-        ↓
-GameText.SetText
-```
+1. If either side is `null`: `==` is true only when both are null, `!=` is its negation, and every ordered operator is false.
+2. If **both** sides are numeric — a number, a bool, or a string that is an integer or float literal — the comparison is numeric (`"10" >= 9` is true; `true == 1` is true).
+3. Otherwise both sides are compared as their wire strings: case-sensitive equality, and lexicographic ordering for `>`, `<`, `>=`, `<=`.
 
-If the `GameText.SetText` connection has a blank parameter, it receives the value produced by `OnValueRead`.
+The parameter is scanned for operators in the order `>=`, `<=`, `==`, `!=`, `>`, `<`, splitting at the first one found; a single `=` is not an operator.
 
-An explicitly authored connection parameter takes precedence over the payload.
+## Object-local state
 
-## Comparison
-
-`TestValue` supports:
-
-```text
-==
-!=
->
-<
->=
-<=
-```
-
-Numeric values are compared numerically when both sides represent numbers. Otherwise comparison uses the appropriate value semantics.
-
-For example:
-
-```text
-score==100
-```
-
-and:
-
-```text
-health>=50
-```
-
-are numeric comparisons.
-
-This avoids the old string-only problem where values such as `"10"` and `"9"` could otherwise be compared lexicographically.
-
-## Arithmetic
-
-LogicState supports:
-
-```text
-Add
-Subtract
-Multiply
-Divide
-Min
-Max
-```
-
-For example:
-
-```text
-Increment "gold,10"
-```
-
-can increase a player's gold counter.
-
-Arithmetic understands existing numeric strings as well as typed numeric values, preserving compatibility with older maps.
-
-Division always produces a float.
-
-Division by zero fails without mutating the stored value.
-
-## Boolean State
-
-Boolean values are real state values rather than strings.
-
-These forms are recognised:
-
-```text
-true
-false
-yes
-no
-on
-off
-```
-
-A boolean can therefore be used directly as world state:
-
-```text
-door_unlocked = true
-quest_complete = false
-alarm_active = true
-```
-
-`Toggle` changes a boolean value from true to false or false to true.
-
-## State and UUIDs
-
-UUIDs can be stored directly in LogicState.
-
-For example:
-
-```text
-target=550e8400-e29b-41d4-a716-446655440000
-```
-
-A UUID is represented as a string for serialization but is recognised as the `uuid` state type.
-
-This is important because Fio uses UUIDs as persistent object identity.
-
-A LogicState value can therefore refer to another entity without relying on its display name.
-
-This is especially important for systems involving:
-
-- persistent world objects
-- entity references
-- BigWorld dormancy
-- save/load
-- delayed events
-- cross-entity I/O
+`SetObjectValue`, `GetObjectValue` and `ClearObjectState` address keys namespaced by an entity's UUID: `@<uuid>/<key>` (`LogicState.object_key`, prefix `OBJECT_KEY_PREFIX = '@'`). The UUID is the chain's **activator** (`IOManager.current_activator_id()`), falling back to the immediate source — so a monster's `OnDeath` routed through a LogicRelay still records against the monster. These are ordinary keys in the same store: they count towards capacity, appear in the editor table, and are read by `GetValue` with the full key.
 
 ## Persistence
 
-LogicState is part of Fio's normal world/save persistence model.
+* **The registry.** `LogicState._persistent_registry` is a class-level `dict` mapping `store_name` to its values. It lives for the life of the process and is not cleared when Play starts or stops or when a level is loaded. That is how state crosses a [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): the next level's store of the same name is constructed, finds the registry entry and adopts it.
+* **Construction** (`_sync_from_persistent`): if the registry has `store_name`, its values are loaded; otherwise `initial_data` is copied. A registry entry therefore always wins over the designer defaults — including an entry that `ClearAll` left empty.
+* **Writes** update the entity's `_runtime_data` and, when the value changed, the registry (`_sync_to_persistent`). Entities with an empty `store_name` never touch the registry.
+* **Serialisation.** `LogicState.to_dict()` pushes the live values to the registry and writes them to the record as `runtime_data` (keys sorted, values JSON-native via `state_values.save_store`). `LogicState.from_dict()` restores `runtime_data` into the entity and the registry.
+* **What loaders do.** The level loader and the save-game restore both construct Things through `Thing.from_dict`, which instantiates the class directly and does not read `runtime_data`; `engine/savegame.py` overlays only `pos` and `properties`. Consequently a level opened in a fresh process starts from `initial_data`, and loading a save game does not roll a store's values back: within one process the store keeps whatever the registry holds. The `runtime_data` block is written to maps and saves but is only consumed by a direct `LogicState.from_dict` call.
+* **Plugins** share the same registry through `api.global_store` (values are returned to plugins as strings).
 
-State is not maintained by a special class-level registry keyed by `store_name`.
-
-The old model:
-
-```text
-LogicKeyValueStore
-        ↓
-store_name
-        ↓
-class-level persistent registry
+```json
+{
+  "type": "logic_state",
+  "pos": [0, 0, 0],
+  "properties": {
+    "name": "World", "id": "…", "type": "logic_state", "io_enabled": true,
+    "store_name": "World",
+    "initial_data": {"killed": 0}
+  },
+  "io_connections": [],
+  "runtime_data": {"door": true, "killed": 0}
+}
 ```
 
-is obsolete.
+## Python API
 
-The current model is based on the actual LogicState entity and Fio's normal persistent world state.
+On a `LogicState` instance (logic thread):
 
-This means state belongs to the world/entity model rather than being an independent global dictionary hidden inside the Python process.
+| Method | Returns |
+| :--- | :--- |
+| `get_value(key, default="<missing>")` | The typed value, or `default` (`LogicState.MISSING`) |
+| `has_key(key)`, `value_type(key)`, `get_all_pairs()`, `get_pair_count()` | Presence (a key holding `null` exists), type name, copy of the pairs, count |
+| `apply_value(key, value, value_type=None)` | `(ok, changed, stored)` |
+| `set_value(key, value, value_type=None)` | `ok` |
+| `arithmetic(key, operation, operand)` | `(ok, changed, stored)`; operation is one of `add`, `subtract`, `multiply`, `divide`, `min`, `max` |
+| `clamp(key, low, high)`, `toggle(key)` | `(ok, changed, stored)` |
+| `increment(key, amount=1)`, `decrement(key, amount=1)` | the new value |
+| `compare(key, operator, expected)` | `(found, result)` |
+| `clear_key(key)`, `clear_all()`, `copy_from(store)`, `copy_value(src, dst, source_store=None)` | as named |
+| `set_object_value(entity_id, key, value, value_type=None)`, `get_object_value(entity_id, key, default)`, `clear_object_state(entity_id)` | object-local variants |
 
-## Backwards Compatibility
+Outside handlers, `IOManager.query_keyvalue(store_name, key, default="<missing>")` reads a value (from the entity **named** `store_name` if one is in the scene, else from the registry) and `IOManager.set_keyvalue(store_name, key, value)` writes one (entity lookup by name only).
 
-Older maps may contain string-only state.
-
-Fio deliberately preserves legacy stored values when loading them rather than rewriting the map's data into new types automatically.
-
-However, the new state system understands those legacy strings for comparison and arithmetic.
-
-For example, an old value:
-
-```text
-"10"
-```
-
-can participate correctly in numeric operations without requiring the map to be rewritten first.
-
-This allows existing maps to continue working while gaining the newer state semantics.
-
-## Parameter Pass-Through
-
-Fio's I/O system allows output payloads to flow into connected inputs.
-
-For example:
+## Example
 
 ```text
-LogicState.GetValue
-        ↓
-OnValueRead
-        ↓
-GameText.SetText
+Monster.OnDeath      → World.Increment   "killed"
+World.OnValueChanged → World.Compare     "killed>=5"
+World.OnTrue         → BossDoor.Open                 (fire once)
 ```
 
-With a blank connection parameter, `GameText` receives the state value.
+`OnValueChanged` carries `killed=<n>`, but the `Compare` connection has its own parameter, which takes precedence. `OnTrue` fires on the fifth kill and on every kill after it, so the door connection is marked fire-once.
 
-With an explicit parameter:
+## Tests
 
-```text
-OnValueRead → GameText.SetText "The door is open"
-```
+`tests/logic/test_logic_state.py` (every input and output, capacity, object-local state, the registry), `tests/logic/test_state_values.py` (parse, coerce, compare, arithmetic), `tests/persistence/test_logic_round_trip.py`.
 
-the authored parameter remains authoritative.
+## See also
 
-This allows LogicState to function both as a state store and as a source of data for other entities.
-
-## Event-Driven Composition
-
-LogicState is intended to be composed with Fio's other I/O entities rather than becoming a scripting language of its own.
-
-For example:
-
-```text
-Trigger
-   │
-   ▼
-LogicState.SetValue
-   │
-   ▼
-OnValueSet
-   │
-   ▼
-Door.Open
-```
-
-Or:
-
-```text
-PlayerStart
-   │
-   ▼
-LogicState.TestValue
-   │
-   ├── OnCompareTrue  → SpeakerA.Play
-   │
-   └── OnCompareFalse → SpeakerB.Play
-```
-
-More complex behaviour can be constructed by chaining ordinary Fio entities:
-
-```text
-Trigger
-   ↓
-LogicState
-   ↓
-LogicGate / Relay
-   ↓
-LogicState
-   ↓
-Door / Mover / Light / Speaker
-```
-
-The resulting behaviour remains visible in the Logic Graph and represented as world data rather than requiring a script.
-
-## Example: Quest State
-
-A quest can maintain explicit typed state:
-
-```text
-quest_stage:int=2
-quest_complete:bool=false
-reward_gold:int=100
-quest_target:uuid=550e8400-e29b-41d4-a716-446655440000
-```
-
-A trigger can advance the quest:
-
-```text
-Trigger.OnTrigger
-    → QuestState.Increment "quest_stage"
-```
-
-The resulting state can then drive other world behaviour:
-
-```text
-QuestState.OnValueSet
-    → Door.Open
-```
-
-or branch:
-
-```text
-PlayerStart.OnPlayerSpawn
-    → QuestState.TestValue "quest_stage>=3"
-
-QuestState.OnCompareTrue
-    → EndQuest
-
-QuestState.OnCompareFalse
-    → ContinueQuest
-```
-
-## Design Principles
-
-LogicState is deliberately small.
-
-It does not contain:
-
-- a Lua runtime
-- an event bus
-- arbitrary Python execution
-- editor-only state
-- a second persistence mechanism
-- a fixed 25-entry capacity
-
-Its purpose is to provide **typed, persistent, inspectable state that participates directly in Fio's existing event-driven I/O architecture**.
-
-That makes LogicState usable by the editor, runtime, Logic Graph, save/load system and world-streaming systems without requiring those systems to know about an unrelated scripting layer.
-
-## Summary
-
-`LogicState` is the state primitive for Fio's event-driven world-control system.
-
-It provides:
-
-- typed state
-- arbitrary numbers of state entries
-- string, integer, float, boolean, null and UUID values
-- comparisons
-- arithmetic
-- boolean toggling
-- state clearing
-- I/O payload pass-through
-- UUID-based references
-- save/load persistence
-- backwards compatibility with legacy string state
-- direct Logic Graph composition
-
-The old `LogicKeyValueStore` model of **25 string key/value pairs shared through a class-level `store_name` registry is no longer the Fio state model.**
-
-LogicState is now part of the normal Fio world and I/O architecture.
+[Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) · [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) · [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games) · [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API)

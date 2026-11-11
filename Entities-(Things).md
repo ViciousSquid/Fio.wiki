@@ -1,48 +1,49 @@
-"Things" are non-brush entities. They represent lights, spawn points, monsters, items, and abstract logic controllers.<br>
+> Applies to Fio 3.5.0.1111.
 
+An **entity** ("thing") is a placed object with a position and properties: `{"type": ..., "pos": [x, y, z], "properties": {...}}` in a map, an `editor.things.Thing` subclass in memory. Every entity has `name`, a stable `id` ([Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs)) and `io_enabled`, and takes part in the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System). Place one from the 2D views' context menu. The registry is `editor.things.ENTITY_TYPES`; an entity whose type is not registered (a missing plugin, a legacy type) is kept as an inert `UnresolvedThing` and saved back untouched.
 
-<img width="45" height="40" alt="PlayerStart" title="PlayerStart" src="https://github.com/user-attachments/assets/29d6b0bb-5285-4b21-8e04-e230aca0bbbc" />
-<img width="45" height="45" alt="Light" title="Light" src="https://github.com/user-attachments/assets/cd16b58e-d215-4af0-8e57-8ae26089c443" />
-<img width="45" height="45" alt="Speaker" title="Speaker" src="https://github.com/user-attachments/assets/5bee9c20-a701-4d9a-b860-a3a6381a4e79" />
-<img width="45" height="45" alt="Monster" title="Monster" src="https://github.com/user-attachments/assets/e3c10063-cbcf-4e7d-9531-7fb1a22864fb" />
-<img width="45" height="45" alt="Pickup" title="Pickup" src="https://github.com/user-attachments/assets/3f8c7df3-b540-43a5-8a54-8c8bf73ae29b" />
-<img width="45" height="45" alt="LevelChanger" title="LevelChanger" src="https://github.com/user-attachments/assets/c13839a3-4a4a-4ace-a20b-872e3bf3f4c1" />
-<img width="45" height="45" alt="Logic Gates" title="Logic Gates" src="https://github.com/user-attachments/assets/8ceb4c08-1524-4d53-95cc-5245ce3270df" />
-<img width="45" height="45" alt="Relays" title="Relays/timers" src="https://github.com/user-attachments/assets/5e794714-b5f9-4a05-a3a8-0af16e819a10" />
+## Core entities
 
-<img width="45" height="45" alt="Camera" title="Camera" src="https://github.com/user-attachments/assets/c1462757-f244-4df0-a6ab-fe2e1abf2b9b" />
+| Entity | `type` | What it is |
+| --- | --- | --- |
+| [Player Start](https://github.com/ViciousSquid/Fio/wiki/Player-Start) | `playerstart` | Where the player spawns. Required to play a level. |
+| [Light](https://github.com/ViciousSquid/Fio/wiki/Light) | `light` | Point light, optionally shadow-casting. |
+| [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker) | `speaker` | Positional or global sound. |
+| [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster) | `monster` | Hostile actor. |
+| [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) | `prop` | Sprite or model; can be carried, collected or simulated. Replaces the old [Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup). |
+| [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) | `portal` | Walk-through window to another place. |
+| [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger) | `levelchanger` | Takes the player to another map. |
+| [PathNode](https://github.com/ViciousSquid/Fio/wiki/PathNodes) | `path_node` | A point on a path for monsters, cameras and movers. |
+| [LogicCamera](https://github.com/ViciousSquid/Fio/wiki/Camera) | `logic_camera` | Cinematic camera; plays [cutscenes](https://github.com/ViciousSquid/Fio/wiki/Cutscenes). |
+| [LogicSpawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) | `logic_spawner` | Creates entities on demand. |
+| Effect | `effect` | Fire, orb, explosion or custom animated effect, with an optional light. |
 
-<img width="45" height="45" alt="Camera" title="Spawner" src="https://github.com/user-attachments/assets/ba2fec59-e3cb-421e-9632-9fa09e568323" />
+## Logic entities
 
-<img width="45" height="45" alt="LogicKeyValueStore" title="LogicKeyValueStore" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
+See [Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities).
 
-<img width="45" height="45" alt="LogicCommand" title="LogicCommand" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" />
+| Entity | `type` | What it is |
+| --- | --- | --- |
+| LogicRelay | `logic_relay` | Forwards a trigger; can fire once. |
+| LogicGate | `logic_gate` | AND / OR style gate over named inputs. |
+| [LogicTimer](https://github.com/ViciousSquid/Fio/wiki/LogicTimer) | `logic_timer` | Fires on an interval or once. |
+| [LogicCommand](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) | `logic_command` | Runs a console command. |
+| [LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState) | `logic_state` | A typed key/value store. |
 
+## Brush entities
 
+A brush becomes an entity through flags on its record ([Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes)): **trigger** (`is_trigger`), **door** (`is_door`), **mover** (`is_mover`), **water** (`is_water`) and **fog** (`is_fog`). Triggers, doors and movers have I/O; a plain brush accepts `Enable`, `Disable`, `Toggle`, `Kill`, `Hide`, `Show`, `ToggleVisibility`, `SetTint` and `ClearTint`.
 
+## Plugin entities
 
-## To place:
+Registered by the shipped plugins; a map that uses one turns its plugin on.
 
-1. Navigate to a 2D view (Top, Front, or Side).
-2. Right-Click on an empty grid space to open the context menu.
-3. Select the desired entity type from the list. It will snap to the grid at your cursor's location
+| Entity | Plugin |
+| --- | --- |
+| `DeathmatchSettings`, `DeathmatchSpawn`, `DeathmatchNode`, `DeathmatchFlag`, `DeathmatchBot` | [Deathmatch](https://github.com/ViciousSquid/Fio/wiki/Deathmatch-Plugin) |
+| `BigWorldSettings` | [BigWorld](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin) |
+| `TidyReceptacle`, `TidyGoal` | [Tidy](https://github.com/ViciousSquid/Fio/wiki/Tidy-Plugin) |
 
-<img src="https://github.com/user-attachments/assets/4f6f0b7d-025a-41b2-83b8-653a4326d6d5" width="120">
+## Common inputs
 
-
-### Available Entity Types
-
-* [PlayerStart](https://github.com/ViciousSquid/Fio/wiki/Player-Start): Defines where the player spawns when entering Play Mode
-* [Light](https://github.com/ViciousSquid/Fio/wiki/Light): A dynamic light source.
-* [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker): Emits 3D or global audio from .wav or .mp3 files
-* [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster): Can be set to 'human' or 'flying'. Monsters can be set to sleep until triggered, or wake on sight.
-* [Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup): Collectible items including Health, Keys (Red, Blue, Yellow, Green), and Weapons (Gun1, Gun2)
-* [Model](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser#models-tab-allows-browsing-and-importing-of-some-obj-models): Imports external .obj 3D models into the scene
-* [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): Transitions the player to a new .json map when activated.
-* [Logic entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) like timers, gates and relays
-* [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) - reference points in 3D space
-* [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) - First-person camera that moves along a path (for cutscenes)
-* [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner) - An entity that can create other entities
-* [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) - Connected doorway/window through space
-* [LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState) - Persistent **state** entity
-* [Command](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) - Runs a console command when triggered
+Most visible entities accept `Hide`, `Show` and `ToggleVisibility`; most switchable ones `Enable`, `Disable` and `Toggle`. The console lists the real set for any type: `inputs <entity>` and `outputs <entity>`.

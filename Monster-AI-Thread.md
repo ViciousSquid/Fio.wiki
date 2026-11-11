@@ -1,655 +1,295 @@
-> **Source:** `engine/monster_ai.py`  
-> **Owner:** `LogicThread`  
-> **AI update rate:** 30 Hz  
-> **Purpose:** Run monster behaviour independently of the main 60 Hz simulation loop
+> Applies to Fio 3.5.0.1111.
 
-The **Monster AI Thread** is Fio's dedicated worker for updating monster behaviour.
+# Monster AI Thread
 
-It separates potentially expensive AI processing from the main [`LogicThread`](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread), allowing the game simulation to maintain its fixed **60 Hz** timestep while monster decision-making runs at a lower **30 Hz** rate.
+Monster behaviour — waking, target selection, chasing, attacking, patrol, sound investigation, falling — is implemented by `engine/monster_ai.py: MonsterAI` and driven by its own thread, `MonsterAIThread`, at 30 Hz while a play session is running. The logic thread never calls `MonsterAI.update`; the two meet only through `LogicSession.monster_lock`, the spatial grid, and the I/O manager's deferred-output queue. This page is the reference for the AI: scheduling, the per-tick state machine, perception, patrol, attacks and the dense table it computes over. The authoring side is on [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster) and [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes).
 
-The actual behaviour is implemented by `MonsterAI`; `MonsterAIThread` is the scheduling and synchronisation layer that repeatedly calls it.
+## Thread and scheduling
 
----
+| | |
+| --- | --- |
+| Class | `MonsterAIThread(threading.Thread)`, `daemon=True`, `name="MonsterAIThread"` |
+| Created by | `LogicSession.start_monster_ai()` — the last step of entering Play (after spawn I/O and timers). Any previous thread is stopped first. |
+| Stopped by | `LogicSession.stop_monster_ai()` — the first step of leaving Play, and `LogicThread.stop()`. `stop()` sets `running = False` and an `Event` that wakes a sleeping thread; the caller joins with a 2 s timeout. |
+| Rate | `tick_rate=30` → `tick_duration = 1/30` s |
+| Lock | `LogicSession.monster_lock` (an `RLock`), held for the whole of each `MonsterAI.update(tick_duration)` |
 
-## 1. Architecture
+The loop is a fixed-step accumulator like the logic thread's: elapsed time is clamped to 0.25 s per iteration, `update` runs once per whole `tick_duration`, and the thread then waits on its stop event for 90 % of the remaining tick. Each `update` receives exactly `tick_duration` as `delta`.
 
-The relationship between the two classes is deliberately simple:
+* **World pause.** While `session_runtime.world_paused` the accumulator is zeroed every iteration: monsters stand still and the paused time is dropped, not caught up.
+* **Faults.** An exception in `update` is logged in full under `MonsterAI` and the thread carries on with the next tick.
+* **Instrumentation.** `update_ms` (last update including lock wait) and `lock_wait_ms`, shown by Debug Tables.
 
-```text
-                    LogicThread
-                         │
-                         │ owns
-                         ▼
-                     MonsterAI
-                         │
-                         │ executed by
-                         ▼
-                  MonsterAIThread
-                         │
-                         │ 30 Hz
-                         ▼
-                  MonsterAI.update()
-```
+`update` returns immediately when there is no player, or when `player_runtime.player_dead` — monsters freeze once the player is dead.
 
-`MonsterAI` is constructed by LogicThread and retained as `self.monster_ai`.
+### Relationship to the logic tick
 
-The worker thread is then created with the LogicThread, MonsterAI instance and monster lock:
+The AI runs at half the logic rate and is not phase-locked to it. Consequences that are part of the contract:
 
-```text
-MonsterAIThread(
-    self,
-    self.monster_ai,
-    self._monster_lock,
-    tick_rate=30
-)
-```
+* **Positions** are written to the `Monster` objects by the AI thread (`set_positions` / `thing.pos = [...]`, both journalled) and read by the logic thread's render projection on its next frame.
+* **Outputs** the AI fires (`OnSeePlayer`, `OnLostPlayer`, `OnAttack`, `OnDamaged`, `OnDeath`, `OnPlayerDeath`, PathNode outputs) are not dispatched on the AI thread: `IOManager.fire_output` queues outputs from any thread other than the tick thread and delivers them, in order, at the start of the logic thread's next `io_manager.update`.
+* **Player damage** goes through `LogicTriggers._apply_player_damage`, which serialises on `LogicPlayer.damage_lock`.
+* **The logic thread takes `monster_lock`** for the player's hitscan against monsters, for adding and advancing monster projectiles, and when rebuilding entity caches or collision. While it holds the lock the AI waits; the wait is `lock_wait_ms`.
+* **Projectiles** are spawned by the AI (`combat_runtime._add_monster_projectile`) but flown by the logic thread at 60 Hz.
 
-and started by LogicThread.
+## State owned by the AI
 
----
+| State | Where | Notes |
+| --- | --- | --- |
+| `MonsterAI.monster_states` | dict `id(monster) -> dict` | Created on a monster's first awake tick. Keys: `shoot_timer` (starts at `MONSTER_SHOOT_INTERVAL`), `anim_timer`, `in_sight`, `vel_y`, `investigating_sound`, plus patrol keys (below). Saved in save games keyed by UUID, without `investigating_sound`. |
+| `MonsterAI.table` | `engine/monster_table.py: MonsterTable` | The dense projection of one tick. |
+| Monster properties | on the `Monster` object | `awake`, `dead`, `is_shooting`, `angle`, `health`, `_aggro_target`, `_kill`, `_vel_y`, `target_name` — see [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster). |
+| `_debug_rays`, `monster_debug_active` | on `MonsterAI` | The F7 debug view. |
 
-## 2. Why a Separate Thread?
+`MonsterAI.forget_monsters()` (called under the lock at every session start and stop) drops every reference to the previous session's monsters.
 
-Fio's main LogicThread operates at **60 Hz** because player movement, physics, collision and other gameplay systems benefit from a relatively high-frequency fixed timestep.
+## Constants
 
-Monster AI does not necessarily need to make decisions 60 times per second.
+All in `engine/monster_constants.py`; distances in world units, times in seconds.
 
-Running the AI at 30 Hz gives:
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `MONSTER_SIGHT_RANGE` | `1024` | Range within which a target is "in sight" (wake, chase, attack). Applies to every monster. |
+| `MONSTER_SHOOT_INTERVAL` | `1.5` | Cooldown between attacks, and the initial delay before the first. |
+| `MONSTER_SHOOT_ANIM_TIME` | `0.35` | How long `is_shooting` stays set after an attack. |
+| `MONSTER_MOVE_SPEED` | `90.0` | Units per second while chasing, investigating and patrolling (patrol multiplies by the node's `speed`). |
+| `MONSTER_STOP_DISTANCE` | `85.0` | A chasing monster stops closing at this distance. |
+| `MONSTER_TERMINAL_VEL` | `-500.0` | Fastest fall. |
+| `MONSTER_MIN_WIDTH` / `MONSTER_WALL_MARGIN` | `200.0` / `100.0` | Collision half-width used against walls. |
+| `MONSTER_STUCK_THRESHOLD` | `30` | Consecutive blocked patrol ticks before a detour is sought (1 s at the AI's 30 Hz). |
+| `MONSTER_DETOUR_RANGE` | `1024.0` | Search radius for a detour node. |
+| `MONSTER_BITE_DISTANCE` | `80.0` | A flying monster this close to the player bites instead of shooting. |
+| `MONSTER_BITE_DAMAGE_MULT` | `2.0` | Bite damage multiplier. |
+| `MONSTER_PROJECTILE_SPEED` | `512.0` | Flying-monster projectile speed. |
+| `MONSTER_PROJECTILE_MAX_DIST` | `2048` | Projectile range; lifetime is `2048 / 512 = 4` s. |
+| `MONSTER_PROJECTILE_SPRITE_SIZE` | `(40.0, 40.0)` | Projectile billboard size. |
+| `MONSTER_SHOOT_SOUNDS` | `human: shoot.wav`, `flying: shoot_flying.wav` (default `shoot.wav`) | Attack sound, queued at volume 0.6. |
+| `MONSTER_TYPES` | `('human', 'flying')` | The complete type vocabulary. |
 
-```text
-LogicThread       60 Hz
-MonsterAIThread   30 Hz
-```
+Gravity is not a monster constant: monsters fall by `engine.physics.world_gravity(session.physics_world)` — the live `PhysicsWorld.gravity`, −800 by default and changed by `phys_gravity` ([Physics](https://github.com/ViciousSquid/Fio/wiki/Physics)).
 
-This halves the frequency of the potentially expensive monster update workload while retaining a sufficiently responsive AI update rate.
+## One update
 
-The separation also means that AI processing does not have to occupy the main simulation thread for every one of its ticks.
+`MonsterAI.update(delta)`:
 
----
+1. Clear debug rays and invalidate the nearest-enemy batch.
+2. Take the monster list from `world_runtime.monster_things`. With a Big World session fitted to an overhead camera (`_view_rect()` returns the session's `tiers.near_rect`), monsters whose simulation tier is `TIER_DORMANT` are left out of the tick altogether.
+3. Choose the path with `_fallback_reason()` and record it in `table.path`.
+4. Compute off-screen throttling (`_offscreen_rows`, Big World overhead only).
+5. Run `_update_dense(...)`, or `_update_monster(...)` per monster on the fallback path.
+6. If `player_health <= 0` and the player is not yet marked dead: set `player_runtime.player_dead = True` and fire `OnPlayerDeath` on the Player Start the session spawned at (`session_runtime.spawn_start`).
 
-## 3. Fixed-Rate AI Scheduling
+### Dense path and per-monster path
 
-MonsterAIThread maintains its own timing loop rather than simply depending on the render loop.
+There are two implementations of the same decisions. `_update_monster` is the per-object reference; `_update_dense` makes the same decisions for every row at once over `MonsterTable`, and sends irregular rows to `_update_monster`. `table.path` is `'dense'` or the reason the whole tick fell back:
 
-The implementation uses elapsed time and an accumulator to determine when an AI update is due.
+| `table.path` | When |
+| --- | --- |
+| `dense` | Normal play. |
+| `per-monster (DENSE_UPDATE off)` | `MonsterAI.DENSE_UPDATE = False` (the switch tests use to run the reference). |
+| `per-monster (no spatial grid)` | No `SpatialGrid` set (`set_spatial_grid(None)`). |
+| `per-monster (notarget)` | The `notarget` cheat is on. |
+| `per-monster (F7 debug view)` | `monster_debug_active` — every monster's sight ray is drawn. |
 
-Conceptually:
+Within a dense tick a row runs `_update_monster` (mode `scalar`) when: it is asleep with `wake_on_sight` false; it wakes this tick; it has a pending `_kill`; it has a `target_name`; or its `_aggro_target` no longer resolves to a living monster.
 
-```text
-elapsed time
-     │
-     ▼
- AI accumulator
-     │
-     └── >= 1/30 sec ──► MonsterAI.update()
-                              │
-                              ▼
-                         AI state changes
-```
+One ordering difference is deliberate: in the dense pass every monster's step is applied before any shot, so a monster killed by another monster's shot this tick has already taken that tick's step.
 
-This gives the AI its own fixed update cadence while allowing the worker to sleep when there is no immediate work to perform.
+### Row modes
 
-The timing loop is therefore independent of monitor refresh rate and Qt repaint frequency.
+`MonsterTable.mode` records what each row did (`MODE_NAMES`):
 
----
+| Code | Name | Meaning |
+| --- | --- | --- |
+| 0 | `skipped` | `hidden` or `disabled` (or sitting the tick out off screen). |
+| 1 | `dead` | Dead: falls to the ground. |
+| 2 | `asleep` | Not awake and nothing woke it. |
+| 3 | `chase` | Target within sight range: faces it, may move, may attack. |
+| 4 | `search` | Target out of range: investigate a noise or patrol. |
+| 5 | `scalar` | Irregular row, run through `_update_monster`. |
+| 6 | `waiting` | Asleep with `triggered` set: waits for its `Wake` input. |
 
-## 4. MonsterAI Is the Behaviour Layer
+## State machine
 
-`MonsterAIThread` does not contain the actual enemy behaviour.
+Evaluated top to bottom each tick for each monster.
 
-That responsibility belongs to `MonsterAI`.
+**1. Hidden / disabled.** `hidden` → `is_shooting` removed, nothing else. `disabled` → nothing.
 
-The AI implementation handles:
+**2. Dead.** `is_shooting` removed. The corpse drops: with ground below (`raycast_down` from its position), target height is `ground + sprite_height / 2`; above it by more than 1 unit it accelerates by gravity (clamped to `MONSTER_TERMINAL_VEL`) using `_vel_y`, otherwise it snaps to the target height.
 
-- waking and sleeping
-- player detection
-- enemy-team detection
-- hearing
-- sound investigation
-- target selection
-- target overrides
-- line-of-sight testing
-- pursuit
-- attack behaviour
-- monster infighting
-- ranged projectiles
-- melee attacks
-- patrols
-- PathNode navigation
-- obstacle avoidance
-- detours
-- gravity
-- death behaviour
-- AI debug visualisation
+**3. Asleep** (`awake` false):
 
-`MonsterAI.update(delta)` is the main entry point called by the worker.
+| Condition | Result |
+| --- | --- |
+| `triggered` true | Stays asleep; ignores sight and sound. Only the `Wake` input wakes it. |
+| `wake_on_sight` false | Wakes immediately. |
+| Player within `MONSTER_SIGHT_RANGE` (straight-line distance; no line-of-sight test) | Wakes. |
+| It has a `team` and a living, visible monster of another team is within `MONSTER_SIGHT_RANGE` | Wakes. |
+| `can_hear` and a player noise from the last 2 s is within hearing range | Wakes. |
+| Otherwise | Stays asleep. |
 
-This separation keeps the class responsibilities clear:
+Being damaged by another monster also wakes it (`_apply_monster_damage` sets `awake`).
 
-| Component | Responsibility |
-|---|---|
-| `LogicThread` | Main 60 Hz game simulation and lifecycle |
-| `MonsterAIThread` | AI scheduling and threading |
-| `MonsterAI` | Monster behaviour |
-| `MonsterThing` | Monster entity/data representation |
-| `SpatialGrid` | Spatial acceleration for collision/raycast queries |
+**4. Kill input.** `_kill` (set by the `Kill` input) → `dead = True`, tick ends.
 
----
+**5. Gravity** (ground monsters only; `monster_type != 'flying'`). Ground is sampled 10 units above the monster's centre. Feet are `pos.y - sprite_height / 2`. More than 1 unit above ground → fall with `vel_y`; otherwise snap the centre to `ground + sprite_height / 2` if it is off by more than 1 unit and zero `vel_y`. The rest of the tick starts from the post-gravity position.
 
-# 5. AI Update
+**6. Notarget.** With the cheat on: `is_shooting` false; a `can_hear` monster investigates sounds, any other patrols; nothing chases or attacks.
 
-Each AI update begins by checking whether there is an active player and whether the player is alive.
+**7. Target.** In priority order:
 
-If there is no player, or the player is dead, the AI update returns immediately.
+1. `target_name` (set by the `SetTarget` input): the named entity's position. An empty string or an unresolved name removes the override.
+2. `_aggro_target`: the monster that last damaged this one, while it is alive.
+3. Team targeting: with a non-empty `team`, the nearest living, non-hidden monster of a different non-empty team within `MONSTER_SIGHT_RANGE`.
+4. The player.
 
-The thread then allows `MonsterAI` to process the precomputed monster collection maintained by LogicThread.
+**8. In sight** (squared distance to the target ≤ `MONSTER_SIGHT_RANGE²`) → *chase*:
 
-This avoids repeatedly scanning the complete level for monster entities.
+* Face the target (`monster_facing.face_direction` writes `angle`).
+* On the tick sight is gained: `in_sight = True`; if the target is the player, fire `OnSeePlayer`.
+* If farther than `MONSTER_STOP_DISTANCE`: step `MONSTER_MOVE_SPEED * delta` toward the target (ground monsters move in XZ only; a target directly above or below gives no step). If the full step would overlap a wall, try the X-only step, then the Z-only step; if all three are blocked, do not move.
+* `shoot_timer -= delta`. When it reaches zero a line-of-sight ray is cast from the monster's eye (64 units above its origin) to the target's eye (64 above a monster's origin; `camera_height` above the player's position). Clear → attack, `shoot_timer = MONSTER_SHOOT_INTERVAL`, `anim_timer = MONSTER_SHOOT_ANIM_TIME`. Blocked → `shoot_timer = 0.1` (re-check soon).
+* `is_shooting` is true while `anim_timer > 0`.
 
-The normal flow is:
+Line of sight is needed only to attack. A monster chases and wakes on distance alone, through walls.
 
-```text
-MonsterAIThread
-       │
-       ▼
-MonsterAI.update()
-       │
-       ├── player valid?
-       │
-       ├── iterate monsters
-       │
-       ├── update state
-       │
-       ├── perception
-       │
-       ├── target selection
-       │
-       ├── movement
-       │
-       └── combat
-```
+**9. Out of sight** → *search*:
 
----
+* On the tick sight is lost: `in_sight = False`; if the target was the player, fire `OnLostPlayer`.
+* `is_shooting` false, `anim_timer = 0`, `_aggro_target` dropped.
+* `_search`: a `can_hear` monster first tries `_investigate_sounds`; if it is not investigating (or cannot hear), `_update_monster_patrol`.
 
-# 6. Per-Monster State
+## Hearing
 
-MonsterAI maintains a separate runtime state dictionary for each monster.
+Noise events are recorded by the logic thread in `LogicCombat._emit_noise_event(pos, source, loudness)` and kept for 3 s (`prune_noise_events(3.0)`):
 
-The state is keyed using the monster object's identity and contains values such as:
+| Source tag | Emitted by | Loudness |
+| --- | --- | --- |
+| `gunfire` | A player shot, at the shot origin | The weapon's `noise` |
+| `water_enter`, `water_exit` | The player entering or leaving water | `0.7` |
 
-```text
-shoot_timer
-anim_timer
-in_sight
-vel_y
-investigating_sound
-```
+Only monsters with `can_hear` true hear. A monster's hearing range is its **`sight` property** (default `MONSTER_SIGHT_RANGE` when the property is absent) multiplied by the event's loudness; the nearest audible event is chosen.
 
-This allows transient AI state to exist independently of the persistent entity properties.
+* **Waking** (`_hears_noise`) considers events up to 2 s old.
+* **Investigating** (`_investigate_sounds`) considers events up to 3 s old, but stops once the chosen event is older than 2 s or the monster is within 64 units of it. While investigating the monster faces and walks toward the event position at `MONSTER_MOVE_SPEED`, with the same wall sliding as a chase. Returning `False` lets patrol run instead.
 
-For example, a monster can remember that it is currently investigating a sound without that temporary state having to become part of the map definition.
+## Patrol
 
----
+`_update_monster_patrol` runs only when the target is out of sight (or under `notarget`) and only when the monster has `patrol` true and a non-empty `patrol_target`.
 
-# 7. Perception
+**Chain.** `_build_patrol_chain(patrol_target, monster_type)` follows `next_node` links from the named PathNode, stopping at a missing node, a node that does not accept this `monster_type`, or a node already visited. The chain is rebuilt when `patrol_target` changes. An empty chain logs once per target under `Pathfinding` (target not found, or rejected by `affects_type`).
 
-Monster perception combines multiple mechanisms.
+**Per-monster patrol state** (in `monster_states[id]`): `patrol_chain`, `patrol_chain_built_from`, `patrol_chain_idx`, `patrol_chain_dir`, `patrol_at_target`, `patrol_waiting`, `patrol_wait_remaining`, `patrol_finished`, `patrol_walking_to`, `patrol_blocked_count`, `detour_node`, `patrol_warn_missing`.
 
-### Sight
+**Each tick:**
 
-Monsters can detect the player within the configured sight range.
+1. If waiting at a node: count `patrol_wait_remaining` down; when it expires fire the node's `OnWaitEnd` and advance.
+2. Distance to the current node — full 3D for flying monsters, XZ only for ground monsters.
+3. Within the node's `radius`: on first arrival fire `OnMonsterArrived`; if the node's `wait_time > 0` start waiting and fire `OnWaitStart`; otherwise advance to the next index.
+4. Having left a node's radius: fire that node's `OnMonsterLeft`.
+5. Step toward the current node (or the detour node) at `MONSTER_MOVE_SPEED * node.speed * delta`, facing the direction of travel, with the same full / X / Z wall-slide fallback.
+6. If all three steps are blocked, `patrol_blocked_count` increments. At `MONSTER_STUCK_THRESHOLD` with no detour in progress, `_find_nearby_detour_node` picks the nearest PathNode that is named, not the blocked node, not `disabled`, accepts the monster type, lies between 1 and `MONSTER_DETOUR_RANGE` units away, and toward which a first small step is not blocked. The monster walks to it; on reaching its radius the detour is cleared and patrol resumes toward the original node. A detour node that disappears or becomes `disabled` is abandoned.
 
-Sight checks use squared distances where only threshold comparisons are required, avoiding unnecessary square-root operations.
+**Advancing** (`_advance_patrol_index`), by the monster's `patrol_mode`:
 
-### Enemy Detection
+| Mode | At the end of the chain |
+| --- | --- |
+| `loop` (default; also any unrecognised value) | Wraps to the first node. |
+| `ping_pong` | Reverses direction. |
+| `once` | Sets `patrol_finished` and holds at the last node. |
 
-Monsters assigned to teams can detect hostile monsters.
+`OnMonsterLeft` is fired on the node left behind only when the index actually changes, so a one-node chain or a finished `once` patrol does not emit a leave/arrive pair every tick.
 
-This permits team-based combat and monster-versus-monster behaviour.
+Patrol is suspended, not reset, by a chase: when the target goes out of range again the monster continues toward the same chain index.
 
-### Hearing
+## Attacks
 
-Monsters can optionally have `can_hear` enabled.
+`_monster_attack` is what one shot does; the caller owns the timers. `damage` is the monster's `damage` property (read with a default of 20 when absent).
 
-The AI receives recent player noise events from LogicThread, including events such as:
+| Monster type | Target | Effect |
+| --- | --- | --- |
+| `human` | An aggro or enemy-team monster | Instant hit: `_apply_monster_damage(target, damage, attacker)`. |
+| `human` | The player | Instant hit, unless a monster stands in the line of fire: the ray from eye to player eye is tested against every other living, visible monster not on the shooter's team (a sphere of radius 80 centred 64 above its origin); the nearest one hit takes the damage instead (crossfire). Otherwise the player takes `damage`. |
+| `flying` | The player, within `MONSTER_BITE_DISTANCE` | Bite: instant `damage × MONSTER_BITE_DAMAGE_MULT`. |
+| `flying` | Anything else | A projectile from 64 above the monster's origin toward the target **position at the moment of firing**, at `MONSTER_PROJECTILE_SPEED`. It can be dodged. |
 
-- gunfire
-- water splashes
+After any attack: the type's shoot sound is queued and `OnAttack` fires. Before damaging the player the AI sets `player_runtime.damage_source` to the attacker's position, which becomes a directional damage mark on the HUD.
 
-Noise has a loudness multiplier, so different sounds can have different effective ranges.
+**Monster damage** (`_apply_monster_damage(victim, damage, attacker)`): subtracts from `health`, fires `OnDamaged`; at `health <= 0` sets `dead`, clears `is_shooting` and `_aggro_target`, fires `OnDeath`. A surviving victim with a known attacker sets `_aggro_target = id(attacker)` and `awake = True` — it retaliates.
 
-```text
-gunshot
-   │
-   └──► larger hearing radius
+**Projectiles** are rows of `LogicCombat._monster_projectiles`, advanced by the logic thread (`_update_monster_projectiles`, a scalar path below `PROJECTILE_DENSE_THRESHOLD = 100` projectiles and a batched path above). Each tick a projectile moves, may transit a portal, and is removed when it has travelled `MONSTER_PROJECTILE_MAX_DIST`, its lifetime runs out, or it hits:
 
-water splash
-   │
-   └──► reduced hearing radius
-```
+* the player — within `PROJECTILE_PLAYER_RADIUS = 32.0` of the player's position, unless `god_mode` or dead: player damage, with the projectile's position as the damage source;
+* a monster — within `PROJECTILE_MONSTER_RADIUS = 64.0` of a point `PROJECTILE_MONSTER_LIFT = 64.0` above its origin; never its owner, never a monster on the owner's team, never a dead or hidden one. The victim takes damage with no attacker, so it does not acquire an aggro target;
+* a solid world brush — the projectile's point is inside the brush's bounds.
 
-A sleeping monster can therefore wake because of either sight or an audible event.
+## Teams
 
----
+`team` is a free string. An empty team is neutral: a neutral monster never team-targets and is never team-targeted. Monsters with different non-empty teams are enemies and are preferred over the player; same-team monsters never hit each other by crossfire or projectile. The nearest-enemy search is answered for all monsters at once per tick (`_enemy_batch` → `_nearest_enemy_rows`): a single N×N distance matrix for small or many-team populations (up to 1024 monsters), per-team blocks otherwise.
 
-# 8. Sound Investigation
+## MonsterTable
 
-Hearing a noise is not equivalent to immediately knowing where the player is.
+`engine/monster_table.py: MonsterTable` is the dense projection. Rows are monsters in `LogicWorld.monster_things` order. The monster objects stay authoritative: columns are gathered from them at the start of a tick and results scattered back at the end. Arrays grow by doubling (minimum capacity 16) and are valid for `[:count]`.
 
-Once awake, a monster capable of hearing can investigate the location of the recent sound.
+| Column | Shape / dtype | Fill | Source or meaning |
+| --- | --- | --- | --- |
+| `pos` | `(3,)` float64 | 0 | `monster.pos` |
+| `team` | int32 | −1 | Per-tick code for the `team` string; −1 = no team |
+| `hidden`, `disabled`, `dead`, `awake`, `triggered` | bool | False | Same-named properties |
+| `wake_on_sight` | bool | True | Property |
+| `can_hear` | bool | False | Property |
+| `flying` | bool | False | `monster_type == 'flying'` |
+| `sprite_height` | float64 | 128.0 | Property |
+| `shoot_timer`, `anim_timer` | float64 | 0 | From `monster_states` |
+| `in_sight` | bool | False | From `monster_states` |
+| `vel_y` | float64 | 0 | From `monster_states` |
+| `target` | int32 | −2 | `TARGET_NONE = -2`, `TARGET_PLAYER = -1`, or a monster row |
+| `target_pos` | `(3,)` float32 | 0 | Resolved target position |
+| `dist_sq` | float32 | 0 | Squared distance to the target |
+| `ground_y` | float64 | NaN | Ground height found this tick |
+| `mode` | uint8 | 0 | Row mode (table above) |
+| `ray_cast` | bool | False | A line-of-sight ray was cast for the row this tick |
+| `fired` | bool | False | The row attacked this tick |
 
-The AI:
+Other fields: `count`, `generation` (bumped when the row set changes), `monsters`, `props` (each monster's property dict), `row_of` (`id(monster) -> row`), `slot_of_id` (`properties['id'] -> row`), `team_names`, `rows_read`, `rays_cast`, `python_rows`, `phase_ms` (milliseconds for `gather`, `fall`, `wake`, `classify`, `chase`, `events`), `path`.
 
-1. Finds recent noise events.
-2. Applies the event's loudness-scaled hearing range.
-3. Selects the closest audible event.
-4. Checks its age.
-5. Moves toward the source.
-6. Stops investigating after reaching the location or when the sound expires.
+The row set is reconciled by comparing the monster list element by element by identity — not by list identity or length — so a rebuilt list of the same length is noticed.
 
-This produces behaviour closer to:
+`MonsterTable.crossfire(shooter_row, ray_start, ray_end, radius=80.0)` answers the crossfire query from the tick's columns: a scalar walk below `CROSSFIRE_NUMPY_MIN = 32` rows, a NumPy query above. Who is alive is read once per tick and re-checked for the row a shot would hit.
 
-```text
-                    player
-                      │
-                   gunshot
-                      │
-                      ▼
-                sound event
-                      │
-              ┌───────┴───────┐
-              │               │
-        sleeping AI       awake AI
-              │               │
-            wake          investigate
-                              │
-                              ▼
-                       sound location
-```
+## Spatial queries
 
-The investigation state is stored per monster.
+With a `SpatialGrid` set (always, in Play), the AI's world queries are grid queries (`engine/physics.py: SpatialGrid`):
 
----
+| AI call | Grid method | Used for |
+| --- | --- | --- |
+| `_monster_raycast_down` | `raycast_down`, `raycast_down_batch` | Ground height under a monster |
+| `_monster_overlaps_wall` | `overlaps_wall`, `overlaps_wall_batch` | A box of half-width `MONSTER_WALL_MARGIN` and height 128 against solid brushes |
+| `_has_line_of_sight` | `has_line_of_sight` | The shot ray |
 
-# 9. Target Selection
+The dense pass issues one batched ground query and one batched wall query (three candidate positions per moving monster) per tick, and casts a ray only for rows whose shot is due. Without a grid each falls back to a scan of every solid world brush.
 
-Once awake, a monster determines what it should pursue.
+## Simulation tiers and off-screen throttling
 
-Fio supports several targeting mechanisms.
+`engine/spatial.py` defines `TIER_NEAR = 0`, `TIER_ACTIVE = 1`, `TIER_DISTANT = 2`, `TIER_DORMANT = 3`, stamped on an object under the property key `_sim_tier` by the Big World plugin's classifier and read with `tier_of(obj)`, which defaults to `TIER_NEAR`. An ordinary map never stamps tiers, so every monster is fully simulated.
 
-### Explicit Target
+The AI uses tiers only when a Big World session exposes an overhead simulation rectangle (`tiers.near_rect`, fitted overhead camera):
 
-An I/O-driven `target_name` can override normal target selection.
+* `TIER_DORMANT` monsters are excluded from the tick and from enemy and crossfire searches.
+* Monsters outside the rectangle (off screen) run once every `MonsterAI.OFFSCREEN_INTERVAL = 0.2` s instead of every tick. A row that sits out accumulates the time it is owed and receives it as its `delta` when it next runs, so no simulation time is lost.
 
-If the named entity exists and has a position, the monster uses that entity as its target.
+In first person `_view_rect()` returns `None` and every monster ticks at 30 Hz.
 
-### Aggro Target
+## Debug view
 
-Monster infighting can assign an `_aggro_target`.
+`F7` in Play toggles `monster_ai.monster_debug_active` (reset to off when Play stops). While on, the tick uses the per-monster path, each awake monster's eye-to-target ray is published in `RenderState.monster_debug_rays` (`green` = clear, `red` = blocked, `orange` = heading to a sound), and wake, engage, attack, crossfire, infighting and death lines are logged under `MonsterAI`. Patrol events are always logged under `Pathfinding`.
 
-This allows a monster that has been attacked by another monster to retaliate against its attacker.
+Console commands that act on monsters: `monster_kill <name>` (alias `kill_monster`), `monster_revive <name>`, `monster_revive_all`, `notarget`.
 
-### Team Targeting
+## Tests
 
-Team-aware monsters search for hostile monsters before falling back to the player.
+`tests/monster_ai/`: `test_ai_thread.py` (thread lifecycle, fixed delta, lock, fault policy), `test_monster_behaviour.py`, `test_dense_update.py` and `test_dense_delta.py` (dense pass against the per-monster reference), `test_patrol.py`, `test_nearest_enemy.py`, `test_crossfire_queries.py`, `test_projectile_batch.py`. Also `tests/engine/test_monster_ai_kernel.py`, `tests/engine/test_monster_facing.py`, `tests/physics/test_line_of_sight.py`, and the pause behaviour in `tests/engine/test_world_pause.py`.
 
-### Player
+### Source
 
-If there is no explicit or hostile-monster target, the player becomes the normal target.
-
-This gives target selection a layered structure rather than a single hard-coded "attack player" rule.
-
----
-
-# 10. Line of Sight
-
-After selecting a target, MonsterAI performs a line-of-sight test between the monster and target.
-
-The monster's eye position and the target's eye position are used for the ray.
-
-The result determines whether the target is actually visible rather than merely being within the sight radius.
-
-When monster debugging is active, the ray is stored for visualisation and represented as visible debug geometry.
-
-This makes the F7-style AI debugging useful for diagnosing why a monster can or cannot see its target.
-
----
-
-# 11. Movement
-
-Monsters move toward their current target when outside their configured stopping distance.
-
-Movement differs according to monster type.
-
-### Ground Monsters
-
-Ground monsters move primarily across the X/Z plane while gravity controls vertical position.
-
-### Flying Monsters
-
-Flying monsters can move through three-dimensional space toward their target.
-
-Movement is collision-tested before being committed.
-
-If the direct movement vector is blocked, the AI attempts movement along individual axes to slide around the obstacle.
-
-```text
-direct movement
-      │
-      ▼
-   blocked
-    /   \
-   ▼     ▼
-slide X  slide Z
-   │     │
-   └──┬──┘
-      ▼
- alternative movement
-```
-
----
-
-# 12. SpatialGrid Integration
-
-Monster collision and raycast queries use the engine's `SpatialGrid` when available.
-
-Instead of testing a monster against every brush in the level:
-
-```text
-Monster
-   │
-   ▼
-SpatialGrid
-   │
-   ▼
-nearby brushes
-```
-
-This reduces the amount of geometry examined for collision and visibility operations.
-
-The `MonsterAI` instance receives its spatial grid from LogicThread through `set_spatial_grid()`.
-
-The source explicitly identifies this as a performance optimisation, reducing per-monster collision/raycast work from the entire brush collection to nearby geometry.
-
----
-
-# 13. Gravity and Death
-
-Ground monsters receive gravity processing as part of their AI update.
-
-Their vertical velocity is maintained in per-monster state.
-
-When a monster dies, normal AI behaviour stops and its sprite is allowed to fall toward the ground.
-
-The dead-monster path therefore remains active after death, but only for the physical falling behaviour.
-
----
-
-# 14. Patrol System
-
-Monsters can patrol using `PathNode` entities.
-
-A patrol chain is constructed by following each node's `next_node` relationship.
-
-```text
-PathNode A
-    │
-    ▼
-PathNode B
-    │
-    ▼
-PathNode C
-    │
-    ▼
-PathNode D
-```
-
-The AI supports patrol modes including:
-
-- `loop`
-- `ping_pong`
-- `once`
-
-PathNodes can also define patrol speed and monster-type compatibility.
-
-The AI fires I/O outputs such as `OnMonsterLeft` when appropriate, allowing patrol movement to participate in Fio's entity I/O system.
-
----
-
-# 15. Patrol Obstacle Recovery
-
-Patrol movement does not assume that a PathNode can always be reached directly.
-
-If the monster repeatedly encounters an obstacle, the AI tracks how many consecutive ticks it has been blocked.
-
-After reaching the configured stuck threshold, it searches for a nearby compatible PathNode that can act as a detour.
-
-```text
-Current PathNode
-       │
-       ▼
-    blocked
-       │
-       │ repeated failures
-       ▼
- detour search
-       │
-       ▼
-Nearby PathNode
-       │
-       ▼
- resume patrol
-```
-
-This provides lightweight obstacle recovery without requiring a heavyweight global navigation-mesh system.
-
----
-
-# 16. Combat and Infighting
-
-MonsterAI supports both player combat and monster-versus-monster combat.
-
-When a monster fires, the AI can detect another monster intersecting the firing ray.
-
-If an enemy monster is caught in the line of fire, it can receive the damage instead of the player.
-
-Same-team monsters are explicitly excluded from crossfire.
-
-When a monster damages another monster:
-
-- health is reduced
-- `OnDamaged` can be fired through I/O
-- lethal damage sets `dead`
-- `OnDeath` can be fired
-- surviving victims can acquire the attacker as an aggro target
-
-This creates Doom-style monster infighting without requiring a separate combat system.
-
----
-
-# 17. Flying Monster Projectiles
-
-Flying monsters can use projectile attacks.
-
-A projectile contains runtime information including:
-
-```text
-position
-velocity
-owner
-sprite
-lifetime
-damage
-size
-distance travelled
-```
-
-The projectile is inserted into LogicThread's shared monster-projectile collection.
-
-This means the AI thread can initiate the attack while the projectile becomes part of the engine's broader runtime projectile state.
-
-Projectiles have finite travel distance and can therefore be dodged rather than behaving as instantaneous hits.
-
----
-
-# 18. Notarget
-
-Fio's `notarget` cheat changes monster targeting behaviour without freezing the AI entirely.
-
-When active:
-
-- monsters do not target the player
-- shooting is disabled
-- animation state is reset
-- monsters can still fall under gravity
-- monsters can still patrol
-- hearing-enabled monsters can still investigate sounds
-
-This is an important distinction: `notarget` suppresses player aggression rather than disabling the Monster AI system altogether.
-
----
-
-# 19. Synchronisation
-
-Because MonsterAIThread operates concurrently with LogicThread, shared state requires explicit synchronisation.
-
-LogicThread creates a re-entrant monster lock:
-
-```text
-_monster_lock
-```
-
-and passes it into MonsterAIThread.
-
-There is also a separate player-damage lock used where player health can be modified concurrently.
-
-The result is:
-
-```text
-LogicThread ──────┐
-                  │
-            shared state
-                  │
-MonsterAIThread ──┘
-       │
-       └── protected by monster synchronisation
-```
-
-This prevents concurrent monster updates and other engine operations from freely modifying shared AI state at the same time.
-
----
-
-# 20. Thread Lifecycle
-
-The Monster AI worker is managed by LogicThread.
-
-When the AI needs to be started, LogicThread first stops any existing worker and creates a fresh `MonsterAIThread` with a **30 Hz** tick rate.
-
-The thread is then started explicitly.
-
-When the runtime is stopped, LogicThread calls `_stop_monster_ai()`, which signals the worker to stop.
-
-This keeps thread ownership inside the main runtime controller rather than allowing individual monsters to create their own workers.
-
----
-
-# 21. Debug Visualisation
-
-MonsterAI maintains a collection of debug rays for visual inspection.
-
-When monster debugging is active, the AI records perception rays containing:
-
-```text
-start
-end
-colour
-```
-
-A visible ray can therefore show whether a monster's target is currently considered visible.
-
-Debug logging also reports significant AI events such as:
-
-- waking
-- acquiring an enemy
-- beginning an engagement
-- reaching a sound source
-- patrol movement
-- patrol blockage
-- detour selection
-- monster damage
-- monster death
-- projectile creation
-
-This makes the AI system considerably easier to diagnose from Fio's debug console.
-
----
-
-# 22. Performance Model
-
-The Monster AI architecture is built around several deliberate optimisations:
-
-| Optimisation | Purpose |
-|---|---|
-| 30 Hz worker | Reduces AI update frequency |
-| Precomputed monster list | Avoids repeated entity-type scans |
-| SpatialGrid | Limits collision/raycast queries to nearby geometry |
-| Squared-distance tests | Avoids unnecessary square roots |
-| Cached PathNode lookup | Uses LogicThread's entity-name cache |
-| Dedicated worker | Keeps AI work separate from the 60 Hz logic scheduler |
-| Shared runtime state | Avoids duplicating the game world for AI |
-
-The AI therefore remains relatively heavyweight in capability while avoiding a naive "every monster scans the entire level every frame" architecture.
-
----
-
-# 23. Relationship to LogicThread
-
-The Monster AI Thread is not a replacement for LogicThread.
-
-It is a specialised worker underneath it.
-
-```text
-                    LogicThread
-                         │
-              ┌──────────┴──────────┐
-              │                     │
-        Main simulation        Monster AI
-            60 Hz                 30 Hz
-              │                     │
-              │              MonsterAIThread
-              │                     │
-              └──────────┬──────────┘
-                         │
-                    shared world
-                         │
-              ┌──────────┴──────────┐
-              ▼                     ▼
-          Render state          Game entities
-```
-
-LogicThread remains responsible for the overall game lifecycle and 60 Hz simulation. MonsterAIThread specialises in the computationally independent problem of continuously evaluating monster behaviour.
-
-This gives Fio a useful two-rate simulation model:
-
-**60 Hz for the core game simulation, 30 Hz for autonomous monster reasoning.**
-
----
-
-## 24. Design Summary
-
-The Monster AI Thread exists to keep Fio's enemy simulation **independent, bounded and scalable**.
-
-It provides:
-
-- a dedicated worker thread
-- a fixed 30 Hz AI update rate
-- explicit synchronisation with the main engine
-- a clean separation between scheduling and AI behaviour
-- SpatialGrid-backed world queries
-- support for perception, navigation, combat and infighting
-- integration with entity I/O
-- runtime debug instrumentation
-
-The underlying design is intentionally lightweight. Fio does not create a thread per monster; instead, **one MonsterAIThread services the complete monster population**, with each monster retaining its own runtime state inside `MonsterAI`.
-
-This makes the system substantially more appropriate for a game engine than giving every autonomous entity its own update thread.
+`engine/monster_ai.py`, `engine/monster_table.py`, `engine/monster_constants.py`, `engine/monster_facing.py`, `engine/logic_combat.py` (projectiles, noise), `engine/logic_session.py` (thread lifetime).

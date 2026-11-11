@@ -1,53 +1,56 @@
-
-
 <img src="https://github.com/user-attachments/assets/65cb6de0-45ba-4e96-b9e7-2e9a92aa910f" width="300">
 
-
 #### Latest release is [3.0.0.3010](https://github.com/ViciousSquid/Fio/releases/tag/3.0.0.3010) for Windows, macOS, Linux and Android | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
-<br>
 
+> This wiki describes **Fio 3.5.0.1111**, built from the [`3.1.0.0611_CANARY`](https://github.com/ViciousSquid/Fio/tree/3.1.0.0611_CANARY) branch. Where 3.0.0 differs, the [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog) says how.
 
+## Start here
 
+- [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) — the editor, the views, Play
+- [Basic concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) — boxes, angled brushes, faces, brush entities
+- [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) — the index of every entity type
+- [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) — making things happen
+- [Building and Running from Source](https://github.com/ViciousSquid/Fio/wiki/Building-and-Running-from-Source) — interpreter, dependencies, settings, release builds
+- [Testing and CI](https://github.com/ViciousSquid/Fio/wiki/Testing-and-CI) — the test tiers, the helpers, every workflow
 
+## Editor
 
-#### [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) - Begin here
+- [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) · [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) · [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser)
+- [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) · [View Filters and VisGroups](https://github.com/ViciousSquid/Fio/wiki/View-Filters-and-VisGroups)
+- [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain) · [Cutscenes](https://github.com/ViciousSquid/Fio/wiki/Cutscenes) · [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk)
+- [Procedural level generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator)
+- [Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console) · [Console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands)
+- [System Monitor (SysMon)](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon)) · [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables)
 
-#### [Basic-concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) - Fundamental building blocks
+## Entities
 
-#### [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) - Monsters, Weapons, Lights & Speakers
+- [Player Start](https://github.com/ViciousSquid/Fio/wiki/Player-Start) · [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger) · [Light](https://github.com/ViciousSquid/Fio/wiki/Light) · [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker)
+- [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster) · [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) · [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner)
+- [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) · [Items](https://github.com/ViciousSquid/Fio/wiki/Items) · [Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup) (legacy)
+- [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) · [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera)
+- [Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) · [LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState) · [LogicTimer](https://github.com/ViciousSquid/Fio/wiki/LogicTimer) · [LogicCommand](https://github.com/ViciousSquid/Fio/wiki/LogicCommand)
 
-#### [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) - make stuff happen in a level
+## Engine
 
-#### [Procedural level generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator) - Instant playable liminal spaces
+- [Fio Runtime Architecture](https://github.com/ViciousSquid/Fio/wiki/Fio-Runtime-Architecture) — one world, edited and run
+- [Logic Thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) · [Monster AI Thread](https://github.com/ViciousSquid/Fio/wiki/Monster-AI-Thread) · [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics)
+- [Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs) · [Spatial Grid](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) · [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games)
+- [Split‐Screen](https://github.com/ViciousSquid/Fio/wiki/Split%E2%80%90Screen)
 
-## UI:
+## Renderer
 
-#### [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) - Visual Scripting system
+- [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) · [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide)
+- [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable) · [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable)
+- [Cell Occlusion Culling](https://github.com/ViciousSquid/Fio/wiki/Cell-Occlusion-Culling)
+- [Portal Rendering ‐ Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview)
 
-#### [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser) - Textures and Models
+## Formats
 
-#### [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) - Settings & Flags
+- [Map format (.json)](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) — map version 5
+- [`.fiopak` archive](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) — portable worlds
 
-#### [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) - Tree view of all brushes + entities
+## Plugins and the player
 
-#### [System Monitor ](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon))- Frame times & frustum culling
-
-## Technical:
-
-#### [Fio Runtime Architecture](https://github.com/ViciousSquid/Fio/wiki/Fio-Runtime-Architecture) - Unified editor and runtime
-
-#### [Logic Thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread) - Central simulation and game-logic scheduler
-
-#### [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) - Consumes dense NumpY data
-
-#### [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) - Directly inspect the dense numerical world representation
-
-#### [Portal Rendering ‐ Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview)
-
-#### [Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs) - Uniquely identifiable everything
-
-#### [Plugin API](https://github.com/ViciousSquid/Fio/tree/2.5.0.2209_Latest/plugins) - Create Plugins to extend functionality
-
-#### [Map Format](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)) - structured plain UTF-8 JSON files
-
-#### [`.fiopak` archive](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive) format for sharing created worlds
+- [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API) — API 1.9.0
+- [Deathmatch Plugin](https://github.com/ViciousSquid/Fio/wiki/Deathmatch-Plugin) · [BigWorld Plugin](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin) · [Tidy Plugin](https://github.com/ViciousSquid/Fio/wiki/Tidy-Plugin)
+- [Fio Player (Android)](https://github.com/ViciousSquid/Fio/wiki/Fio-Player-(Android))
