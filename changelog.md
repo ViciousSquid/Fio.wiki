@@ -1,122 +1,93 @@
-## 3.5.0.1111
+# Fio 3.5.0.1211 | _November 2026_
 
-Developed on the `3.1.0.0611_CANARY` branch. Maps saved by this build are **map version 5**: 3.0.0
-maps load and are converted, but 3.0.0 does not understand version 5 (it
-would misplace angled brushes). Exported `.fiopak` packages still carry
-version 4 and play in both.
+Fio 3.5 is a substantial upgrade bringing **tables all the way to GL**, a unified brush model, Deathmatch and LAN multiplayer, projected decals and wet surfaces, a redesigned Asset Browser, and an updated Android player.
 
-### Breaking changes
+## Rendering and engine performance
 
-- **Map format version 5.** An angled (convex) brush stores its planes in the
-  brush's own frame, centred on its `pos`, with one material record per face
-  on the plane; the per-tag copies and the play-state keys older builds wrote
-  into maps (`original_pos`, `rotation_yaw`) are gone. Older maps are
-  converted when loaded. Package export writes the version 4 layout
-  (`engine.brush_placement.export_world_level`).
-- **Plugin API 1.9.0.** 1.8.0: a brush's `pos` is its authored placement and
-  never moves in play; plugins read a moving brush through
-  `engine.brush_placement.placement(brush)`. 1.9.0: the renderer contract takes
-  published tables only -- the frame's `terrain` is an immutable
-  `TerrainFrame`, and `draw_face_highlight`, `draw_connection_lines` and
-  `draw_collision_visualization` take vertex arrays. Only plugins that move
-  brushes or implement a renderer are affected; see `plugins/API.md`.
-- **Packages and asset archives are read in place.** Tools > Play Game Package
-  no longer extracts a `.fiopak` to a temporary folder. The editor's own
-  images (toolbar and button icons) ship in `assets/editor.fiopak` and are
-  read from it in place; the few a build or Qt stylesheet needs by path
-  (`icon.ico`, `logo.png`, `splash.png`, `close.png`, `undock.png`) are also
-  kept as loose files. Textures, sprites and models are loose files.
+- **Tables all the way to GL.** The renderer consumes published numerical tables, including terrain, resolved model draw groups and overlay vertex arrays. Terrain OpenGL resources and drawing now belong to the renderer.
+- **Batched angled brushes.** Convex brushes share GPU vertex storage and keep their transforms on the GPU. Face textures and UVs are resolved when meshes are built, with compatible faces grouped for drawing.
+- **Updates follow changes.** Render passes retain matrices and instance data, update changed rows, and coalesce uploads. Unchanged geometry avoids repeated rebuilding and uploading.
+- **Incremental cell occlusion culling in Play.** Cached spatial-cell groups and asynchronous hardware queries can skip hidden geometry. A cost-aware probe governor reduces or parks probing when its overhead is not worthwhile, with constrained budgets for low-power hardware.
+- **Cheaper mover processing.** Movers publish changes once, player collision gathers candidates through a dense broad phase, and parked movers sleep outside the simulated area while retaining live I/O and catching up when needed.
+- **Indexed terrain rendering**, with height grids built in the background in the shipped editor.
+- Map textures and FIRE/ORB animations load when needed, reducing unnecessary startup work.
+- Improved logic-tick pacing; garbage collection is settled at loading and Play transitions rather than during normal play.
+- The editor's 2D views refresh at 10 Hz during Play to reduce competing work.
 
-### New
+## Decals, wet surfaces and visual effects
 
-- **Python 3.13 is supported again.** Fio runs on CPython 3.13 or newer with
-  the GIL (3.0.0 required 3.14); releases are still built with 3.14.
-  Free-threaded builds are refused as before.
-- **Deathmatch plugin**: free-for-all, team play and Capture the Flag with
-  bots (difficulty levels, weapon and pickup seeking, a waypoint navigation
-  graph with automatic links, Ctrl-K manual links and mover/door routes), a
-  bot diagnostics window (`botdebug`), spectators with a spectator menu,
-  glasses, and LAN play with lobby discovery and a host-authoritative game.
-  Two arenas ship with it. See `plugins/deathmatch/README.md` and
-  `NAVIGATION_GUIDE.md`.
-- **Android player parity**: Deathmatch (LAN included), Bigworld and Tidy run
-  in the Android player, with their menus and scoreboard.
-- **Cell-group occlusion culling** in Play: hardware occlusion queries over
-  the spatial cells, with a probe budget that pays for itself or parks.
-  `[Renderer] occlusion_culling` turns it off.
-- **Gore**: projected blood decals where a shot actor's blood meets the world,
-  blood on a wounded actor's sprite, and a gore level (Off, Normal, Heavy,
-  Verhoeven) in Settings > Play Modes.
-- **Directional damage indicators** at the edges of the view
-  (`[Display] damage_indicators`, on by default).
-- **Eight-direction monster sprites** with persistent facing.
-- **Terrain paint and stamps**: paint maps at 256 texels a chunk, stamp
-  textures tiled at a fixed world scale, cheaper stamp placing and dragging,
-  and no grass on painted ground. Maps with older paint are converted.
-- **Water**: a Wave Spacing slider, broader waves, and high-quality water
-  reflects the effects above it.
-- **Parked movers sleep**: a mover outside the simulated area costs nothing
-  per tick; its I/O stays live and its state catches up on demand.
-- Editor: **H** hides the selection (entities included) and **Shift+H** shows
-  everything hidden; the scene hierarchy shows tag, hidden and lock
-  indicators left of the name and is 200 px wide on every platform; loading
-  shows a small floating panel; the Player Start is a player-sized model;
-  SysMon is smaller and keeps its frame-time graph when collapsed.
-- `tools/package_e2e/`: an end-to-end check that builds a world in the editor,
-  exports it, and plays the package in a pristine install and in the staged
-  Android runtime, comparing the engine's dense tables.
+- **Placeable image and wet decals** on brushes, terrain and models. Open the Decal Tool through Tools or the button beside Tint in the Asset Browser, choose an image, and click a surface. Select, drag, nudge, resize and delete placed decals.
+- Images with **wet** or **puddle** in their names act as wetness masks, darkening surfaces and adding screen-space reflections on desktop. Other images paint stains such as grime and scorch marks.
+- Included puddle, damp, stain and other sample textures, plus a **Wet_Decal_Test** map.
+- **Projected blood decals**, blood on wounded actor sprites, and configurable gore levels: Off, Normal, Heavy and Verhoeven.
+- **Directional damage indicators** around the edge of the view, enabled by default.
+- Water gains broader waves, a **Wave Spacing** control, and reflection of effects in high-quality mode.
+- Water and wet reflections fade with distance. Added `reflections 0|1` and `decalfade <distance>` controls.
+- Portals gain a configurable **Fade Distance**, fading over the final quarter of that range instead of disappearing abruptly.
+- Decals use batched drawing, update changed placements, and cull invisible instances before drawing.
 
-### Engine
+## Deathmatch and multiplayer
 
-- **Brush model, Stage 2**: one placement and bounds resolver
-  (`engine/brush_placement.py`), one material record per face
-  (`engine/brush_faces.py`), the mover table owns runtime transforms, and
-  collision uses a brush's shape in its own frame.
-- **Renderer**: tables all the way to GL. Angled brushes share GPU storage
-  with resident transforms; passes keep what they derive from the tables and
-  re-upload only what changed; the terrain is published as tables and its GL
-  is owned by the renderer (`engine/renderer/core/terrain_gl.py`), with height
-  grids built off the paint thread; models are drawn from resolved draw
-  groups; overlays are fed arrays.
-- `QtGameView` is broken up into the classes it delegates to
-  (`engine/view_audio.py`, `view_components.py`, `view_debug_draw.py`,
-  `view_hud.py`, `view_messages.py`, `view_pause.py`, `view_picking.py`,
-  `view_terrain_edit.py`).
-- Logic ticks are paced to their due time; garbage collection is settled at
-  load and at Play changes rather than during play.
+- Added the **Deathmatch plugin**, supporting free-for-all, Team Deathmatch and Capture the Flag.
+- Tactical bots with difficulty settings, weapon and pickup seeking, and waypoint navigation.
+- Automatic waypoint links, **Ctrl-K** manual links, and routes using movers and doors.
+- **LAN lobby discovery** and host-authoritative matches, with message validation, transport hardening and keepalives.
+- Spectator controls and menu, visible team flags and flag lighting, bot diagnostics, and two included arenas.
+- Deathmatch joins **BigWorld** and **Tidy** as the three shipped examples demonstrating nearly all of the plugin API.
 
-### Performance
+## Monsters and debugging
 
-- A map's textures are loaded with the map rather than every texture at
-  start-up; FIRE and ORB animations load when a map's effects use them.
-- The editor's 2D views repaint at 10 Hz while a game is played.
-- Movers publish only what moved; the player's movers come from a dense broad
-  phase over the mover table; a stationary scene asks the placement resolver
-  nothing per frame.
-- The terrain heightfield is drawn indexed.
+- **Eight-direction monster sprites** with persistent facing and corrected framing.
+- Monster placement, hit spheres, sight, shooting and crossfire now agree with the actor's actual height and feet position.
+- **Monster Debug** window: press **F7** during Play or use `monsterdebug [on|off]`. Includes Perception, Combat and Patrol tabs, with sight-line and hitbox controls.
+- Added `hitboxes 1|0` to show the actual monster hit spheres used by player attacks.
 
-### Fixes
+## Editor and Asset Browser
 
-- **Android player builds again.** Its engine adapter no longer applied to
-  the reworked engine, so the Android workflow failed on every push: packaged
-  cutscenes, model collision from a package and terrain (now drawn through
-  the engine's `TerrainGL`) are restored, the water program links under GLSL
-  ES again, and angled brushes are loaded in the engine's local-frame layout
-  instead of displaced by their own position.
-- Console: `help` raised whenever an enabled plugin had registered commands;
-  `showcollision` raised on its first toggle and refused `all`; `bind` stored
-  keys as typed (so `bind f5 ...` never fired), accepted anything as a key,
-  and keys such as `Ctrl+=` or commands containing `%` left `settings.ini`
-  bindings unwritable.
-- Debug > Position (P) raised instead of opening the position window.
-- F1 in Play raised when the main window, not the 3D view, had the keyboard.
-- Play refused for lack of a Player Start switched the side panel to the
-  Debug Console and never switched it back.
-- SysMon asks for GPU memory only where the driver advertises the query.
-- Stopping Play with a brush that is both a mover and a door.
-- Duplicate plugin submenus in the 2D context menu.
-- Deathmatch opponents rendering below the floor.
-- Angled brushes and water unlit on macOS (a uniform at location 0).
+- **Metro-style Asset Browser tiles**, with wide and tall textures spanning two slots, overlaid filenames, tooltips and animation previews.
+- The browser paints visible tiles and decodes thumbnails on worker threads. Small thumbnails are cached by file version within a **100 MB image budget**, replacing retained full-resolution images and repeated decoding on folder visits.
+- **Edit → Colours** adds saved grid colours and window title-bar colours.
+- **H** hides selected brushes and entities; **Shift+H** reveals hidden objects.
+- Scene hierarchy gains tag, hidden and lock indicators, with a consistent 200 px width across platforms.
+- Player Start uses a player-sized model and sign.
+- Loading uses a small floating progress panel. SysMon is more compact and retains its frame-time graph when collapsed.
+- The pause menu uses **Fio UI** styling, with clearer render-mode naming.
+- **Show whole world** is available in the View menu.
+
+## Terrain
+
+- Terrain paint uses **256 texels per chunk**, with conversion of older paint maps.
+- Stamp textures tile at a fixed world scale.
+- Placing and dragging stamps does less rebuilding; dragging rebuilds the affected stamp.
+- Grass no longer grows on painted ground.
+
+## Assets, packaging and Android
+
+- **User asset packs:** place your own `.fiopak` archives in `assets/` to make their textures, models, sounds, music and sprites available to the editor and package exporter.
+- Asset archives and game packages are **read in place**, without temporary extraction.
+- Editor artwork ships in **editor.fiopak**, including the Player Start sign. Archive loading tolerates Finder metadata files. Sounds ship as loose files in `assets/sounds/`.
+- Desktop builds no longer include the separate player; shared package handling lives in the engine.
+- **Android player updated for the reworked engine**, restoring terrain, packaged cutscenes, model collision, water shaders and correctly placed angled brushes.
+- Android supports the shipped plugins, including Deathmatch LAN play, menus and scoreboard.
+- Android draws placed image decals, wet decals and blood. **Wet decals darken surfaces without screen-space reflections**, matching the Android water implementation.
+
+## Fixes and validation
+
+- Fixed unlit angled brushes and water on macOS caused by mishandling uniform location zero.
+- Fixed console `help`, `showcollision` and `bind` errors, including key-name normalisation and settings-writing issues.
+- Fixed Debug → Position, F1 keyboard handling during Play, and side-panel changes when Play is refused for lack of a Player Start.
+- Fixed stopping Play with a brush that is both a mover and a door, duplicate plugin context submenus, and Deathmatch actors appearing below the floor.
+- SysMon queries GPU memory only when the driver advertises support.
+- Expanded visual parity, brush semantics, change-tracking, package round-trip, Android GLES and native editor UI checks, plus performance and profiling tools.
+
+## Compatibility and upgrade notes
+
+- **Map format 5:** older 3.0 maps convert on load. Angled-brush planes are stored in the brush's local frame, with one material record per face. **Do not reopen newly saved version-5 maps in 3.0**, which does not understand their angled-brush placement.
+- Exported `.fiopak` packages retain the **version-4 map layout**. This preserves geometry layout compatibility; new gameplay features still require an engine that supports them.
+- **Plugin API 1.9.0:** brush `pos` remains the authored placement during Play. Plugins needing the current moving placement should use `engine.brush_placement.placement(brush)`. Renderer implementations must consume published terrain frames and vertex arrays for overlays. Review the API reference when updating affected plugins.
+- **CPython 3.13 or newer is supported**, with the GIL enabled. Release builds use 3.14; free-threaded Python remains unsupported.
+
+----
 
 ## 3.0.0.3010 (Milestone 12)
 
