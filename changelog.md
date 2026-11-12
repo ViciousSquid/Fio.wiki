@@ -1,4 +1,5 @@
-# Fio 3.5.0.1211 | _November 2026_
+# Fio 3.5.0.1211 
+> _November 2026_
 
 Fio 3.5 is a substantial upgrade bringing **tables all the way to GL**, a unified brush model, Deathmatch and LAN multiplayer, projected decals and wet surfaces, a redesigned Asset Browser, and an updated Android player.
 
