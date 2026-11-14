@@ -5,6 +5,7 @@
 
 ## Start here
 
+- [Fio Algebra and Verbs](https://github.com/ViciousSquid/Fio/wiki/Algebra-and-Verbs) - A world is a program, and its objects have verbs
 - [Getting started & Basic Navigation](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation) — the editor, the views, Play
 - [Basic concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) — boxes, angled brushes, faces, brush entities
 - [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) — the index of every entity type
