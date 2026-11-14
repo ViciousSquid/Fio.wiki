@@ -4,17 +4,17 @@ Fio is a world editor and the engine that runs the world: you build with brushes
 
 
 
-## The window
+## Toolbar
 
-- **3D view**: the world as it will be played. **Z** toggles freelook (or hold the right mouse button); **W A S D** move; **Esc** releases the mouse.
-- **2D view**: Top, Front or Side; **Ctrl+Tab** cycles them. Drag here to draw and move brushes; right-click to place entities.
-- **Side panel**: the [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor), the [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser), the [Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console).
-- **[Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy)**: everything in the level.
+The toolbar defaults to the far right side. It can be dragged into a horizontal location at the top of the main window.
+
 
 <img src="https://github.com/user-attachments/assets/1c98a6a8-731e-440c-a0c9-a9dbd60ad309" width="700">
 
-## A first level
+## > THIS SECTION IS UNDER CONSTRUCTION
 
+
+----
 1. Draw a floor and walls with the Brush tool in the 2D view ([Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes)).
 2. Right-click in the 2D view and add a **Player Start** and a **Light** ([Entities](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things))).
 3. Press **F5** (Play). Without a Player Start, Play is refused with a message.
