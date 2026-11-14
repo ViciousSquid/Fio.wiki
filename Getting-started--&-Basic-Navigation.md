@@ -2,7 +2,7 @@
 
 Fio is a world editor and the engine that runs the world: you build with brushes and entities, press **Play**, and the world you are editing runs. To run from source see [Building and Running from Source](https://github.com/ViciousSquid/Fio/wiki/Building-and-Running-from-Source).
 
-<img src="https://github.com/user-attachments/assets/addd994b-0f55-4b68-b3d5-b8a61fc63681" width="700">
+
 
 ## The window
 
