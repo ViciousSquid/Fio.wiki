@@ -1,6 +1,8 @@
 # Fio 3.5.0.1211 
 > _November 2026_
 
+ [A world is a program, and its objects have verbs.](https://github.com/ViciousSquid/Fio/wiki/Algebra-and-Verbs)
+
 Fio 3.5 is a substantial upgrade bringing **tables all the way to GL**, a unified brush model, Deathmatch and LAN multiplayer, projected decals and wet surfaces, a redesigned Asset Browser, and an updated Android player.
 
 ## Rendering and engine performance
