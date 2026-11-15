@@ -85,15 +85,3 @@ The resulting network is the program.
 There is no separate scripting language, virtual machine or mandatory gameplay compilation stage. Fio provides the primitives and executes their connections directly within the live world.
 
 This is consistent with the wider philosophy of Fio as a world machine: the editor, simulation and renderer operate on the same world rather than requiring a separate compiled representation.
-
-## A small vocabulary, large possibilities
-
-Fio Algebra is not about making every possible behaviour into a built-in engine feature.
-
-It is about providing a sufficiently expressive set of primitives that developers can construct behaviours the engine's author never specifically anticipated.
-
-A small collection of operations, composed in different ways, can produce an enormous variety of outcomes.
-
-That is the attraction of the model.
-
-**Fio doesn't need to know what your game is about. It needs to provide the verbs with which you can build it.**
