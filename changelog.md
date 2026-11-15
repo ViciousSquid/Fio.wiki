@@ -1,4 +1,4 @@
-# Fio 3.5.0.1211 
+##  Fio 3.5.0.1511 
 > _November 2026_
 
  [A world is a program, and its objects have verbs.](https://github.com/ViciousSquid/Fio/wiki/Algebra-and-Verbs)
@@ -31,7 +31,7 @@ Fio 3.5 is a substantial upgrade bringing **tables all the way to GL**, a unifie
 
 ## Deathmatch and multiplayer
 
-- Added the **Deathmatch plugin**, supporting free-for-all, Team Deathmatch and Capture the Flag.
+- Added the (experimental) **Deathmatch plugin**, supporting free-for-all, Team Deathmatch and Capture the Flag.
 - Tactical bots with difficulty settings, weapon and pickup seeking, and waypoint navigation.
 - Automatic waypoint links, **Ctrl-K** manual links, and routes using movers and doors.
 - **LAN lobby discovery** and host-authoritative matches, with message validation, transport hardening and keepalives.
