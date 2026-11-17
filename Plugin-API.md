@@ -1,406 +1,604 @@
-> Applies to Fio 3.5.0.1111.
+# Fio Plugin API Reference
 
-A Fio plugin is a Python package under `plugins/` that adds entity types, I/O, console commands, menus, HUD text, renderers and per-tick behaviour without editing the editor or the engine. The same package is loaded by the editor, by Play Mode and by the standalone Android player. This page is the reference for the plugin API, version **1.9.0** (`plugins.api.API_VERSION`).
+> **Security / trust boundary:** the plugin API is an in-process Python extension API, **not a sandbox**. Code loaded from `plugins/<name>` runs with the same OS/process privileges as Fio and must therefore be treated as trusted software. Do not place untrusted Python packages in `plugins/`. `.fiopak` archives do not install plugin code; they can only declare dependencies on plugins already installed by the host.\n\n
+This is the complete reference for everything a Fio plugin can call. It documents
+the public surface exported from [`plugins/api.py`](api.py) and
+[`plugins/host.py`](host.py) — the classes, methods, helpers and lifecycle a
+plugin builds against.
 
-| Module | What it owns |
-| --- | --- |
-| `plugins/api.py` | Everything a plugin imports: `FioPlugin`, `EditorAPI`, `RuntimeAPI`, `TickContext`, `PropertySpec`, `GlobalStore`, `placement`, `io_def`, `prop`, `key_code`, `version_tuple`, `API_VERSION`, `API_VERSION_INFO` |
-| `plugins/host.py` | `PluginHost`, `EventBus`, `Event` |
-| `plugins/manager.py` | `PluginManager` (discovery, loading, enable state, dispatch), `get_manager()`, `load_plugins()` |
-| `plugins/entitybase.py` | `Thing`: the entity base used when the `editor` package cannot be imported |
-| `plugins/__init__.py` | Re-exports `FioPlugin`, `EditorAPI`, `RuntimeAPI`, `TickContext`, `io_def`, `get_manager`, `load_plugins` |
+For a narrative introduction ("what is a plugin, how do I write one"), start with
+[`plugins/README.md`](README.md). This document is the flat reference you keep
+open while writing code.
 
-The shipped plugins are documented on their own pages: [Deathmatch](https://github.com/ViciousSquid/Fio/wiki/Deathmatch-Plugin), [BigWorld](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin) and [Tidy](https://github.com/ViciousSquid/Fio/wiki/Tidy-Plugin).
+- [At a glance](#at-a-glance)
+- [API versioning](#api-versioning)
+- [`FioPlugin` — the base class](#fioplugin--the-base-class)
+- [The plugin lifecycle](#the-plugin-lifecycle)
+- [`EditorAPI` — load-time registration](#editorapi--load-time-registration)
+- [`RuntimeAPI` — per-session services](#runtimeapi--per-session-services)
+- [`TickContext` — the per-tick object](#tickcontext--the-per-tick-object)
+- [`PluginHost` — the open-ended engine seam](#pluginhost--the-open-ended-engine-seam)
+- [`EventBus` and `Event`](#eventbus-and-event)
+- [`PropertySpec` and `prop()`](#propertyspec-and-prop)
+- [`GlobalStore` — cross-level storage](#globalstore--cross-level-storage)
+- [Helpers: `io_def`, `key_code`, `prop`](#helpers-io_def-key_code-prop)
+- [The manager entry points](#the-manager-entry-points)
+- [Play-session save / load (native)](#play-session-save--load-native)
+- [Threading and safety contract](#threading-and-safety-contract)
 
-## Contents
+---
 
-- [Discovery and layout](#discovery-and-layout)
-- [A minimal working plugin](#a-minimal-working-plugin)
-- [Lifecycle and threads](#lifecycle-and-threads)
-- [Enabling, disabling and auto-enable](#enabling-disabling-and-auto-enable)
-- [Failure isolation](#failure-isolation)
-- [API versions](#api-versions)
-- [`FioPlugin`](#fioplugin)
-- [`EditorAPI`](#editorapi)
-- [`RuntimeAPI`](#runtimeapi)
-- [`TickContext` and the HUD](#tickcontext-and-the-hud)
-- [`PluginHost`, `EventBus`, `Event`](#pluginhost-eventbus-event)
-- [Engine events](#engine-events)
-- [Entities](#entities)
-- [Property schemas](#property-schemas)
-- [`GlobalStore`](#globalstore)
-- [Module helpers](#module-helpers)
-- [Reading a moving brush: `placement`](#reading-a-moving-brush-placement)
-- [Console commands](#console-commands)
-- [Menus and the pause menu](#menus-and-the-pause-menu)
-- [World pause and actor pick](#world-pause-and-actor-pick)
-- [Renderers](#renderers)
-- [Per-map configuration and packages](#per-map-configuration-and-packages)
-- [Plugins in the standalone player](#plugins-in-the-standalone-player)
-- [`PluginManager` reference](#pluginmanager-reference)
-- [Tests](#tests)
+## At a glance
 
-## Discovery and layout
+A plugin is a Python sub-package of `plugins/` that exposes a module-level
+`PLUGIN` instance (a `FioPlugin` subclass). Everything else flows from four
+objects the manager hands you at defined moments:
 
-`PluginManager.discover_and_load()` scans one directory, the installed `plugins/` package, with `pkgutil.iter_modules`. A `.fiopak` is never a source of plugin code.
+| Object | Handed to | When | Use it for |
+|--------|-----------|------|------------|
+| [`EditorAPI`](#editorapi--load-time-registration) | `register(api)` | once, at load (editor **and** engine) | declare entity types, I/O, property schemas, editor-UI extensions, renderers |
+| [`RuntimeAPI`](#runtimeapi--per-session-services) | `register_runtime(api)` | once per play session | register I/O input handlers; query the scene; spawn/despawn; raycast; the live physics and the player |
+| [`PluginHost`](#pluginhost--the-open-ended-engine-seam) | `connect(host)` | once per play session | subscribe to engine events; reach any subsystem; publish/consume services |
+| [`TickContext`](#tickcontext--the-per-tick-object) | `on_tick(logic, ctx)` | every play-mode tick | read input; drive the HUD |
 
-```text
-plugins/
-  myplugin/
-    __init__.py      # must expose PLUGIN (a FioPlugin instance) or get_plugin()
-    plugin.py        # by convention: the FioPlugin subclass
-    entities.py      # by convention: Thing subclasses
-    ...
-```
-
-Rules applied to each entry, in name order (the load order is alphabetical and deterministic):
-
-| Rule | Result when it fails |
-| --- | --- |
-| Must be a package (a directory with `__init__.py`) | ignored |
-| Name must not start with `_` | ignored |
-| Name (lower-cased) must not be in `FIO_DISABLED_PLUGINS` | skipped |
-| `import plugins.<name>` must succeed | logged, skipped |
-| Module must expose `PLUGIN`, or a callable `get_plugin()` that returns the instance | logged, skipped |
-| The instance must be a `FioPlugin` | logged, skipped |
-| `plugin.name` (lower-cased) must not be in `FIO_DISABLED_PLUGINS` | skipped |
-| `plugin.name` must not equal an already loaded plugin's name (case-insensitive) | the first one loaded stays; the copy is ignored |
-| `version_tuple(plugin.api_version) <= version_tuple(API_VERSION)` | logged (`needs API vX but this host provides vY`), skipped |
-| `plugin.register(EditorAPI)` must not raise | logged, skipped (the plugin is not added) |
-
-After `register` the manager calls `describe_properties()` and `menu_entries()`, appends the plugin to `manager.plugins`, and, once every package is loaded, checks `requires`: a plugin whose requirement (a plugin `name` or package directory name) is not loaded stays loaded but is disabled, with a logged message.
-
-`load_plugins()` is idempotent. It is called when the `editor` package is first imported (`editor/__init__.py`) and again from `engine.logic_thread.LogicThread.__init__`; only the first call does work. A plugin package that is still mid-import when discovery reaches it (its own import triggered discovery) is deferred and picked up by the next `load_plugins()` call rather than dropped.
-
-Environment variables:
-
-| Variable | Effect |
-| --- | --- |
-| `FIO_DISABLED_PLUGINS` | Comma-separated plugin names or package directory names that are never loaded. Read once, when the manager is created. |
-| `FIO_NO_PLUGINS` | `1`, `true`, `yes` or `on`: `LogicThread` sets `self.plugins = None`. Nothing is attached, bound, ticked or emitted to. |
-| `FIO_PLUGIN_DEBUG` | Any value: informational plugin messages (loaded plugins, auto-enable, `api.log`, `host.log`) are shown. Failures are always shown. |
-
-Messages go to the editor's debug console under the `Plugins` category, or to stdout as `[Plugins] ...` when the editor is absent.
-
-## A minimal working plugin
-
-This plugin adds a `Beacon` entity. The player lights one by looking at it from within `reach` and pressing Use; it has two inputs, one output and a console command. It loads and runs against API 1.9.0 as written.
-
-`plugins/beacon/__init__.py`:
+Import everything from `plugins.api` (and `plugins.host` for the host types):
 
 ```python
-from .plugin import BeaconPlugin
-
-PLUGIN = BeaconPlugin()
+from plugins.api import (
+    FioPlugin, EditorAPI, RuntimeAPI, TickContext,
+    PropertySpec, GlobalStore, io_def, prop, key_code,
+    PlayerState, StateStore, Physics, Body,         # API 2.0
+    set_flag, clear_flag, PHYSICS_EVENTS,
+    HEAVY_MASS, CRUSH_DAMAGE, SV_GRAVITY, world_gravity,
+    API_VERSION, version_tuple,
+)
+from plugins.host import PluginHost, EventBus, Event
 ```
 
-`plugins/beacon/plugin.py`:
+---
 
-```python
-import weakref
+## API versioning
 
-from plugins.api import FioPlugin, io_def, prop
+`plugins.api.API_VERSION` is the version string of the API surface the host
+implements; `API_VERSION_INFO` is the same value as an `(int, int, int)` tuple.
 
-try:                                    # editor: the full Thing
-    from editor.things import Thing
-except ImportError:                     # a host without the editor package
-    from plugins.entitybase import Thing
+| Value | Introduced |
+|-------|------------|
+| `API_VERSION` | `"2.0.0"` |
+| `API_VERSION_INFO` | `(2, 0, 0)` |
 
+History:
 
-class Beacon(Thing):
-    """Lit by walking up to it and pressing Use."""
+- **1.2.0** — the open-ended extension surface: [`PluginHost`](#pluginhost--the-open-ended-engine-seam),
+  the engine [event bus](#eventbus-and-event), and the `connect(host)` hook.
+- **1.3.0** — render hooks (`render.*` events), swappable-renderer registration
+  (`register_renderer`), editor-UI extensions (extra property fields on any
+  entity, custom property tabs), and the `FIO_NO_PLUGINS` kill-switch.
+- **1.4.0** — optional editor Tools actions and console-command registration for developer plugins.
+- **1.5.0** — [editor content extensions](#editor-content-extensions-api-150): collapsible
+  property sections, LogicState preset keys and entity inspectors; [world pause and
+  actor pick](#world-pause-and-actor-pick-api-150-play-mode). Additive: every 1.4.0
+  plugin loads and behaves unchanged.
+- **1.6.0** — **Fio 3.0. A major architectural shift from 1.5:** the renderer is
+  a plugin boundary. Renderer registration takes the `engine.renderer.Renderer`
+  protocol (see [`register_renderer`](#editor-ui-extensions-api-130)): a renderer
+  factory is called as `factory(config)`, and the active renderer can be replaced
+  live. What that means for existing plugins:
+  - **Plugins written for 1.3–1.5 that do not use the renderer contract load and
+    behave unchanged** — entities, I/O, runtime hooks, events, editor extensions.
+  - **Renderer implementations written for 1.3–1.5 are not compatible.** The old
+    factory (`cls(texture_loader, grid_size, world_size, config)`) and the old
+    forward-renderer interface (`renderer_core` / `Renderer_F` internals) are gone,
+    and there is no compatibility shim: port the renderer to the protocol and
+    declare `api_version = "1.6.0"`.
+- **1.7.0** — the [pause menu](#pause-menu-api-170-play-mode):
+  `register_pause_menu_item`, the `pause_menu_opened` / `pause_menu_closed`
+  events, and `main_window.open_pause_menu()` / `close_pause_menu()`. Additive.
+- **1.8.0** — [`placement(brush)`](#placement--where-a-brush-is-api-180): where a
+  brush is, authored and live, its spin and its derived bounds. **One
+  behaviour change for plugins that read movers:** a mover's or door's `pos` is
+  its *authored* placement and no longer changes in play, and the play-time
+  keys `original_pos`, `_rot_angle` and `rotation_yaw` are no longer written
+  into brushes (or saved in maps). A plugin that read a moving brush's live
+  position from `brush['pos']`, its rest from `original_pos` or its spin from
+  `_rot_angle`/`rotation_yaw` reads `placement(brush).centre`, `.authored` and
+  `.spin` instead. Every other plugin loads and behaves unchanged.
+- **1.9.0** — **the renderer contract takes published tables only** ("tables
+  all the way to GL"). Only renderer implementations are affected:
+  - the frame input's `terrain` is an immutable
+    `engine.terrain_frame.TerrainFrame` -- the dense `TerrainTable`, per-slot
+    grass and block-mesh arrays, the paint maps, the appearance as numbers --
+    never the `Terrain` object. A renderer owns every GL resource it builds
+    from it (`engine.renderer.core.terrain_gl.TerrainGL` is the built-in
+    implementation, reusable as it stands);
+  - three post-scene members take vertex arrays instead of authored objects:
+    `draw_face_highlight(projection, view, triangles)`,
+    `draw_connection_lines(projection, view, segments, colours)`,
+    `draw_collision_visualization(projection, view, vertices, runs)`;
+  - `RenderStats` gains `terrain_visible_chunks`, `terrain_culled_chunks`,
+    `terrain_triangles`, `terrain_drawn_slots`;
+  - `render_refs` / `entity_refs` (the brush dictionaries and Things behind
+    the tables' rows) are no longer in the frame input.
 
-    def __init__(self, pos=None, properties=None):
-        super().__init__(pos, properties)
-        self.properties["type"] = "beacon"          # == normalised class name
-        self.properties.setdefault("reach", 96.0)
-        self.properties.setdefault("lit", False)
+  A renderer written for 1.6-1.8 that draws the terrain or implements those
+  three members must be updated and declare `api_version = "1.9.0"`; there
+  is no shim. Every other plugin loads and behaves unchanged.
+- **2.0.0** — **1.9 extended to expose Soma, the player and LogicState.**
+  Nothing in 1.9 is changed or removed: every plugin written for 1.x loads and
+  behaves as it did, and the surface is **locked** at this version (a test
+  pins the whole of 1.9 and the whole of 2.0). Soma is Fio's physics engine
+  (*soma* is Greek for "body": Soma simulates bodies) — a subsystem of the
+  engine, as the Forward renderer is, not a plugin — and what 2.0 adds is how
+  a plugin communicates with it, with the player and with map state:
+  - **the physics engine** — [`RuntimeAPI.physics`](#soma-api-200)
+    (`RuntimeAPI.soma` when it is Soma), `body`, `impulse`, `explode`,
+    `bodies_near`, `bodies_in_box`, `raycast_bodies`, `spatial_grid`; the
+    events `physics.rest`, `physics.landed`, `physics.contact` and
+    `physics.toppled`; a physics Prop spawned in play gets a body;
+  - **the player** — [`RuntimeAPI.player`](#player-state-api-200) and
+    `RuntimeAPI.player2`, each a `PlayerState`;
+  - **LogicState** — [`RuntimeAPI.state(store)`](#logicstate-api-200), a
+    typed `StateStore` whose writes fire the map's outputs; `state_stores()`;
+    the `state_changed` event;
+  - **flags** — [`set_flag` / `clear_flag`](#flags-api-200): the only way to
+    change an entity's `hidden` or `disabled`;
+  - **the physics contract**, importable from `plugins.api`: `Physics`,
+    `Body`, `PHYSICS_EVENTS`, `HEAVY_MASS`, `CRUSH_DAMAGE`, `SV_GRAVITY`,
+    `world_gravity`;
+  - [`register_physics`](#register_physics-api-200) / `select_physics`: the
+    physics engine can be swapped out the way the renderer can.
 
+  **One thing to check in an existing plugin.** A plugin that writes
+  `entity.properties['hidden']` or `['disabled']` directly still loads, but
+  physics no longer notices such a write on its own (it used to look at every
+  awake body every tick in case). Use `set_flag` / `clear_flag`; the physics
+  engine prints a warning naming an entity changed any other way.
 
-class BeaconPlugin(FioPlugin):
-    name = "beacon"
-    version = "1.0.0"
-    description = "Beacons the player lights with Use."
-    category = "Beacon"
-    api_version = "1.4.0"               # register_console_command
-    enabled = False                     # auto-enabled by a map that has a Beacon
+  `SpatialGrid` — engine core — moved to `engine.spatial_grid`;
+  `from engine.physics import SpatialGrid, PhysicsWorld` still works. The
+  shipped plugins declare `api_version = "2.0.0"`.
 
-    def __init__(self):
-        self._lit = weakref.WeakKeyDictionary()     # logic -> count
-
-    # load time: no Qt / OpenGL
-    def register(self, api):
-        api.register_entity(Beacon, menu_label="Beacon")
-        api.register_properties("beacon", [
-            prop("reach", "float", "Use reach", default=96.0, min=16, max=1024,
-                 help="How close the player must be to light it."),
-            prop("lit", "bool", "Starts lit", default=False),
-        ])
-        api.register_io("beacon",
-                        inputs=[io_def("Light", "Light the beacon"),
-                                io_def("Extinguish", "Put the beacon out")],
-                        outputs=[io_def("OnLit", "Fired when the beacon is lit")])
-        api.register_console_command("beacons", self._cmd_beacons,
-                                     "beacons — how many beacons are lit")
-
-    # once per logic thread
-    def register_runtime(self, api):
-        self._api = api
-        api.register_input_handler("beacon", "Light", self._light)
-        api.register_input_handler("beacon", "Extinguish", self._extinguish)
-
-    def connect(self, host):
-        host.on("player_death", lambda ev: host.log("player died"))
-
-    # play session
-    def on_play_start(self, logic):
-        self._authored = [(b, b.properties.get("lit", False))
-                          for b in self._api.entities_of_type("beacon")]
-        self._lit[logic] = sum(1 for _b, lit in self._authored if lit)
-
-    def on_play_stop(self, logic):
-        for beacon, lit in self._authored:          # restore what play changed
-            beacon.properties["lit"] = lit
-        self._lit.pop(logic, None)
-
-    def on_tick(self, logic, ctx):                  # logic thread
-        beacon = self._api.raycast_from_crosshair(
-            reach=1024.0, type_name="beacon",
-            predicate=lambda b: not b.properties.get("lit"))
-        if beacon is None:
-            return
-        eye = self._api.player_eye()
-        near = sum((a - b) ** 2 for a, b in zip(eye, beacon.pos)) ** 0.5 \
-            <= float(beacon.properties.get("reach", 96.0))
-        if not near:
-            return
-        ctx.set_prompt("[E] Light the beacon")
-        if ctx.use_pressed:
-            self._light(beacon, "", logic)
-            ctx.toast("Beacon lit", seconds=2.0)
-
-    # I/O input handlers: handler(entity, parameter, logic), logic thread
-    def _light(self, entity, parameter, logic):
-        if not entity.properties.get("lit"):
-            entity.properties["lit"] = True
-            self._lit[logic] = self._lit.get(logic, 0) + 1
-            self._api.fire_output(entity, "OnLit")
-
-    def _extinguish(self, entity, parameter, logic):
-        if entity.properties.get("lit"):
-            entity.properties["lit"] = False
-            self._lit[logic] = max(0, self._lit.get(logic, 0) - 1)
-
-    # console: callback(args, main_window, logic, play_mode), UI thread
-    def _cmd_beacons(self, args, main_window, logic, play_mode):
-        if not play_mode:
-            return "Enter Play first."
-        return f"{self._lit.get(logic, 0)} beacon(s) lit."
-```
-
-What happens with it installed: the editor lists **Plugins > Beacon** with an **Enabled** toggle (off) and **Add entity (at origin): Beacon**; loading a map that contains a `beacon` entity enables the plugin for that map; in Play, `beacons` works in the console and is listed by `help` under *Plugin Commands*.
-
-## Lifecycle and threads
-
-```text
-load_plugins()
-  register(EditorAPI)            once per process
-  describe_properties()          once, right after register
-  menu_entries()                 once, right after describe_properties
-LogicThread.__init__
-  register_runtime(RuntimeAPI)   once per LogicThread, every loaded plugin
-  connect(PluginHost)            once per LogicThread, every loaded plugin
-Play starts   on_play_start(logic)       enabled plugins that override it
-each tick     on_tick(logic, ctx)        enabled plugins that override it
-Play stops    on_play_stop(logic)        enabled plugins that override it
-toggle        on_enabled_changed(bool)   on a change of enabled state
-```
-
-| Call | Called from | Thread | Notes |
-| --- | --- | --- | --- |
-| `register`, `describe_properties`, `menu_entries` | `PluginManager._load_one` | The thread that first calls `load_plugins()`: the main thread, when the `editor` package is imported | Must not touch Qt or OpenGL: the same call happens in headless tools and in the Android player. |
-| `register_runtime`, `connect` | `LogicThread.__init__` → `manager.attach_runtime(self)`, `manager.bind_host(self, kind="engine")` | The thread that constructs the `LogicThread` (the UI thread in the editor) | Every loaded plugin, enabled or not. `attach_runtime` is skipped when the logic thread has no `io_manager`. The editor builds one `LogicThread`; the player builds one per level it loads. |
-| `on_play_start`, `on_play_stop` | `engine/logic_session.py: LogicSession._apply_play_mode_unlocked` → `dispatch_play_start` / `dispatch_play_stop` | The thread that toggles Play (the UI thread in the editor), holding `logic._tick_lock` | Runs after the core session is coherent; followed by the `play_start` / `play_stop` event. |
-| `on_tick` | `LogicThread._tick_play_mode` → `manager.tick(...)` | The logic thread (the app thread in the player) | Last step of the gameplay sequence, after triggers. Not called during a cutscene, while the player is dead, or on the level-complete screen. Still called while a world pause is held. |
-| I/O input handlers | `IOManager` input dispatch | The logic thread | `handler(entity, parameter, logic)`. |
-| Event handlers | `EventBus.emit` | The thread that emits: see [Engine events](#engine-events) | |
-| Console command callbacks | `editor/console_commands.py: _dispatch_plugin_command` | UI thread | Take `logic._tick_lock` before mutating the scene. |
-| Menu, Tools and pause-menu callbacks, wizards, property tabs/sections, inspectors | Editor UI | UI thread | |
-| `on_enabled_changed` | `PluginManager.set_enabled` | The caller's thread (UI thread for the menu and for level loading) | |
-
-The tick is gated: `LogicThread` calls `manager.wants_tick()` first, which is true only when an enabled plugin overrides `on_tick` or something subscribed to the `tick` event. The answer is cached and recomputed when the enabled set or the subscription set changes. A hook a plugin does not override is never dispatched.
-
-A plugin that changes entities or engine state during Play must restore them in `on_play_stop`: Play runs on the authored world, and what a plugin leaves behind is saved with the map.
-
-## Enabling, disabling and auto-enable
-
-`FioPlugin.enabled` is the live switch. A disabled plugin stays loaded (its entity classes, schemas and I/O definitions stay registered so maps still open), but:
-
-- `on_play_start`, `on_tick` and `on_play_stop` are not dispatched to it;
-- its input handlers and `host.on` subscriptions do not run (each is wrapped in a check of `plugin.enabled`);
-- its console commands are not dispatched and not listed by `help`;
-- its pause-menu items, property sections, key suggestions and entity inspectors are left out;
-- its menu actions are hidden and its entities cannot be placed.
-
-Always change the state through `PluginManager.set_enabled(plugin_or_name, enabled, auto=False)`: it bumps the generation the dispatch caches are keyed on and calls `on_enabled_changed`.
-
-**Shipping disabled.** A plugin with `enabled = False` on its class is inert until a map needs it. All three shipped plugins do this.
-
-**Auto-enable for a map.** `editor/editor_state.py` calls `get_manager().auto_enable_for_map(level_data)` when a level is loaded, and `player/world.py` does the same for a played package. `required_plugins_for_map(map_data)` returns:
-
-1. every plugin that owns the `type` of an entry in `map_data["things"]` (ownership is recorded by `register_entity`, keyed by the class name lower-cased with underscores removed), then
-2. every plugin that overrides `map_uses_plugin(map_data)` and returns true for this map (for plugins that attach behaviour to core entities: Tidy enables itself for a `prop` with a `tidy_category`).
-
-Each of those that is disabled is enabled with `auto=True`. `EditorState.clear_scene` (File > New, and before another level loads) calls `disable_auto_enabled()`, which turns off exactly the plugins that were auto-enabled. A manual toggle clears the auto mark, so a plugin the user enabled by hand is never auto-disabled. Auto-enable never writes `settings.ini`.
-
-**The editor's toggle.** **Plugins > *Plugin* > Enabled** calls `set_enabled` and writes the package names of all disabled plugins to `settings.ini`, `[Plugins] disabled` (comma-separated). At startup `editor/ui.py: _build_plugins_menu` disables every plugin named there. The menu re-reads the live state each time it opens, so an auto-enabled plugin shows as checked without being persisted.
-
-## Failure isolation
-
-Every call into plugin code is wrapped. A raise is logged with its traceback and the host carries on:
-
-| Where | On exception |
-| --- | --- |
-| package import, `get_plugin()`, `register` | The plugin is not loaded. |
-| `describe_properties`, `menu_entries` | Logged; the plugin still loads. |
-| `register_runtime`, `connect` | Logged; the other plugins still attach. |
-| `on_play_start`, `on_play_stop`, `on_tick` | Logged per call; the other plugins still run. A plugin that raises every tick logs every tick. |
-| Event handler | Logged; the remaining handlers still run. |
-| Input handler | Caught and logged by `IOManager` (`<type>.<input> handler failed`); the rest of the I/O dispatch continues. |
-| Console command | Logged; the command counts as handled and prints nothing. |
-| Pause-menu item | Logged; play continues. |
-| `kv_suggestions` provider, entity inspector | Logged; the next provider is asked. |
-| `on_enabled_changed`, `map_uses_plugin` | Logged. |
-| `host.wrap` wrapper | Logged; the original method is called with the same arguments. |
-
-## API versions
-
-`API_VERSION = "1.9.0"`, `API_VERSION_INFO = (1, 9, 0)`. `FioPlugin.api_version` is the minimum a plugin needs (default `"1.0.0"`); a plugin that needs a newer API than the host is refused at load.
+A plugin declares the minimum it needs with `FioPlugin.api_version`. If that is
+**newer** than the host's `API_VERSION`, the manager refuses to load the plugin
+with a clear message instead of letting it fail deep inside a hook. Plugins that
+don't set `api_version` default to `"1.0.0"` and always load.
 
 ```python
 def version_tuple(value: str) -> tuple
 ```
 
-Parses a dotted version into a tuple of ints; a non-numeric component becomes `0` (`version_tuple("1.3.x") == (1, 3, 0)`).
+Parse a dotted version string into a comparable int tuple. Non-numeric
+components degrade to `0`, so a malformed version never raises
+(`version_tuple("1.3.x") == (1, 3, 0)`).
 
-| Version | What it added or changed |
-| --- | --- |
-| 1.2.0 | `PluginHost`, the event bus, the `connect(host)` hook. |
-| 1.3.0 | `render.*` events, `register_renderer`, `register_extra_fields`, `register_property_tab`, the `FIO_NO_PLUGINS` switch. |
-| 1.4.0 | `register_tools_action`, `register_console_command`. |
-| 1.5.0 | `register_property_section`, `register_kv_suggestions`, `register_entity_inspector`; world pause (`session_runtime.set_world_paused`) and actor pick (`main_window.begin_actor_pick`). Additive. |
-| 1.6.0 | Fio 3.0. `register_renderer` takes a factory called as `factory(config)` whose result satisfies the `engine.renderer.Renderer` protocol, and renderers swap live. Plugins written for 1.3–1.5 that register no renderer load unchanged; renderers written for 1.3–1.5 (`cls(texture_loader, grid_size, world_size, config)`) are not compatible and there is no shim. |
-| 1.7.0 | `register_pause_menu_item`, the `pause_menu_opened` / `pause_menu_closed` events, `main_window.open_pause_menu()` / `close_pause_menu()`. Additive. |
-| 1.8.0 | `placement(brush)`. Behaviour change: a mover's or door's `pos` is its authored placement and no longer changes in Play; the keys `original_pos`, `_rot_angle` and `rotation_yaw` are no longer written into brushes or saved. Read `placement(brush).centre`, `.authored` and `.spin` instead. |
-| 1.9.0 | The renderer contract takes published tables only. The frame input's `terrain` is an `engine.terrain_frame.TerrainFrame`, never the `Terrain` object; `draw_face_highlight(projection, view, triangles)`, `draw_connection_lines(projection, view, segments, colours)` and `draw_collision_visualization(projection, view, vertices, runs)` take vertex arrays; `RenderStats` gains `terrain_visible_chunks`, `terrain_culled_chunks`, `terrain_triangles`, `terrain_drawn_slots`; `render_refs` / `entity_refs` are no longer in the frame input. Only renderer implementations are affected. |
+---
 
-## `FioPlugin`
+## `FioPlugin` — the base class
 
-Subclass it and expose one instance as the package's `PLUGIN`.
+Subclass `FioPlugin`, set the metadata attributes, override the lifecycle
+methods you need, and expose an instance as your package's module-level
+`PLUGIN`.
 
-### Class attributes
+### Metadata attributes
 
 | Attribute | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `name` | `str` | `"unnamed"` | Unique identifier: logs, `find_plugin`, `FIO_DISABLED_PLUGINS`, `requires`, the 2D view's **Plugins > *name*** submenu. The menu bar shows it with the first letter capitalised. |
-| `version` | `str` | `"0.0.0"` | Shown in the plugin's **About…** box. |
-| `description` | `str` | `""` | Shown in **About…**. |
-| `category` | `str` | `"Plugins"` | Default `ENTITY_CATEGORIES` group for `register_entity`. |
-| `enabled` | `bool` | `True` | Live switch. Set `False` on the class to ship disabled. |
-| `api_version` | `str` | `"1.0.0"` | Minimum API the plugin needs. |
-| `requires` | `List[str]` | `[]` | Plugin names or package names that must be loaded, or this plugin is disabled. |
+|-----------|------|---------|---------|
+| `name` | `str` | `"unnamed"` | Short unique id, shown in logs and the menu. |
+| `version` | `str` | `"0.0.0"` | Human-readable version string. |
+| `description` | `str` | `""` | One-line description shown in tooling / the *About* entry. |
+| `category` | `str` | `"Plugins"` | Default editor category / menu grouping for this plugin's entities. |
+| `enabled` | `bool` | `True` | Whether the plugin is active. Set `False` to ship disabled-by-default (auto-enabled when a level using its entities loads). |
+| `api_version` | `str` | `"1.0.0"` | Minimum API version this plugin needs (see [API versioning](#api-versioning)). |
+| `requires` | `List[str]` | `[]` | Names (or package names) of other plugins this one depends on. A missing requirement disables this plugin with a logged reason. |
 
-### Hooks
+### Lifecycle methods (override what you need)
 
 ```python
 def register(self, api: EditorAPI) -> None
-def describe_properties(self) -> dict            # {entity_type: [PropertySpec, ...]}
-def menu_entries(self) -> List[Tuple[str, type]] # extra (label, ThingClass) placement entries
+```
+Register entities, I/O definitions and palette entries. Runs **once, UI-free**,
+in every process that loads plugins (editor and engine). Do **not** touch
+Qt/OpenGL here. → see [`EditorAPI`](#editorapi--load-time-registration).
+
+```python
+def describe_properties(self) -> dict
+```
+Optional property schemas, as `{entity_type: [PropertySpec, ...]}`. Collected by
+the manager right after `register`. An alternative to calling
+`EditorAPI.register_properties` per type. Default: `{}`.
+
+```python
 def register_runtime(self, api: RuntimeAPI) -> None
-def connect(self, host) -> None                  # host: plugins.host.PluginHost
+```
+Register I/O input handlers against a play session's `IOManager`, and use the
+runtime services. Called once per play session. → see [`RuntimeAPI`](#runtimeapi--per-session-services).
+
+```python
+def connect(self, host) -> None
+```
+Connect to the live engine through the [`PluginHost`](#pluginhost--the-open-ended-engine-seam).
+Called once, alongside `register_runtime`, for **every** loaded plugin (so a
+plugin enabled later is already wired in; its event hooks self-gate on
+`enabled`). Subscribe to events, publish services, reach any subsystem here.
+
+```python
 def map_uses_plugin(self, map_data: dict) -> bool
+```
+Optional. Return True when *map_data* needs this plugin active, for a plugin
+whose behaviour attaches to core entities rather than an entity type of its
+own (a plugin is already detected by its registered entity types). The manager
+asks it when a level loads (`auto_enable_for_map`) and switches a
+disabled-by-default plugin on; an exception is logged and treated as False.
+
+```python
 def on_play_start(self, logic) -> None
 def on_play_stop(self, logic) -> None
 def on_tick(self, logic, ctx: TickContext) -> None
+```
+The play lifecycle. `on_play_start` initialises per-session state; `on_tick`
+runs every tick after core gameplay handling; `on_play_stop` restores any edited
+entity state so the map is left unchanged. → `on_tick` receives a
+[`TickContext`](#tickcontext--the-per-tick-object).
+
+```python
 def on_enabled_changed(self, enabled: bool) -> None
 ```
-
-| Hook | When | Purpose |
-| --- | --- | --- |
-| `register` | Load | Declare entities, I/O, schemas, menus, commands, renderers. |
-| `describe_properties` | Load, after `register` | Alternative to `register_properties`: return `{entity_type: [PropertySpec]}`. |
-| `menu_entries` | Load, after `describe_properties` | Extra placement entries beyond those `register_entity` adds. |
-| `register_runtime` | Each `LogicThread` construction | Register input handlers; keep the `RuntimeAPI` for scene queries. |
-| `connect` | Each `LogicThread` construction | Subscribe to events, publish or look up services. |
-| `map_uses_plugin` | Level load | Return true when this map needs the plugin although it holds none of its entity types. The base method returns `None`. Only consulted when overridden. |
-| `on_play_start` | Play starts | Build per-session state. |
-| `on_play_stop` | Play stops | Restore everything the plugin changed. |
-| `on_tick` | Every Play tick | Per-frame work; keep it cheap. |
-| `on_enabled_changed` | The enabled state changes | Acquire or release resources. Not called for the initial state. |
-
-`logic` is the `engine.logic_thread.LogicThread`. Its runtimes are the engine's own objects, not a plugin facade: `logic.editor_state` (`things`, `brushes`), `logic.player_runtime`, `logic.session_runtime`, `logic.combat_runtime`, `logic.interaction_runtime`, `logic.prop_runtime`, `logic.trigger_runtime`, `logic.collision_runtime`, `logic.mover_runtime`, `logic.world_runtime`, `logic.render_runtime`, `logic.cutscene_runtime`, `logic.camera`, `logic.io_manager`, `logic.game_state`, `logic.monster_ai`, `logic.plugins` (the manager, or `None`).
-
-## `EditorAPI`
-
-Handed to `register`. Every method is safe in a process without the editor: the parts that need `editor.things` or `editor.io_system` are skipped there.
-
-### Entities and I/O
+Called when the plugin is toggled on/off (menu or level auto-enable). Override
+to acquire/release resources or reset state. **Not** called for the initial
+state — only on a change.
 
 ```python
-def register_entity(self, cls: type, category: Optional[str] = None,
-                    menu_label: Optional[str] = None, placeable: bool = True) -> type
+def menu_entries(self) -> List[Tuple[str, type]]
 ```
+Extra `(label, ThingClass)` placement entries. Most plugins rely on
+`EditorAPI.register_entity` instead; override only for bespoke menu layouts.
+Default: `[]`.
 
-Records the plugin as the owner of `cls` (key: class name lower-cased, underscores removed), adds `cls` to `editor.things.ENTITY_TYPES` under its class name and to `ENTITY_CATEGORIES[category or plugin.category]`, picks up a `PROPERTY_SCHEMA` class attribute if the class has one, and, when `placeable`, adds a placement entry labelled `menu_label or cls.__name__`. Returns `cls`.
+### Minimal plugin
 
 ```python
-def register_io(self, entity_type: str, inputs: List[Any], outputs: List[Any])
-```
+# plugins/coins/plugin.py
+from plugins.api import FioPlugin, io_def
+from editor.things import Thing
 
-Sets the I/O definitions of `entity_type` (the entity's `properties["type"]`) in `editor.io_system`. This **replaces** whatever the type declared; `None` entries are dropped. Use it only for types the plugin owns.
+class Coin(Thing):
+    def __init__(self, pos=None, properties=None):
+        super().__init__(pos, properties)
+        self.properties['type'] = 'coin'           # the I/O + serialization key
+        self.properties.setdefault('value', 1)
+
+class CoinsPlugin(FioPlugin):
+    name = "coins"
+    version = "1.0.0"
+    category = "Coins"
+
+    def register(self, api):
+        api.register_entity(Coin, menu_label="Coin")
+        api.register_io('coin',
+            inputs=[io_def('Collect', "Force-collect this coin")],
+            outputs=[io_def('OnCollected', "Fired when collected")])
+
+    def register_runtime(self, api):
+        def collect(entity, param, logic):
+            entity.properties['collected'] = True
+        api.register_input_handler('coin', 'collect', collect)
+```
 
 ```python
-def extend_io(self, entity_type: str, inputs=(), outputs=())
+# plugins/coins/__init__.py
+from .plugin import CoinsPlugin
+PLUGIN = CoinsPlugin()
 ```
 
-Adds definitions to a type the plugin does not own (a core entity). Names already declared, compared case-insensitively, are left alone, so the call is idempotent.
+---
 
-Both calls are recorded, and `PluginManager.reapply_registrations()` replays them (and re-adds the entity classes to `ENTITY_TYPES` / `ENTITY_CATEGORIES`) if the process-wide registries are reset.
+## The plugin lifecycle
+
+```
+ load_plugins()                          (editor + engine, once at startup)
+       │
+       ▼
+ register(EditorAPI)      ── entity types, I/O defs, schemas, menu entries
+ describe_properties()    ── (optional) extra schemas collected here
+       │
+ play mode / play session starts
+       │
+       ├─ register_runtime(RuntimeAPI)   ── I/O input handlers + services
+       ├─ connect(PluginHost)            ── event subscriptions, services
+       │
+       ├─ on_play_start(logic)
+       │
+       ├─ on_tick(logic, TickContext)    ── every tick, after core interactions
+       │        …
+       │
+       └─ on_play_stop(logic)            ── restore anything you mutated
+```
+
+Every call into plugin code is wrapped by the manager: a plugin that raises logs
+an error to the debug console instead of crashing the editor or the play
+session. `register_runtime` / `connect` run for **all** loaded plugins so a
+plugin enabled mid-session already has working inputs and event hooks — those
+hooks self-gate on the plugin's live `enabled` flag.
+
+---
+
+## `EditorAPI` — load-time registration
+
+Handed to `FioPlugin.register` exactly once when the plugin loads. Runs in
+**both** the editor and any engine process, so it must be UI-free.
+
+### Entity registration
+
+```python
+def register_entity(self, cls, category=None, menu_label=None, placeable=True) -> type
+```
+Register a `Thing` subclass as a placeable editor entity. It:
+
+- adds `cls` to `editor.things.ENTITY_TYPES` (keyed by class name) so the
+  property editor, spawner and serializer find it;
+- adds it to `ENTITY_CATEGORIES` under *category* (default: the plugin's
+  `category`);
+- if *placeable*, records a right-click menu entry under **Plugins ▸ &lt;plugin&gt;**;
+- auto-detects a class-level `PROPERTY_SCHEMA` and records it as the type's
+  property schema.
+
+Returns `cls` unchanged, so it works as a decorator. In the PyQt-free player the
+editor-palette step is skipped quietly, but ownership is always recorded so the
+package exporter and player host can map a map's entity `type` back to its
+owning plugin.
+
+### I/O registration
+
+```python
+def register_io(self, entity_type: str, inputs: List, outputs: List) -> None
+```
+Register input/output definitions for *entity_type* — which **must equal** the
+entity's `properties['type']` string. *inputs*/*outputs* are lists of
+[`io_def`](#helpers-io_def-key_code-prop) results; `None` entries (produced when
+the I/O system is unavailable) are filtered out.
+
+```python
+def extend_io(self, entity_type: str, inputs=(), outputs=()) -> None
+```
+Add I/O definitions to an entity type the plugin does not own. Existing
+ports are preserved and matching names are not duplicated. Unlike `register_io`,
+this is an additive merge and is recorded so the extension can be replayed if
+the editor's I/O registry is rebuilt.
+
+### Property schema
+
+```python
+def register_properties(self, entity_type: str, specs: List[PropertySpec]) -> None
+```
+Declare the editable-property schema for *entity_type*. The editor renders typed
+widgets — enum dropdowns, ranged spin boxes, checkboxes — with labels and
+tooltips instead of guessing from the stored value's Python type. Optional and
+additive: properties without a spec still render generically. → see
+[`PropertySpec`](#propertyspec-and-prop).
+
+### Editor-UI extensions (API 1.3.0)
+
+```python
+def register_extra_fields(self, entity_type: str, specs) -> None
+```
+Append extra editable fields to *entity_type*'s property panel — works for any
+entity, **including built-in ones**. Fields are added after the stock rows,
+never replacing them.
+
+```python
+def register_property_tab(self, label: str, factory, entity_type=None) -> None
+```
+Add a custom tab to the property panel. `factory(thing)` builds and returns the
+tab's widget. With *entity_type* the tab appears only for that type; otherwise
+for every entity.
 
 ```python
 def register_singleton_entity(self, entity_type: str) -> None
 ```
-
-At most one instance per map. Placement (`editor/view_2d.py: _singleton_blocked`) refuses a second, selects the existing one and shows a toast.
+Mark *entity_type* as a per-map singleton. Placement paths refuse to add a
+second instance and select the existing one.
 
 ```python
 def register_entity_wizard(self, entity_type: str, factory) -> None
 ```
-
-`factory(parent) -> dict | None` runs when the entity is placed and returns its initial properties, or `None` to cancel the placement.
-
-### Properties
+Register a creation wizard. `factory(parent) -> dict | None` runs when the entity
+is placed and returns its initial properties, or `None` to cancel.
 
 ```python
-def register_properties(self, entity_type: str, specs: List[PropertySpec])
-def register_extra_fields(self, entity_type: str, specs)
-def register_property_tab(self, label: str, factory, entity_type=None)
-def register_property_section(self, label: str, factory, entity_type=None,
-                              expanded: bool = False) -> None        # API 1.5.0
-def register_kv_suggestions(self, provider) -> None                  # API 1.5.0
-def register_entity_inspector(self, provider, entity_type=None) -> None  # API 1.5.0
+def register_menu_action(self, label: str, callback, tooltip: str = "") -> None
 ```
+Add an action to the top of the plugin's editor menu. The callback is dispatched
+only while the plugin is enabled.
 
-| Method | Contract |
-| --- | --- |
-| `register_properties` | The typed schema of a plugin entity's whole panel (see [Property schemas](#property-schemas)). An empty list is ignored. A later call for the same type replaces the earlier one. |
-| `register_extra_fields` | Fields appended after the stock rows of any entity, built-in ones included. Calls accumulate. |
-| `register_property_tab` | `factory(thing) -> QWidget`: a whole tab in the property panel, for `entity_type` or, with `None`, for every entity. |
-| `register_property_section` | Same factory contract; a collapsible section at the end of the Properties tab. A collapsed section's factory does not run until it is first opened. Dropped while the plugin is disabled. |
-| `register_kv_suggestions` | `provider(store) -> rows` of `(label, key, default_value)` or `(label, key, default_value, tooltip)`, offered in the LogicState editor's **Preset key** picker. `store` is the LogicState entity (`store.properties["store_name"]` tells stores apart). Rows shorter than three items, and keys already offered by an earlier provider, are skipped. |
-| `register_entity_inspector` | `provider(entity, logic) -> dict | None`; `logic` is the running logic thread or `None` outside Play. The first provider that returns a non-empty document is shown; with none the inspector lists the entity's public properties. |
+<a id="register_physics-api-200"></a>
+```python
+def register_physics(self, name: str, cls) -> bool
+def select_physics(self, name: str) -> bool
+```
+Swap out the physics engine, the way `register_renderer` swaps the renderer
+(API 2.0). Soma is the physics engine Fio ships — a subsystem of the engine,
+as Forward is the renderer it ships — and both sit behind a contract so that
+either can be replaced without the rest of the engine knowing.
 
-An inspection document:
+`register_physics` registers *cls* under *name* (`"Soma"` is the built-in
+one); *cls* is a factory called as `cls(spatial_grid)` once per play session,
+and what it returns must satisfy the `Physics` protocol
+(`engine/physics/api.py`). `select_physics` makes a registered engine the one
+the next play session is created with (the console's `phys_engine <name>`
+does the same); a running session keeps its own. `tests/helpers/physics.py`
+has the smallest conforming implementation. See
+[the physics engine](#soma-api-200) for the contract's members and rules.
+
+```python
+def register_renderer(self, name: str, cls) -> bool
+```
+Register a renderer under *name* in Fio's renderer registry (`"Forward"` is
+the built-in one). This contract is API 1.6.0: a plugin that registers a
+renderer declares `api_version = "1.6.0"`. *cls* is a factory called as `cls(config)` with the
+viewport's GL context current — usually the renderer class itself — and what
+it returns must satisfy the `engine.renderer.Renderer` protocol:
+
+- **lifecycle:** `ready`, `cleanup()`
+- **the frame:** `render_scene(projection, view, camera_pos, primary_selection,
+  config, clear=True, brush_slots=None)`. `config` is the frame input
+  documented in `engine.renderer.FRAME_INPUT` (the dense `RenderTable` /
+  `EntityTable`, their slots, the published terrain and the view settings);
+  `primary_selection` is an `engine.renderer.SelectionOverlay` or `None`.
+- **settings:** `view_distance`, `shadows_enabled`, `water_quality`,
+  `set_grid(world_size, grid_size)`
+- **resources:** `load_texture`, `set_sprite_textures`, `get_loaded_model`
+- **diagnostics:** `render_stats` (an `engine.renderer.RenderStats`)
+- **optional:** `animate_textures(clock)` -- animated (GIF) textures. The host
+  calls it before each frame with the seconds of unpaused Play (0 outside
+  Play); show each animated texture's frame for that time, keeping its GL
+  name. `RendererCore` implements it; a renderer without it shows GIFs still.
+- **post-scene drawing the viewport asks for:** `draw_billboards`,
+  `draw_player_glasses`, `draw_bullet_marks`, `draw_component_overlay`, and
+  three that take arrays the host builds with `engine.overlay_geometry`
+  (API 1.9.0):
+  - `draw_face_highlight(projection, view, triangles)` -- world-space
+    triangles, float32 `(n, 3)`, or `None`;
+  - `draw_connection_lines(projection, view, segments, colours)` -- float32
+    `(n, 2, 3)` and `(n, 3)`;
+  - `draw_collision_visualization(projection, view, vertices, runs)` --
+    `GL_LINES` vertices float32 `(n, 3)` and runs of
+    `(first, count, (r, g, b))`, drawn in order.
+
+**The frame is tables (API 1.9.0).** Nothing a renderer is handed is an
+authored object, and a renderer writes nothing on what it is handed:
+
+- `render_table` / `entity_table` and their slot arrays, as before. Keep
+  per-table state of your own under the table's identity and `generation`;
+  `RenderTable.row_changes_since(serial)` reports the rows refreshed since
+  the `row_change_serial` you last saw (or `None`: rebuild).
+- `terrain`: a `TerrainFrame` or `None`. `frame.table` is the
+  `TerrainTable` (one row per resident chunk: the bordered height grid,
+  `grid_res`, world origin and size, height range, `version`, `order`);
+  `frame.products.grass[slot]` / `.blocks[slot]` are
+  `(version, slot_order, float32 array)`; `frame.paint_maps`,
+  `frame.paint_display` and `frame.paint_versions` are read-only views by
+  chunk coordinate; the rest are numbers and flags (`appearance` -- the
+  uniform values by name -- `gradient`, `flat_mode`, `blocks`, the grass
+  settings). Upload a row when the `version` you hold differs; drop what you
+  built for a slot when `table.order[slot]` changes or the row stops being
+  `live`; keep your state under `frame.key` and free it when the key changes.
+  Streaming, LOD and chunk building are done before the frame
+  (`Terrain.advance`, by the host): a renderer computes no height.
+- `decals`: projected decals (blood and placed), or `None`:
+  `(models, params, inverses)`, float32 `(n, 16)`, `(n, 4)` and `(n, 16)`,
+  from the logic thread's `DecalTable` (`engine/decal_table.py`). Each is a
+  box -- the unit cube's column-major model matrix -- with
+  `(texture layer/variant, opacity, kind, flags)` and the box's inverse;
+  `kind` is 0 for blood on a wall, 1 on a floor, 2 a placed image, 3 a placed
+  wet patch. A placed decal's `tint`, less one, is in the inverse's bottom
+  row (elements 3, 7, 11 -- zero, so white, for an untinted decal and for
+  blood): multiply the image by `1 + that`. Draw the box and paint its
+  texture onto whatever the frame has drawn inside it (the built-in pass
+  reconstructs the surface from depth: `engine/renderer/forward/decals.py`,
+  `decal.frag`). A renderer that ignores the key simply shows no blood.
+
+The renderer owns its technique — shaders, passes, lighting model, shadowing,
+G-buffer — and consumes the dense tables rather than authored
+`Brush`/`Thing`/`Light` objects. **You do not need to understand or inherit the
+`ForwardRenderer` to implement another renderer**;
+`engine.renderer.core.RendererCore` is optional reusable infrastructure
+(texture/model resources, table lookups, culling, editor overlays). Returns
+`True` if registered, `False` in a headless/player context with no viewport.
+This is how a whole new renderer ships as a plugin.
+
+**Choosing it, live.** `r_renderer` lists the registered renderers and
+`r_renderer <name>` swaps to one (`QtGameView.switch_renderer`), in the editor or
+in Play. The host creates the new renderer first; if its factory raises or it is
+not `ready`, the current one keeps running. Session settings (`shadows_enabled`,
+`water_quality`, the shared `view_distance`) carry over. Map logic cannot run
+`r_renderer`.
+
+**Resource lifetime is part of the contract.** *No GL resource ID survives the
+lifetime of the renderer that owns it.*
+
+- The renderer instance owns its GL resources: programs, buffers, vertex arrays,
+  framebuffers, and every texture and model it loads — including the names it
+  returns from `load_texture`.
+- The host discards renderer-produced GL handles before calling `cleanup()` (its
+  sprite table), and `cleanup()` must delete everything the renderer made,
+  lazily created objects included -- what it built for the terrain among
+  them: since API 1.9.0 the terrain holds no GL name at all.
+- A replacement renderer receives fresh resource tables: the host reloads its
+  sprites through the new renderer's `load_texture` and hands them over with
+  `set_sprite_textures`. Never assume a GL name from another renderer, or from an
+  earlier instance of your own, is still valid.
+
+**Display modes.** The frame input's `brush_display_mode` is the editor's
+Display box — `Textured`, `Solid Lit` (no textures), `Wireframe`, `Points`,
+`Overlay` (Textured with the wireframe drawn over it); `r_wireframe` selects
+Wireframe. The host publishes it every frame and the renderer decides how each
+looks. In Play the host publishes `Textured` unless Wireframe, Points or Overlay
+is selected.
+
+**Diagnostics.** [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables)
+(**Debug → Debug Tables**) works unchanged with any renderer: it labels the
+active one (**FORWARD**, **DEFERRED**, …), shows the dense tables and visible
+slots it is given, follows a selected object to its rows, and reports
+`render_stats` — `draw_calls` (scene draws), `shadow_draw_calls`, `batched_draws`,
+`visible_tris`, pass timings — plus any lines the renderer publishes in
+`render_stats.details` (`name -> text`, or a zero-argument callable).
+
+The contract step by step, GL state rules and a complete working
+`DeferredRenderer` are in the wiki's
+[Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide);
+the example itself is [`docs/examples/deferred_renderer/`](../docs/examples/deferred_renderer/)
+(copy it into `plugins/` and run `r_renderer Deferred`).
+
+### Developer/editor tools (API 1.4.0)
+
+```python
+def register_tools_action(self, label: str, callback, tooltip: str = "") -> None
+def register_console_command(self, name: str, callback, help_text: str = "") -> None
+```
+`register_tools_action` adds an action to Fio's **Tools** menu. Its callback
+receives `main_window`. `register_console_command` adds a plugin-owned debug
+console command; its callback receives `(args, main_window, logic, play_mode)`.
+Both are gated by the plugin's enabled state and are available from API 1.4.0.
+`register_menu_action` above is the plugin-specific menu counterpart for actions
+that belong with the plugin rather than in Tools.
+
+### Editor content extensions (API 1.5.0)
+
+Fio provides the mechanism; the plugin provides the content. All three are
+recorded with the registering plugin and drop out while it is disabled. A plugin
+that calls them should declare `api_version = "1.5.0"`, so an older host refuses
+it with a clear message rather than failing at `register()`.
+
+```python
+def register_property_section(self, label: str, factory, entity_type=None,
+                              expanded: bool = False) -> None
+```
+Add a collapsible section at the end of the entity's **Properties** tab. Same
+`factory(thing) -> widget` contract as `register_property_tab`; use a section for
+a small editor that belongs with the entity's other properties, a tab for one
+that needs the room. *expanded* is the initial state, and a collapsed section's
+factory does not run until it is first opened. With *entity_type* the section
+appears only for that type.
+
+```python
+def register_kv_suggestions(self, provider) -> None
+```
+Offer preset keys in the LogicState editor. `provider(store)` receives the
+LogicState being edited and returns rows of `(label, key, default_value)` or
+`(label, key, default_value, tooltip)`; the panel lists them in a **Preset key**
+picker, and **Insert** adds the key with its default as a designer default (or
+selects it if already present). Return `[]` for stores the plugin does not use;
+`store.properties["store_name"]` tells stores apart. When two providers offer the
+same key the first registered wins; malformed rows are skipped.
+
+```python
+def register_entity_inspector(self, provider, entity_type=None) -> None
+```
+Supply the contents of the **Entity Inspector**, a live, read-only panel opened
+from the Scene Hierarchy's **Inspect** action or by calling
+`main_window.show_entity_inspector(entity)` (for example from a console
+command). `provider(entity, logic) -> dict | None`, where *logic* is the running
+logic thread or `None` outside Play Mode, returns an inspection document:
 
 ```python
 {"title":    "Gate Keeper",
@@ -408,435 +606,861 @@ An inspection document:
  "sections": [("Vitals", [("Health", 80), ("Speed", 1.5)]),
               ("Goals",  [("Patrol", "", 0.9), ("Rest", "", 0.2)])]}
 ```
+A row is `(label, value)`, or `(label, value, fraction)` to draw a 0..1 bar. The
+first provider returning a non-empty document is shown; with none the panel lists
+the entity's public properties. The panel refreshes about four times a second
+while visible. With *entity_type* the provider is only asked about that type.
 
-A row is `(label, value)`, or `(label, value, fraction)` to draw a 0..1 bar. Open the inspector with `main_window.show_entity_inspector(entity)`.
+### World pause and actor pick (API 1.5.0, Play Mode)
 
-### Menus, commands, renderers
+Called on the engine objects a plugin already receives (the logic thread in
+`on_tick`/console commands, the main window in Tools actions and console
+commands). Part of API 1.5.0: a plugin that uses them declares
+`api_version = "1.5.0"`.
 
 ```python
-def register_menu_action(self, label: str, callback: Callable, tooltip: str = "") -> None
-def register_tools_action(self, label: str, callback: Callable, tooltip: str = "") -> None   # API 1.4.0
-def register_console_command(self, name: str, callback: Callable, help_text: str = "") -> None  # API 1.4.0
-def register_pause_menu_item(self, label: str, callback: Callable,
-                             close_menu: bool = True) -> None        # API 1.7.0
-def register_renderer(self, name: str, cls) -> bool                  # API 1.6.0
+logic.session_runtime.set_world_paused(owner, paused=True)  # hold/release a pause for *owner*
+logic.session_runtime.world_paused                          # True while any owner holds one
+logic.session_runtime.world_pause_owners()                  # frozenset of the owners holding one
+main_window.begin_actor_pick(on_pick=None)   # arm click-to-pick of an actor
+main_window.view_3d.actor_pick_active        # True while a pick is armed
+```
+While any owner holds a world pause, a play tick advances nothing in the world
+(player, movers, doors, I/O timers, triggers, props, physics, projectiles, the
+monster AI thread) but plugins still tick, so a game's menus keep working. They
+tick exactly when an unpaused tick would reach them -- not during a cinematic, a
+death or the level-complete screen. Each owner releases only its own request;
+entering or leaving Play Mode drops them all. `begin_actor_pick` pauses the
+world, frees the cursor and calls `on_pick(entity)` for the next actor clicked
+(default: open the Entity Inspector); Esc or a right-click cancels. Solid
+brushes in front of an actor block the click (as drawn, rotation included);
+terrain does not.
+
+### Pause menu (API 1.7.0, Play Mode)
+
+Esc in Play Mode opens the pause menu (with the player dead, Esc still leaves
+Play). It holds the world pause owner `"pause_menu"` while it is open, so the
+world stops and plugins keep ticking, and it frees the cursor. Its first page
+is:
+
+| Item | What it does |
+|------|--------------|
+| Resume | Close the menu and play on (Esc does the same). |
+| Save Game | Three slots, `saves/slot1.fiosave` to `slot3.fiosave`, each labelled with when it was saved. |
+| Load Game | The same slots (an empty one cannot be chosen); loading closes the menu. |
+| Options | **Sound Volume** and **Music Volume** (0-100; music is whatever plays from `assets/music`, sound is everything else) and **Video** (Fullscreen, Borderless, Windowed). These are the settings of Settings > Play Modes (Audio, and Display Mode), so the two always agree. |
+| *plugin items* | Each enabled plugin's items, in registration order. |
+| Exit to Editor | Leave Play. In a played package it reads **Quit** and asks before quitting the game. |
+
+The menu is a floating window like SysMon's, titled with the current page: drag
+it by its title bar (it opens where it was left), and its [X] resumes. Behind
+it the frame the menu opened over is blurred; it fades in over a second, and out
+again over the resumed game (play resumes at once). Up/Down
+(or W/S) choose, Enter, Space or E activates, Left/Right (or A/D) move a slider,
+and Esc goes back a page. The cursor is free while it is open, and the mouse
+works too.
+
+```python
+api.register_pause_menu_item(label, callback, close_menu=True)  # in register(api)
+main_window.open_pause_menu()        # what Esc does; False outside Play
+main_window.close_pause_menu()       # resume; False when it was not open
+main_window.view_3d.pause_menu_active
+logic.session_runtime.pause_menu_open
+```
+`callback(main_window, logic)` runs on the UI thread, with the world paused,
+when the item is chosen; an exception in it is logged and play continues. With
+`close_menu=True` the menu then closes; pass `False` for an item that opens a
+screen of its own, then call `main_window.close_pause_menu()` when that is done.
+
+The logic thread emits `pause_menu_opened` and `pause_menu_closed` on the
+[event bus](#events) when the menu opens and closes:
+
+```python
+def connect(self, host):
+    host.on("pause_menu_opened", lambda ev: self.mute_radio())
+    host.on("pause_menu_closed", lambda ev: self.unmute_radio())
 ```
 
-See [Menus and the pause menu](#menus-and-the-pause-menu), [Console commands](#console-commands) and [Renderers](#renderers).
-
-`register_tools_action` records `(plugin, label, callback, tooltip)`, readable through `PluginManager.tools_actions()`. The editor in this version does not build menu items from that list; use `register_menu_action` for an action the user can reach.
-
-### Globals and logging
+### Global store & logging
 
 ```python
 @property
 def globals(self) -> GlobalStore
-def global_get(self, key, default=None, store: str = "plugins")
-def global_set(self, key, value, store: str = "plugins")
-def log(self, message: str)          # shown only with FIO_PLUGIN_DEBUG
+def global_get(self, key, default=None, store="plugins")
+def global_set(self, key, value, store="plugins")
+def log(self, message: str) -> None
 ```
+`globals` is the cross-level [`GlobalStore`](#globalstore--cross-level-storage).
+`log` is informational — silent unless `FIO_PLUGIN_DEBUG` is set — so plugins
+don't spam the console on a normal launch.
 
-## `RuntimeAPI`
+---
 
-Handed to `register_runtime`. `api.logic` is the logic thread and `api.io_manager` its `IOManager`. The object stays valid for the life of that logic thread; keep it.
+## `RuntimeAPI` — per-session services
+
+Handed to `FioPlugin.register_runtime` when a logic thread starts. Beyond
+registering I/O input handlers, it exposes a small **services** layer over the
+play session's `logic` object so plugins don't each re-implement ray-casting,
+entity queries and vector math.
+
+Attributes: `api.logic` (the play session's logic object) and `api.io_manager`
+(its `IOManager`, or `None`).
+
+### I/O
 
 ```python
-def register_input_handler(self, entity_type: str, input_name: str, handler: Callable)
-def fire_output(self, entity, output_name: str, value: Optional[str] = None)
+def register_input_handler(self, entity_type: str, input_name: str, handler) -> None
+```
+Register `handler(entity, parameter, logic)` for an entity input. Registered
+once (when the logic thread attaches) but **gated on the plugin's live
+`enabled`** — it runs only while the plugin is on. That lets the manager attach
+every loaded plugin up front (so one enabled later has working inputs
+immediately) while a disabled plugin's inputs stay inert without a re-attach.
+
+```python
+def fire_output(self, entity, output_name: str, value=None) -> None
+```
+Fire an output from *entity* through the I/O system (no-op if unavailable).
+
+### Scene queries
+
+```python
 def entities_of_type(self, type_name: str) -> List
-def things_near(self, pos, radius: float, type_name: Optional[str] = None) -> List
-def player_eye(self)                 # (x, y, z)
-def player_forward(self)             # (x, y, z), includes pitch
-def raycast_from_crosshair(self, reach: float = 160.0, aim_dot: float = 0.86,
-                           type_name: Optional[str] = None,
-                           predicate: Optional[Callable] = None)
-def spawn(self, cls, pos=None, properties: Optional[dict] = None)
-def despawn(self, entity) -> bool
-@property
-def globals(self) -> GlobalStore
-def global_get(self, key, default=None, store: str = "plugins")
-def global_set(self, key, value, store: str = "plugins")
-def log(self, message: str)
+```
+All scene entities whose normalised `type` matches *type_name*.
+
+```python
+def things_near(self, pos, radius: float, type_name=None) -> List
+```
+Entities within *radius* of *pos* (an `(x, y, z)`), optionally filtered by type.
+
+```python
+def raycast_from_crosshair(self, reach=160.0, aim_dot=0.86,
+                           type_name=None, predicate=None)
+```
+The nearest entity under the crosshair, or `None`. Considers entities within
+*reach* whose direction from the eye is within *aim_dot* of the look vector
+(`1.0` = dead-centre, lower = wider cone). Optionally filter by *type_name*
+and/or an arbitrary `predicate(entity)`. This is the "what am I looking at"
+query most interaction plugins need.
+
+### Player geometry
+
+```python
+def player_eye(self)      # -> (x, y, z) eye position (origin + camera_height)
+def player_forward(self)  # -> (x, y, z) full look direction, includes pitch
 ```
 
-| Method | Behaviour |
-| --- | --- |
-| `register_input_handler` | Registers `handler(entity, parameter, logic)` for `(entity_type, input_name)`. The I/O manager keys handlers by the lower-cased pair, one handler per pair: a second registration replaces the first. The handler runs only while the plugin is enabled. |
-| `fire_output` | `io_manager.fire_output(entity, output_name, value)`: `value` is passed to connections whose authored parameter is blank. |
-| `entities_of_type` | Entities of `logic.editor_state.things` whose `properties["type"]`, lower-cased with underscores removed, equals `type_name` normalised the same way. A linear scan. |
-| `things_near` | Entities within `radius` of `pos` (3D distance), optionally of one type. A linear scan. |
-| `player_eye` | `player.pos` raised by `player.camera_height` (40 when the attribute is missing). `(0, 0, 0)` with no player. |
-| `player_forward` | `(sin a · cos p, sin p, cos a · cos p)` for `player.angle` `a` and `player.pitch` `p` (radians). `(0, 0, 1)` with no player. |
-| `raycast_from_crosshair` | The nearest entity whose distance from the eye is in `(0.001, reach]` and whose direction has a dot product of at least `aim_dot` with the look vector, filtered by `type_name` and `predicate(entity)`. It is a cone test on entity positions: geometry does not occlude it. Returns `None` when nothing qualifies. |
-| `spawn` | `cls(pos=list(pos) or [0, 0, 0], properties=dict(properties or {}))`, appended to `logic.editor_state.things`; rebuilds the session's entity caches under `logic._tick_lock` when Play is running; emits `entity_spawned`. Returns the entity, or `None` if construction raised. |
-| `despawn` | Removes the entity from `things` and rebuilds the caches. `False` if it was not in the scene. |
+<a id="player-state-api-200"></a>
+### Player state (API 2.0.0)
 
-Entities spawned during Play belong to the plugin: remove them in `on_play_stop`.
+```python
+@property
+def player(self) -> PlayerState
+```
+The player, live: every member reads the engine's state now and every
+assignment changes it, on the logic thread. Vectors are plain `(x, y, z)`
+tuples — no PyGLM — whatever the host stores them as.
 
-## `TickContext` and the HUD
+| Member | | |
+|--------|---|---|
+| `position` | read / write | centre of the player's hull, world units |
+| `velocity` | read / write | units per second |
+| `teleport(position, velocity=(0, 0, 0))` | | move the player; at rest by default |
+| `on_ground`, `ground` | read | standing on something, and the brush it is |
+| `ducked`, `in_water`, `swimming` | read | |
+| `size` | read | the hull's `(width, height, depth)` now (a ducked player is shorter) |
+| `yaw`, `pitch` | read / write | radians |
+| `eye`, `forward` | read | camera position and look direction |
+| `health`, `armor` | read / write | clamped to their maxima |
+| `max_health` | read / write | |
+| `max_armor`, `dead` | read | |
+| `god_mode`, `notarget` | read / write | cannot be hurt; ignored by monsters |
+| `damage(amount, source=None)` | | hurt the player as the world does: armour first, god mode stops it |
+| `give_armor(amount)` | | |
+| `speed` | read / write | walking speed, units per second |
+| `noclip` | read / write | the player's own physics off: it flies, passes through the world, and touches no physics body |
+| `holding`, `drop()` | read | the Prop being carried, and putting it down |
+| `keys`, `has_key(name)`, `give_key(name)`, `take_key(name)` | | collected keys |
+| `weapons` | read | the weapons held, by item id |
+| `index` | read | 0 for the first player, 1 for the second |
+| `exists`, `object` | read | whether there is a player yet, and the engine's own `Player` for anything not here |
 
-One instance per tick, shared by every plugin's `on_tick` and by `tick` event handlers.
+`RuntimeAPI.player2` is the second, split-screen player: the same members
+where the engine keeps them per player (position, motion, view, health); its
+`exists` is False when nobody is playing split-screen.
+
+```python
+def on_tick(self, logic, ctx):
+    player = self.api.player              # the RuntimeAPI kept from register_runtime
+    if player.in_water and not player.swimming:
+        player.velocity = (0.0, 300.0, 0.0)       # a geyser
+    if player.position[1] < -2000.0:
+        player.damage(25)
+        player.teleport(self.checkpoint)
+```
+
+<a id="soma-api-200"></a>
+### The physics engine: Soma (API 2.0.0)
+
+```python
+@property
+def physics(self) -> Physics               # never None
+@property
+def physics_enabled(self) -> bool
+@property
+def soma(self) -> Physics
+def body(self, entity) -> Optional[Body]
+@property
+def spatial_grid(self)
+```
+Soma is Fio's physics engine: it simulates bodies — the Props whose
+`physics_enabled` is set. It is a subsystem of the engine, not a plugin; this
+is how a plugin communicates with it. `physics` is the play session's physics
+engine — Soma, unless another was [registered](#register_physics-api-200) and
+selected; fetch it when you use it, since each play session has its own.
+`soma` is the same object when the engine is Soma, for what is Soma's own
+rather than the contract's.
+
+**With physics switched off, nothing fails.** When there is no physics engine
+— *Enable physics* is off in the settings, or play is not running —
+`physics` is not `None` but a stand-in (`NO_PHYSICS`) on which every member
+does nothing, quietly: a query finds no bodies, a push pushes nothing, a
+control is accepted and forgotten. A plugin need not ask first. It is falsy,
+so `if api.physics:` works, and `api.physics_enabled` says the same. `body(entity)` is the simulated body of a
+physics Prop, a live handle. `spatial_grid` is the session's
+`engine.spatial_grid.SpatialGrid`: where the world is (solid brushes and
+their true surfaces, the terrain, movers and doors where they are now, water)
+— the same grid the physics engine asks.
+
+| Member | |
+|--------|---|
+| `gravity`, `time_scale`, `friction_scale`, `damping_scale`, `sleep_enabled` | the world controls (the console's `phys_*`); `reset_controls()` restores them |
+| `get_body(entity)` → `Body` | `velocity` (read / write), `mass`, `half_extents`, `awake`, `kinematic` |
+| `wake(entity, velocity=None)`, `wake_all()` | simulate a body again, optionally at a velocity |
+| `set_kinematic(entity, value)` | take a body out of the simulation (you move it) or hand it back |
+| `sync_entity_position(entity, wake=False)` | you moved an entity: take its `pos` as the body's |
+| `impulse(entity, vector)` | push a body: its velocity changes by `impulse / mass` |
+| `impulse_radial(centre, radius, strength)` | push everything near away from a point: an explosion |
+| `on_rest(entity, callback)`, `off_rest(entity, callback)` | be told when a body comes to rest; any number may listen |
+| `bodies_in_box(lo, hi)`, `bodies_near(point, radius)`, `raycast(origin, direction, reach)` | find bodies through the engine's own index |
+| `get_body(entity)` → also | `position`, `grounded`, `resting_on`; `mass`, `friction` assignable |
+
+`RuntimeAPI` has the common ones directly (with physics off they answer
+`False`, `[]` or `None`): `impulse(entity, vector)`,
+`explode(centre, radius, strength)`, `bodies_near(point, radius)`,
+`bodies_in_box(lo, hi)`, `raycast_bodies(origin, direction, reach)`.
+`set_rest_callback` is the engine's own slot (a Prop's `OnRest`); a plugin
+listens with `on_rest` or the `physics.rest` event, and replaces nothing.
+
+**Events.** Subscribe with `host.on(...)`; the physics engine records them
+only while something is subscribed to one, so they cost nothing unused.
+
+| Event | Payload |
+|-------|---------|
+| `physics.rest` | `entity`: a body came to rest |
+| `physics.landed` | `entity`, `speed`: it came down onto the ground |
+| `physics.contact` | `entity`, `other` (the entity it met, or `None` for the world), `axis`, `speed` |
+| `physics.toppled` | `entity`, `axis`, `sign`: a barrel went over |
+
+**Bodies come and go.** A physics Prop created with `spawn` during play gets
+a body, and loses it when despawned; the bodies already moving carry on.
+
+**Soma's own.** `api.soma` is the same object when the engine is Soma, with
+`topple(entity, direction)` and `stand(entity)` for Props that fall over
+(barrels), and `Body.toppled`. See the wiki's *Soma* page.
+
+```python
+def connect(self, host):
+    host.on("physics.contact", self.on_contact)
+
+def on_contact(self, event):
+    if event.data["speed"] > 400.0:               # something hit hard
+        self.api.explode(event.data["entity"].pos, 300.0, 600.0)
+```
+
+**Where Soma sits.** Fio's core is modular: the renderer and the physics
+engine are each a subsystem behind a contract, and the rest of the engine
+drives them through it and nothing else, so either can be worked on -- or
+swapped out -- without the rest of the engine knowing. Soma's contract is `engine/physics/api.py`
+(stdlib-only): the `Physics` and `Body` protocols, what crosses them, and the
+game's rules Soma honours (`SV_GRAVITY`, `HEAVY_MASS`, `CRUSH_DAMAGE`). Two
+rules come with it: the world is the `SpatialGrid`'s — Soma keeps no copy —
+and a moved body is handed back by *assigning* `entity.pos`. To improve
+Soma, work in `engine/physics/soma.py`; nothing outside `engine/physics/`
+names it (`tests/physics/test_physics_contract.py` holds that line).
+
+**What the calls cost.** Measured on the development container with 500
+bodies (and, in brackets, 4,096) -- `rt` is a `RuntimeAPI`; the machine moves
+the numbers, the proportions much less:
+
+| Call | Microseconds |
+| :--- | ---: |
+| `rt.physics`, `rt.player`, `rt.physics_enabled`, `rt.state(name)` | 0.03 – 0.1 |
+| `rt.body(entity)`, and reading any one thing from a `Body` or the player | 0.1 – 0.3 |
+| `StateStore.get` | 0.25 |
+| `StateStore.set` (the map's `LogicState` reacts) | 3 – 6 |
+| `set_flag` / `clear_flag` | 1 |
+| `rt.impulse` | 2.5 |
+| `rt.bodies_in_box` (a 400-unit cube) | 12 (13) |
+| `rt.bodies_near` (radius 200) | 18 (20) |
+| `rt.bodies_near` (radius 2,000) | 31 (86) |
+| `rt.raycast_bodies` (reach 2,000) | 38 (40) |
+| `rt.explode` (radius 300) | 36 (44) |
+| `rt.things_near` / `rt.entities_of_type`, for scale: they read every entity | 53 / 61 (more with more entities) |
+
+A body query costs what is near it, not how many bodies there are; prefer one
+to `things_near` when it is physics Props you are after. The `physics.*`
+events cost nothing while no plugin subscribes.
+
+<a id="logicstate-api-200"></a>
+### LogicState (API 2.0.0)
+
+```python
+def state(self, store: str) -> StateStore
+def state_stores(self) -> list
+```
+`state(name)` is one LogicState store as the map sees it. `GlobalStore`
+(below) reaches the same registry but speaks strings and writes silently;
+a `StateStore` is the store itself:
+
+| Member | |
+|--------|---|
+| `get(key, default=None)` | the **typed** value: an integer counter is an `int`, a flag a `bool` |
+| `set(key, value, value_type=None)` → `(accepted, changed)` | a write the map hears: it goes through the level's `LogicState` entity for the store, firing `OnValueSet` / `OnValueChanged` exactly as an I/O connection would. Text is typed as an I/O parameter is (`"5"` is an integer) unless *value_type* names the type |
+| `delete(key)`, `keys()`, `items()`, `key in store` | |
+
+Every change to any store, whoever makes it — a plugin, an I/O connection —
+is also the event `state_changed` (`store`, `key`, `value`, `entity`).
+
+```python
+def on_tick(self, logic, ctx):
+    score = self.api.state("match")
+    if score.get("kills", 0) >= 10:
+        score.set("won", True)                    # the map's OnValueChanged fires
+```
+
+<a id="flags-api-200"></a>
+### Flags: `hidden` and `disabled` (API 2.0.0)
+
+```python
+from plugins.api import set_flag, clear_flag
+
+set_flag(entity, "disabled", True)
+clear_flag(entity, "disabled")        # the journalled properties.pop(...)
+```
+**This is how a plugin changes those two flags.** Physics and the render
+projection keep their own tables of which entities are hidden or disabled,
+and hear of a change through the engine's change journal and nowhere else —
+so that neither has to look at every entity every tick. A value written
+straight into `entity.properties` is not heard: the entity goes on being
+simulated and drawn as it was, and the physics engine prints a warning
+naming it.
+
+### Runtime spawn / despawn
+
+```python
+def spawn(self, cls, pos=None, properties=None)
+```
+Instantiate *cls*, append it to `logic.editor_state.things`, emit an `entity_spawned` event,
+and return the entity (or `None` if construction fails).
+
+```python
+def despawn(self, entity) -> bool
+```
+Remove *entity* from the live scene. Returns `True` if it was present.
+
+### Global store & logging
+
+```python
+@property
+def globals(self) -> GlobalStore
+def global_get(self, key, default=None, store="plugins")
+def global_set(self, key, value, store="plugins")
+def log(self, message: str) -> None
+```
+
+---
+
+## `TickContext` — the per-tick object
+
+Passed to `FioPlugin.on_tick` once per play-mode tick.
+
+### Fields
 
 | Field | Type | Meaning |
-| --- | --- | --- |
-| `delta` | `float` | Seconds this tick covers. |
-| `use_pressed` | `bool` | The Use key's press edge for this tick. |
-| `keys` | `frozenset` | Held keys as Qt key codes. |
-| `interaction_consumed` | `bool` | True when core interaction code already set a HUD prompt this tick. |
-| `logic` | | The logic thread. |
+|-------|------|---------|
+| `delta` | `float` | Seconds since the previous tick. |
+| `use_pressed` | `bool` | The edge-triggered "use/interact" key for this tick (already consumed by the logic thread). Treat `True` as a single press. |
+| `keys` | `frozenset` | The raw held-key set (Qt key codes on the engine host). Prefer `key_down`. |
+| `interaction_consumed` | `bool` | `True` if the core already set a HUD prompt / consumed the use press this tick (door, collectible Prop, level-changer). Avoid clobbering unless you own a crosshair target. |
+| `logic` | `Any` | The play session's logic object (set by the manager). |
+
+### Input
 
 ```python
 def key_down(self, name) -> bool
+```
+`True` if *name* is held. *name* is a key name (`'w'`, `'space'`, `'shift'`,
+`'up'` …) or a raw int code. → see [`key_code`](#helpers-io_def-key_code-prop).
+
+### HUD
+
+```python
 def set_prompt(self, text: str, priority: int = 0) -> bool
+```
+Show a contextual HUD line this tick, respecting priority. Returns `False`
+(does nothing) if the core already claimed the line (`interaction_consumed`)
+and *priority* isn't above it, or if another plugin already set a
+higher-priority prompt this tick. This replaces the manual "don't clobber the
+HUD" dance and poking the engine-owned HUD storage directly.
+
+```python
 def toast(self, text: str, seconds: float = 2.0) -> None
 ```
+Show *text* for *seconds* as long as no prompt claims the line. The message
+persists across ticks until it expires, so fire it once (e.g. on an event)
+instead of re-setting it every frame.
 
-`key_down` accepts a raw code or a name resolved by [`key_code`](#module-helpers).
+---
 
-The HUD has one prompt line, `logic.interaction_runtime.current_hud_message`:
+## `PluginHost` — the open-ended engine seam
 
-- `set_prompt(text, priority)` writes it and returns `True`, unless the core already claimed the line this tick and `priority <= 0`, or a plugin already set a prompt with a higher priority this tick. Equal priority overwrites: the later plugin wins.
-- `toast(text, seconds)` stores a timed message on the session (`logic._plugin_hud`), one at a time. After every plugin has ticked, the manager shows the live toast only if no prompt was set this tick, the core did not claim the line, and the line is empty.
+While `EditorAPI`/`RuntimeAPI` are a *curated*, deliberately small surface, the
+`PluginHost` (from `plugins.host`) is the *open-ended* one. It exists so the
+engine can be extended in ways the API never anticipated **without changing the
+engine**. Handed to `FioPlugin.connect`, one per plugin per session.
 
-Anything beyond one line of text is drawn in a `render.overlay` handler with the event's `QPainter`.
+`host.kind` is `"engine"` (editor play mode) or `"player"` (standalone player).
 
-## `PluginHost`, `EventBus`, `Event`
+### Reaching the live objects
 
-`connect(host)` receives one `PluginHost` per plugin per logic thread. `host.kind` is `"engine"` for a `LogicThread` (the editor and the Android player) and `"player"` for `player/plugin_host.py`.
+Named accessors — each returns `None` (or `[]` for `scene`) when the subsystem
+isn't present on this host, rather than raising:
 
-| Member | Returns |
-| --- | --- |
-| `host.logic`, `host.engine` | The logic object the host is bound to. |
-| `host.scene` | The live `logic.editor_state.things` list. |
-| `host.io` | `logic.io_manager`, or `None`. |
-| `host.globals` | The `GlobalStore`. |
-| `host.game_state` | `logic.game_state`, or `None`. |
-| `host.monster_ai` | `logic.monster_ai`, or `None`. |
-| `host.editor` | The editor main window when the `editor` package is importable and the target exposes one, else `None`. |
-| `host.events` | The process-wide `EventBus`. |
-| any other attribute | Read from the logic object; `AttributeError` if it has none. |
+| Accessor | Returns |
+|----------|---------|
+| `host.logic` / `host.engine` | the play session's logic object |
+| `host.scene` | the live `editor_state.things` list (the *actual* list — mutating it affects the scene) |
+| `host.logic.player_runtime.player` | the live player actor |
+| `host.io` | the `IOManager` |
+| `host.globals` | the [`GlobalStore`](#globalstore--cross-level-storage) |
+| `host.game_state` | the game-state object |
+| `host.monster_ai` | the monster AI subsystem |
+| `host.logic.world_runtime.terrain` | the live world terrain object (heights, sculpting, paint, serialisation; no GL -- `terrain.publish()` is what a renderer draws) |
+| `host.editor` | the editor main window if running in the editor, else `None` |
+
+For anything without a named accessor — including subsystems added later:
 
 ```python
-def get(self, path: str, default=None)               # dotted lookup; default if a step is None/missing
-def on(self, event: str, handler: Callable, priority: int = 0) -> Callable
-def off(self, event: str, handler: Callable) -> None
-def emit(self, event: str, **data)                   # returns the Event, or None with no subscribers
-def provide(self, name: str, value) -> None          # publish a service
-def service(self, name: str, default=None)           # look one up
-def wrap(self, obj, method_name: str, wrapper: Callable) -> bool
+def get(self, path: str, default=None)
+```
+Dotted lookup from the host target: `host.get('game_state')`,
+`host.get('editor_state.things')`. Returns *default* if any step is missing.
+Unknown attributes also fall through: `host.<whatever>` reads straight off the
+target — the "touch any part of the engine" escape hatch.
+
+### Events
+
+```python
+@property
+def events(self) -> EventBus                # the raw bus (advanced)
+def on(self, event: str, handler, priority=0) -> Callable
+def off(self, event: str, handler) -> None
+def emit(self, event: str, **data)
+```
+`on` subscribes to an engine (or plugin) event; the handler is **gated on this
+plugin's live `enabled` flag**, so a disabled plugin's hooks go quiet without
+unsubscribing. `emit` fires a custom event other plugins can observe. → see
+[`EventBus`](#eventbus-and-event).
+
+### Cross-plugin services & extension
+
+```python
+def provide(self, name: str, value) -> None     # publish a named service
+def service(self, name: str, default=None)      # look one up
+def wrap(self, obj, method_name: str, wrapper) -> bool
 def register_renderer(self, name: str, cls) -> bool
-def log(self, message: str) -> None                  # shown only with FIO_PLUGIN_DEBUG
+def log(self, message: str) -> None
 ```
+`wrap` is a guarded monkey-patch helper for the rare extension that must
+intercept an existing engine call rather than react to an event: it replaces
+`obj.method_name` with `wrapper(original, *args, **kwargs)`, and if the wrapper
+raises, the original is called so behaviour degrades to stock. Returns `True` if
+installed.
 
-- `on` wraps the handler so it runs only while the plugin is enabled, and returns the wrapper's registration. `off` takes the original handler.
-- `provide` / `service` use one dictionary on the manager (`manager.services`), shared by every plugin and every logic thread. A session-scoped service must be cleared when the session ends (BigWorld sets `bigworld` back to `None` in `on_play_stop`).
-- `wrap` replaces `obj.method_name` with a function that calls `wrapper(original, *args, **kwargs)`. It returns `False` when the attribute is not callable. The host does not undo a wrap: restore the original in `on_play_stop`.
-- When the manager binds to a different logic object than last time, it clears the event bus and the host table first, so subscriptions never stack across sessions.
-
-`EventBus`:
+Example `connect`:
 
 ```python
-def on(self, event: str, handler: Callable, priority: int = 0) -> Callable
-def off(self, event: str, handler: Callable) -> None
+def connect(self, host):
+    self._host = host
+    host.on("player_damage", self._on_damage)     # react to an engine event
+    host.on("render.overlay", self._draw_overlay) # draw a HUD overlay
+    host.provide("my_service", self)              # share with other plugins
+```
+
+---
+
+## `EventBus` and `Event`
+
+The engine emits named events at every meaningful moment; a plugin subscribes to
+any of them — including events that don't exist yet (a subscription to an unknown
+event is simply dormant until something emits it). Adding a new engine signal
+later is a single `emit()` call: no API change.
+
+### `Event`
+
+Handlers receive one `Event`. Payload fields are reachable three ways, so
+handlers stay terse:
+
+```python
+ev.data['player']     # dict access
+ev.get('player')      # .get with default
+ev.player             # attribute access (falls through to the payload)
+```
+
+`ev.name` is the event name; `ev.logic` is always present (the play session's
+logic/host object). Call `ev.stop()` to halt propagation to lower-priority
+handlers.
+
+### `EventBus`
+
+A tiny, fail-safe publish/subscribe bus. Handlers are called highest-priority
+first; ties keep subscription order. A handler that raises is logged and
+skipped. `emit` early-outs when an event has no subscribers, so instrumenting
+the engine with unlistened emit points costs almost nothing.
+
+```python
+def on(self, event: str, handler, priority=0) -> Callable   # returns handler (decorator-friendly)
+def off(self, event: str, handler) -> None
 def has(self, event: str) -> bool
-def emit(self, event: str, **data) -> Optional[Event]
+def emit(self, event: str, **data) -> Optional[Event]       # None if nobody listening
 def clear(self) -> None
-gen: int        # bumped on every subscription change
 ```
 
-Handlers run highest priority first; equal priorities run in subscription order. `emit` returns `None` without building an `Event` when the name has no subscribers. Subscribing to a name nothing emits is allowed.
+`bus.gen` is bumped whenever the subscription set changes, so a hot-path caller
+(the engine's per-frame tick gate) can detect "did anything change?" with a
+single int compare.
 
-`Event` has `name`, `data` (the keyword payload), `get(key, default=None)`, item access (`ev["key"]`, `None` when missing), attribute access (`ev.key`, `AttributeError` when missing) and `stop()`, which keeps the event from reaching the remaining handlers. A handler may write into `ev.data`; the emitter receives the same `Event` back.
+Common event names include `play_start`, `tick`, `player_damage`,
+`portal_transit`, `prop_collected`, `entity_spawned`, `pause_menu_opened` /
+`pause_menu_closed`, `state_changed`, the physics events `physics.rest` /
+`physics.landed` / `physics.contact` / `physics.toppled`, and the render hooks
+`render.overlay` / `render.*`. Prefer subscribing through `host.on(...)` (which
+gates on `enabled`) over the raw bus.
 
-## Engine events
+---
 
-Engine events go through `LogicThread._plugin_emit(event, **data)`, which adds `logic=<the logic thread>` to every payload.
+## `PropertySpec` and `prop()`
 
-| Event | Payload (besides `logic`) | Emitted by | Thread |
-| --- | --- | --- | --- |
-| `play_start`, `play_stop` | | `LogicSession._apply_play_mode_unlocked`, after the lifecycle hooks | Thread toggling Play |
-| `player_spawn` | `start` (the PlayerStart) | `engine/logic_session.py`, after `OnPlayerSpawn` fires | Thread toggling Play |
-| `world_rebuilt` | | `engine/logic_world.py`, at the end of the entity-cache rebuild (session start, spawn, despawn) | Caller of the rebuild |
-| `tick` | `ctx`, `delta`, `use_pressed` | `PluginManager.tick`, after every `on_tick` | Logic |
-| `pause_menu_opened`, `pause_menu_closed` | | `LogicThread._announce_pause_menu` | Logic |
-| `player_shoot` | `weapon` (the active weapon id) | `engine/logic_combat.py` | Logic |
-| `noise` | `pos`, `source`, `loudness` | `engine/logic_combat.py` | Logic |
-| `player_damage` | `damage`, `health` | `engine/logic_triggers.py: _apply_player_damage` | The thread that applied the damage (logic, or monster AI) |
-| `player_death` | | same, when the damage killed the player | same |
-| `trigger_enter` | `trigger` (brush), `action`, `trigger_id`, `activator_type` | `engine/logic_triggers.py` | Logic |
-| `trigger_exit` | `trigger`, `trigger_id`, `activator_type` | `engine/logic_triggers.py` | Logic |
-| `door_open` | `door` (brush), `door_idx` | `engine/logic_movers.py` | Logic |
-| `portal_transit` | `portal_from`, `portal_to` | `engine/logic_portals.py` | Logic |
-| `prop_collected` | `prop`, `collect_type`, `value`, and `collector` when an actor other than the player collected it | `engine/prop_runtime.py` | Logic |
-| `entity_spawned` | `entity`, `by` (plugin name) | `RuntimeAPI.spawn` | Caller |
-| `render.pre_scene` | `viewport`, `renderer`, `projection`, `view`, `camera_pos`, `play_mode` | `engine/qt_game_view.py`, before the scene is drawn | UI (GL context current) |
-| `render.post_scene` | same | after the 3D scene, before the 2D painter opens | UI (GL context current) |
-| `render.overlay` | `viewport`, `painter` (`QPainter`), `width`, `height`, `play_mode` | last thing before the frame's painter closes; the pause menu draws over it | UI |
+Declares one editable property of a plugin entity so the editor renders a
+fitting widget and can coerce/validate values. The untyped `properties` dict
+stays the storage format; the schema is metadata layered over it.
 
-The `render.*` events carry no `logic` key; reach it through `ev.viewport.logic_thread`. They are emitted in the editor as well as in Play (check `play_mode`), and only by the Qt viewport: the Android player has no `QPainter` and never emits them. Each `render.*` emit is skipped entirely when `has_listeners` is false.
+### Fields
 
-Plugins emit their own events with `host.emit`; the Deathmatch plugin's `deathmatch.*` events are an example.
+| Field | Type | Meaning |
+|-------|------|---------|
+| `name` | `str` | The `properties` key this describes. |
+| `type` | `str` | One of `int`, `float`, `bool`, `string`, `enum`, `vec3`, `asset`. |
+| `label` | `str` | Human-readable label in the panel. |
+| `default` | `Any` | Default value (applied if the key is missing). |
+| `min` / `max` | `float?` | Range clamp for numeric types. |
+| `choices` | `List?` | Allowed values for `enum`. |
+| `help` | `str` | Tooltip text. |
 
-## Entities
-
-A plugin entity is a `Thing` subclass: `editor.things.Thing` in the editor, `plugins.entitybase.Thing` where the editor package cannot be imported. Import it with the `try` / `except ImportError` shown in the minimal plugin. To build on a core Prop, subclass `engine.prop_entity.Prop` (also reachable as `plugins.entitybase.Prop`).
-
-The contract:
-
-- The constructor is `__init__(self, pos=None, properties=None)` and must accept an empty call: `register_entity` and the placement path both build instances this way.
-- `properties["type"]` must equal the class name lower-cased with underscores removed. `Thing.from_dict` finds the class from a map record by that rule, and `plugin_for_type` / `entity_class_for_type` use the same key.
-- State that must be saved lives in `properties` (JSON values). `Thing` supplies `name`, a stable `id` (UUID) and `_io_connections`.
-- `pixmap_path` (class attribute) is the 2D view icon.
-- An optional `on_editor_placed(self, state)` method is called by the editor right after the entity is placed (`state` is the `EditorState`).
-- `PROPERTY_SCHEMA` (class attribute, a list of `PropertySpec`) is registered automatically by `register_entity`.
-
-`plugins.entitybase.Thing` provides `pos` (a `TrackedPosition`), `properties`, `name`, `get_io_connections()`, `to_dict()` and the `from_dict` classmethod, and nothing else: no pixmaps, no Qt.
-
-## Property schemas
+### Methods
 
 ```python
-@dataclass
-class PropertySpec:
-    name: str
-    type: str = "string"       # int, float, bool, string, enum, vec3, asset
-    label: str = ""
-    default: Any = None
-    min: Optional[float] = None
-    max: Optional[float] = None
-    choices: Optional[List[Any]] = None    # enum
-    help: str = ""
-    group: str = ""            # section heading for consecutive specs
-
-    def apply_default(self, properties: dict) -> None
-    def coerce(self, value)
-
-def prop(name, type="string", label="", default=None, min=None, max=None,
-         choices=None, help="", group="") -> PropertySpec
+def apply_default(self, properties: dict) -> None
 ```
-
-`apply_default` sets the default when the key is missing and the default is not `None`. `coerce` never raises:
-
-| `type` | `coerce` result |
-| --- | --- |
-| `int` | `int(float(value))`, clamped to `min` / `max` |
-| `float` | `float(value)`, clamped |
-| `bool` | a `bool` as it is; otherwise true for the strings `1`, `true`, `yes`, `on` (any case) |
-| `enum` | `str(value)` if it is one of `choices`, else the default, else the first choice |
-| others | the value unchanged |
-
-An uncastable `int` / `float` falls back to the default, or to `0` / `0.0`.
-
-The schema is metadata: the stored value is whatever is in `properties`. A schema does not seed defaults on a new entity; the entity's constructor does (`setdefault`).
-
-## `GlobalStore`
-
-Cross-level string storage, grouped by store name (default `"plugins"`).
+Set this property's default on *properties* if it is missing.
 
 ```python
-def get(self, key, default=None, store: str = "plugins")
-def set(self, key, value, store: str = "plugins") -> None
-def delete(self, key, store: str = "plugins") -> bool
-def all(self, store: str = "plugins") -> dict
-def keys(self, store: str = "plugins") -> list
+def coerce(self, value)
 ```
+Best-effort cast of *value* to this spec's type, clamped to `min`/`max`. **Never
+raises** — an uncastable value falls back to the default (or a type-appropriate
+zero/empty), so a bad hand-edited map can't crash the editor.
 
-With the editor package present it reads and writes `editor.things.LogicState._persistent_registry`, the registry map `LogicState` entities use, so passing a map's `store_name` shares values with map logic. Without it, a process-local dictionary is used. `set` stores `str(value)`; `get` and `all` return strings (a typed value a map stored is formatted on the way out). The store lasts for the process, across level loads; it is not written to disk by this class.
-
-## Module helpers
+### `prop()`
 
 ```python
-def io_def(name: str, description: str = "", param_type: str = "")
+def prop(name, type="string", label="", default=None,
+         min=None, max=None, choices=None, help="") -> PropertySpec
 ```
-
-Builds an `editor.io_system.IODef`. `param_type` is one of `""`, `"float"`, `"int"`, `"string"`, `"bool"`, `"color"`. Returns `None` when the I/O system cannot be imported; `register_io` and `extend_io` drop `None` entries.
+Terse, keyword-friendly constructor for a `PropertySpec`. Example:
 
 ```python
-def key_code(name) -> Optional[int]
+api.register_properties("bigworldsettings", [
+    prop("enabled", "bool", "Streaming enabled", default=True,
+         help="Turn cell streaming on for this map."),
+    prop("activation_radius", "float", "Activation radius", default=2048.0,
+         min=256.0, max=65536.0,
+         help="Cells within this distance of the player become active."),
+])
 ```
 
-An `int` passes through. A single character maps to its upper-case ASCII code (`"w"` → `0x57`). Named keys: `space`, `shift`, `ctrl` / `control`, `alt`, `tab`, `backspace`, `return`, `enter`, `escape` / `esc`, `up`, `down`, `left`, `right`. Anything else is `None`.
+---
 
-## Reading a moving brush: `placement`
+## `GlobalStore` — cross-level storage
+
+Process-wide, cross-level key/value storage for plugins. When the editor package
+is present it binds to the **same** persistent registry that map `LogicState`
+entities use, so a plugin's globals live alongside — and can share stores with — map
+state, persisting across level loads within a session. In the dependency-light
+player it falls back to a plain process-local dict-of-dicts with the same API.
+
+Values are read back as **strings**, as they always have been. Since 2.4 a map
+store holds values with their types (an integer counter really is an `int`), so
+this API converts on the way out: a plugin sees `"5"` and `"true"` whatever the
+map wrote. There is still exactly one registry — nothing is copied or mirrored.
+
+Keys are grouped by *store* name (default `"plugins"`). Pass a store name a map's
+`LogicState` uses to read/write the exact same values.
+
+```python
+def get(self, key, default=None, store="plugins")
+def set(self, key, value, store="plugins") -> None      # value stored as str(value)
+def delete(self, key, store="plugins") -> bool
+def all(self, store="plugins") -> dict
+def keys(self, store="plugins") -> list
+```
+
+Reach it via `api.globals` / `host.globals`, or the `global_get` / `global_set`
+shortcuts on `EditorAPI` and `RuntimeAPI`.
+
+---
+
+## `placement` — where a brush is (API 1.8.0)
 
 ```python
 from plugins.api import placement
 
-def placement(brush)        # -> engine.brush_placement.Placement
+p = placement(brush)
+p.authored   # (x, y, z): a box's pos, an angled brush's planes' centre
+p.centre     # (x, y, z): where it is now (a mover's runtime transform applied)
+p.spin       # (axis_x, axis_y, axis_z, angle_degrees) while it spins, else None
+p.half       # the shape's unturned half-extents
+p.bounds     # (lo_x, lo_y, lo_z, hi_x, hi_y, hi_z): its derived world AABB
 ```
 
-Since API 1.8.0 a brush's `pos` is where it was authored and does not change while a mover or door moves it. `placement(brush)` (implemented by `engine/brush_placement.py: placement`) answers where the brush is:
+The engine keeps one placement per brush: `pos` is where the mapper put it,
+and a mover's or door's runtime transform (its travel and spin) is owned by
+the engine's mover table, never written into the brush. `placement` reads both
+through the same resolver culling, collision and picking use, so a plugin sees
+a moving brush exactly where it is drawn and collides. Before 1.8.0 movers
+overwrote `pos` every tick and kept `original_pos`, `_rot_angle` and
+`rotation_yaw` in the brush (and in saved maps); those keys are gone.
 
-| Field | Value |
-| --- | --- |
-| `authored` | The authored centre `(x, y, z)`: a box's `pos`, an angled brush's planes' centre. |
-| `centre` | Where it is now: the authored centre carried by the mover's or door's runtime transform. Equal to `authored` for anything that is not moving. |
-| `spin` | `(axis_x, axis_y, axis_z, angle_degrees)` while a mover spins, else `None`. |
-| `half` | The shape's unturned half-extents. |
-| `bounds` | The derived world AABB `(lo_x, lo_y, lo_z, hi_x, hi_y, hi_z)`, a spinning brush's turned box included: what culling, collision and picking use. |
+---
 
-`Placement` is a tuple subclass, so it also unpacks in that order.
+## Helpers: `io_def`, `key_code`, `prop`
 
 ```python
-p = placement(lift_brush)
-top_of_lift = p.centre[1] + p.half[1]
-travelled = [c - a for c, a in zip(p.centre, p.authored)]
+def io_def(name: str, description: str = "", param_type: str = "")
 ```
-
-`plugins/deathmatch/moving_navigation.py: live_centre` is the shipped use: bots board lifts at `placement(brush).centre`.
-
-## Console commands
+Build an `editor.io_system.IODef` without importing `io_system` yourself.
+Returns `None` if the I/O system is unavailable (headless), which the manager
+tolerates and filters out. `param_type` (e.g. `"int"`, `"string"`) types an I/O
+port's parameter.
 
 ```python
-api.register_console_command(name, callback, help_text="")
-callback(args: str, main_window, logic, play_mode: bool) -> str | None
+def key_code(name) -> Optional[int]
 ```
+Resolve a key *name* (or raw int code) to a Qt key code, or `None`. A single
+character maps to its uppercase ASCII code (`'w'` → `0x57`); named special keys
+(`'space'`, `'shift'`, `'ctrl'`, `'alt'`, `'tab'`, `'return'`, `'enter'`,
+`'escape'`/`'esc'`, `'up'`/`'down'`/`'left'`/`'right'`, `'backspace'`) use the
+built-in table; an `int` passes through unchanged. `TickContext.key_down` calls
+this for you.
 
-- `name` is stored stripped and lower-cased. A second registration of a name replaces the first, whichever plugin made it.
-- The console tries its built-in commands first; an unknown name is offered to `PluginManager.dispatch_console_command`. A plugin command cannot replace a built-in one.
-- `args` is the rest of the line, unsplit. `logic` is the viewport's logic thread or `None`. `play_mode` is whether the 3D view is in Play.
-- A truthy return value is printed to the console as an Info line.
-- The callback runs on the UI thread. Take `logic._tick_lock` before mutating the scene.
-- `help` lists enabled plugins' commands under **Plugin Commands** with their `help_text`.
-- In the Android player there is no console; `player/plugin_ui/arena.py` calls the same callbacks through `dispatch_console_command` from its pause menu.
+`prop` is documented under [`PropertySpec`](#propertyspec-and-prop).
 
-## Menus and the pause menu
+---
 
-**Menu bar > Plugins** (`editor/ui.py: _build_plugins_menu`, inserted before Help) has one submenu per loaded plugin, in load order:
+## The manager entry points
 
-1. the plugin's `register_menu_action` entries (hidden while the plugin is off): `callback(main_window)`;
-2. **Enabled** (checkable);
-3. **Add entity (at origin):** one entry per placement entry, which places the entity at `(0, 40, 0)`;
-4. **About…**
-
-**2D view right-click > Plugins > *plugin.name*** lists the placement entries of enabled plugins and places the entity at the click. Both paths go through `View2D._place_plugin_entity`: enabled check, singleton refusal, entity wizard, undo checkpoint, `on_editor_placed`, selection.
-
-**Pause menu** (API 1.7.0). Esc in Play opens it; it holds the world pause owner `"pause_menu"` while open. Its first page is Resume, Save Game, Load Game, Options, then every enabled plugin's items in registration order, then Exit to Editor (Quit in a played package).
-
-```python
-api.register_pause_menu_item(label, callback, close_menu=True)
-callback(main_window, logic)        # UI thread, world paused
-main_window.open_pause_menu()       # what Esc does; False outside Play
-main_window.close_pause_menu()      # resume; False when it was not open
-main_window.view_3d.pause_menu_active
-logic.session_runtime.pause_menu_open
-```
-
-An item with an empty label is not recorded. With `close_menu=True` the menu closes after the callback; pass `False` for an item that opens its own window and call `main_window.close_pause_menu()` from there. Opening and closing emit `pause_menu_opened` / `pause_menu_closed` on the logic thread.
-
-## World pause and actor pick
-
-Part of API 1.5.0, called on the engine objects a plugin already holds:
-
-```python
-logic.session_runtime.set_world_paused(owner, paused=True)   # hold or release a pause for owner
-logic.session_runtime.world_paused                           # True while any owner holds one
-logic.session_runtime.world_pause_owners()                   # frozenset of owners
-main_window.begin_actor_pick(on_pick=None)                   # arm click-to-pick of an actor
-main_window.view_3d.actor_pick_active
-```
-
-While any owner holds a pause, a Play tick advances nothing in the world (player, movers, doors, I/O timers, triggers, props, physics, projectiles, monster AI), and plugins still tick. Each owner releases only its own request; entering or leaving Play drops them all. `begin_actor_pick` pauses the world, frees the cursor and calls `on_pick(entity)` for the next actor clicked (default: open the Entity Inspector); Esc or a right-click cancels.
-
-## Renderers
-
-```python
-api.register_renderer(name, factory) -> bool      # also host.register_renderer
-```
-
-Adds `factory` to the renderer registry (`engine/renderer/registry.py`), replacing any entry of the same name. `"Forward"` is the built-in entry and `DEFAULT_RENDERER`. Returns `False`, registering nothing, in a process where `engine.qt_game_view` cannot be imported (the Android player).
-
-The host calls `factory(config)` with its GL context current; `config` is the application's `ConfigParser` or `None`. The result must satisfy `engine.renderer.Renderer` (`engine/renderer/api.py`):
-
-| Group | Members |
-| --- | --- |
-| Lifecycle | `ready` (property), `cleanup()` |
-| Frame | `render_scene(projection, view, camera_pos, primary_selection, config, clear=True, brush_slots=None)` |
-| Settings | `view_distance`, `shadows_enabled`, `water_quality` (`'cheap'` or `'expensive'`), `set_grid(world_size, grid_size)` |
-| Resources | `load_texture(texture_name, subfolder) -> int`, `set_sprite_textures(textures)`, `get_loaded_model(filename)` |
-| Diagnostics | `render_stats` (an `engine.renderer.RenderStats`) |
-| Post-scene | `draw_billboards`, `draw_player_glasses`, `draw_bullet_marks`, `draw_component_overlay`, `draw_face_highlight(projection, view, triangles)`, `draw_connection_lines(projection, view, segments, colours)`, `draw_collision_visualization(projection, view, vertices, runs)` |
-| Optional | `animate_textures(clock)` |
-
-The frame input (`config`, documented key by key in `engine.renderer.FRAME_INPUT`) is tables only: `render_table` / `entity_table` with their slot arrays, `terrain` (a `TerrainFrame` or `None`), `decals`, the selection and the view settings. A renderer receives no authored `Brush`, `Thing` or `Terrain` object and writes nothing on what it is handed.
-
-Resource lifetime: no GL name survives the renderer that created it. The host discards the handles it was given before calling `cleanup()`, and a replacement renderer receives fresh resource tables.
-
-`r_renderer` lists the registered renderers and `r_renderer <name>` swaps live (`QtGameView.switch_renderer`), in the editor or in Play. If the factory raises or the new renderer is not `ready`, the current one keeps running. Map logic cannot run `r_renderer`.
-
-`engine.renderer.core.RendererCore` is optional reusable infrastructure; a renderer need not inherit from anything in Fio. The contract in full, GL state rules and a walk through a complete renderer are in the [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide); the code is `docs/examples/deferred_renderer/` (copy the package into `plugins/` and run `r_renderer Deferred`). A renderer that draws the terrain or implements the three array-taking members declares `api_version = "1.9.0"`.
-
-## Per-map configuration and packages
-
-**Configuration in an entity.** The supported way to give a plugin per-map settings is a singleton entity whose properties are the settings: `deathmatchsettings` and `bigworldsettings` are both this. It is saved, loaded, undone and packaged by the ordinary entity paths, its type auto-enables the plugin, and `register_singleton_entity` keeps it unique.
-
-**Top-level map keys read by the player.** `player/world.py: PlayerWorld.__init__` also reads two optional keys of the map JSON:
-
-```json
-{
-  "required_plugins": ["tidy"],
-  "plugin_config": {"tidy": {"some_key": 1}}
-}
-```
-
-Each name in `required_plugins`, and in the package manifest's `plugins` list (`FioPackage.required_plugins`), is looked up with `find_plugin`; a missing one raises `PackageError("This world requires an installed plugin: <name>")`, otherwise the plugin is enabled. For a name that has a dictionary under `plugin_config`, the player calls `plugin.config.update(<that dictionary>)`: the plugin must define a `config` dict attribute (`FioPlugin` does not, and none of the shipped plugins do). The editor does not read either key.
-
-**Packages.** A `.fiopak` never carries plugin code. `FioPackage` refuses to open an archive that has any entry under a top-level `plugins/` directory, compared case-insensitively and after resolving `..`. A world names the plugins it needs; they must be installed where it is played.
-
-## Plugins in the standalone player
-
-The [Android player](https://github.com/ViciousSquid/Fio/wiki/Fio-Player-(Android)) runs the engine's own `LogicThread`, so plugins load and run through the same manager calls as in the editor: `load_plugins()` and `attach_runtime` / `bind_host(kind="engine")` in `LogicThread.__init__`, `auto_enable_for_map` in `PlayerWorld.__init__`, the lifecycle hooks from `apply_play_mode`, and `on_tick` from `LogicThread._tick`, which the player calls from its app thread at a fixed 1/60 s step. The APK ships the `plugins/` directory, with `plugins/entitybase.py` replaced by an alias of the engine's full `Thing`.
-
-What differs from the editor:
-
-| Area | In the player |
-| --- | --- |
-| Qt | Not installed. `main_window` is `None` wherever a callback receives it; `render.*` events are never emitted; menu actions, Tools actions, property tabs/sections, wizards and inspectors are never invoked. |
-| HUD | `current_hud_message` (so `set_prompt` and `toast`) is drawn as the HUD prompt. Richer plugin UI is reimplemented in `player/plugin_ui/` for the shipped plugins. |
-| Console commands | No console. `player/plugin_ui/arena.py` calls `dispatch_console_command(name, args, logic, None, True)` for Deathmatch's commands from the pause menu. |
-| Pause-menu items | `manager.pause_menu_items()` is read by `player/plugin_ui/arena.py` to find Deathmatch's restart item and call its callback with `(None, logic)`. |
-| Renderers | `register_renderer` returns `False`. |
-| Plugin data files | Images, models and sounds inside the installed `plugins/` directory are served by `player/runtime/plugin_assets.py: PluginAssetPackage` when the world package does not have them. |
-| Level data | `logic.editor_state.get_level_data()` returns a deep copy of the loaded map JSON. |
-
-`player/plugin_host.py: PlayerPluginHost` is a second, lighter host that drives the lifecycle against a camera bridge (`host.kind == "player"`, a no-op I/O manager, the `camera.player_view` event). The player application does not use it; it is exercised by `player/tests/test_plugin_host_security.py` and `plugins/tidy/tests/`.
-
-## `PluginManager` reference
+Most plugins never touch the manager directly, but these are the seams the host
+uses and that tools/tests call:
 
 ```python
 from plugins.manager import get_manager, load_plugins
 ```
 
+```python
+def load_plugins() -> None      # discover + load every plugin sub-package (call once)
+def get_manager() -> PluginManager
+```
+
+Useful `PluginManager` methods (see [`manager.py`](manager.py) for the full set):
+
 | Method | Purpose |
-| --- | --- |
-| `discover_and_load()` | Discover and load every plugin package; idempotent. |
-| `plugins` | Loaded plugins, in load order. |
-| `find_plugin(name)` | By `name` or package directory name, case-insensitive. |
-| `is_enabled(plugin)`, `set_enabled(plugin_or_name, enabled, auto=False)` | Enabled state. |
-| `plugin_for_type(type)`, `entity_class_for_type(type)` | Owner and class of an entity `type`. |
-| `required_plugins_for_types(types)`, `required_plugins_for_map(map_data)` | What a map needs. |
-| `auto_enable_for_types(types)`, `auto_enable_for_map(map_data)`, `disable_auto_enabled()` | Level-driven enabling; each returns the plugins it changed. |
-| `plugin_package_dir(plugin)`, `plugin_package_name(plugin)` | Where the plugin lives. |
-| `menu_entries()`, `menu_actions()`, `tools_actions()`, `pause_menu_items()` | What plugins registered for the UI. |
-| `property_schema_for(type)`, `extra_fields_for(type)`, `property_tabs_for(type)`, `property_sections_for(type)` | Property panel data. |
-| `kv_suggestions(store)`, `inspect_entity(entity, logic=None)` | LogicState presets and inspector documents. |
-| `entity_wizard_for(type)`, `is_singleton_entity(type)` | Placement rules. |
-| `has_console_command(name)`, `console_commands()`, `dispatch_console_command(name, args, logic=None, main_window=None, play_mode=False)` | Console; dispatch returns `(handled, reply)`. |
-| `attach_runtime(logic)`, `bind_host(target, kind="engine")`, `host_for(plugin)` | Session wiring. |
-| `dispatch_play_start(logic)`, `dispatch_play_stop(logic)`, `dispatch_tick(logic, ctx)`, `tick(logic, use_pressed=False, interaction_consumed=False, delta=0.0, keys=None)`, `wants_tick()` | Lifecycle dispatch. `keys` may be a callable returning the held keys; it is called only when a context is built. |
-| `emit(event, **data)`, `has_listeners(event)`, `events`, `services`, `global_store` | Events, services, globals. |
-| `reapply_registrations()` | Replay recorded I/O registrations and entity classes into the process-wide registries; returns the number of I/O registrations replayed. |
-| `register_builtin_game(game)`, `builtin_games()`, `builtin_menu_entries()` | A built-in layer: an object with the plugin hooks that is always on, never listed in the Plugins menu and never version-gated. Nothing in this repository registers one. |
+|--------|---------|
+| `discover_and_load()` | discover and load all plugin packages |
+| `menu_entries()` | `(plugin, label, cls)` placement entries for the editor menus |
+| `find_plugin(name)` / `is_enabled(plugin)` | lookup / state |
+| `set_enabled(plugin_or_name, enabled, auto=False)` | toggle a plugin |
+| `plugin_for_type(type)` / `entity_class_for_type(type)` | map an entity `type` back to its plugin/class |
+| `auto_enable_for_map(map_data)` | enable disabled-by-default plugins a map needs |
+| `disable_auto_enabled()` | revert level-driven auto-enables (e.g. File ▸ New) |
+| `attach_runtime(logic)` | wire every plugin's runtime into a logic thread |
+| `bind_host(target, kind)` | build the `PluginHost` and call each `connect` |
+| `emit(event, **data)` / `has_listeners(event)` | drive the event bus |
+| `dispatch_play_start/stop(logic)`, `dispatch_tick(logic, ctx)` | lifecycle dispatch |
 
-## Tests
+The engine wires `attach_runtime`, the play-start/stop dispatch and the cached
+per-tick dispatch **natively** from `engine.logic_thread.LogicThread`; the editor
+hooks are installed as small guarded monkey-patches in
+[`integration.py`](integration.py). See [`README.md`](README.md#integration-points-in-the-core).
 
-| Path | Covers |
-| --- | --- |
-| `tests/plugins/test_plugin_contract.py` | Discovery and the load gates (no `PLUGIN`, wrong type, newer API, `get_plugin`, `register` raising, `FIO_DISABLED_PLUGINS`), entity ownership and type normalisation, auto-enable and its revert, the event bus (priority, `stop`, a raising handler, unsubscribe), host binding and rebinding, services, `wants_tick`, failure isolation of the lifecycle hooks, runtime attach for disabled plugins, the global store, and that importing the API pulls in neither Qt nor OpenGL. |
-| `tests/plugins/test_api_1_5_extensions.py` | Property sections, key suggestions, entity inspectors, a 1.4 plugin loading unchanged, a plugin that needs a newer API being refused, extensions dropping out while their plugin is disabled. |
-| `tests/plugins/test_registration_replay.py` | `reapply_registrations` after the I/O registry is reset; `extend_io` merging. |
-| `tests/plugins/test_plugin_menu_visibility.py` | The Plugins menu: capitalised names, actions hidden while a plugin is off, a persisted disable, the toggle following an auto-enable, **Add entity (at origin)**, the 2D context menu's grouping. |
-| `tests/plugins/test_editor_patches.py`, `tests/plugins/test_bigworld_singleton.py` | That the editor's plugin entry points are native methods (no monkey patches), and singleton placement. |
-| `tests/plugins/fixtures/` | The fixture plugins (`well_behaved`, `raises_on_register`, `raises_on_tick`, `future_api`, `disabled_by_default`, ...). `tests/plugins/conftest.py: plugin_manager` builds a fresh `PluginManager` whose discovery is pointed at them. |
-| `plugins/<name>/tests/` | Each shipped plugin's own suite. |
+---
 
-To test a plugin of your own, build a fresh `PluginManager()` rather than using the process singleton, load the package, and drive `attach_runtime`, `bind_host`, `dispatch_play_start`, `tick` and `dispatch_play_stop` against a logic object. See [Testing and CI](https://github.com/ViciousSquid/Fio/wiki/Testing-and-CI) for how the suites are run.
+## Play-session save / load (native)
+
+Saving and loading a **play session** is an engine-native capability, not part
+of the plugin API surface — adding it did **not** bump `API_VERSION` (still
+`1.4.0`). It is documented here because it builds directly on the same
+serialization a plugin already relies on, and because a plugin can drive it
+through the [`PluginHost`](#pluginhost--the-open-ended-engine-seam).
+
+The editor already serializes a *level* (`EditorState.get_level_data` — brushes,
+things with their live properties, terrain). [`engine/savegame.py`](../engine/savegame.py)
+builds a *saved game* on top of that: the serialized level **plus** a `runtime`
+block for the state the level format never stores — the player transform and
+stats, the cheat flags (`god` / `buddha` / `notarget`), the collected-key set,
+and the door / mover / monster animation state. Save files are JSON with a
+`.fiosave` extension, written under a `saves/` directory.
+
+Restore is applied as an **overlay** onto a live, already-playing session:
+entities are matched back by the stable UUID every brush and thing carries, so
+the scene is never rebuilt mid-flight (object identities, caches and the spatial
+grid all stay valid). Cached, underscore-prefixed runtime fields (e.g. a mover's
+`_direction_np`) are never persisted — the engine recomputes them on the next
+tick.
+
+**Save modes (`save_version` 2, still no `API_VERSION` bump).** A `save_mode`
+metadata key selects one of three strategies, set by the *Play-session Save
+Mode* editor setting (`[Settings] save_mode`, default `full`):
+
+- **`full`** — the self-contained snapshot above. Needs no base map.
+- **`delta`** — only the entities/brushes that differ from the base map,
+  matched by UUID, plus player/runtime state and a `base_map` identity block.
+  Smallest, but the base map must be present to load; it restores by overlaying
+  just the changed records through the very same UUID overlay.
+- **`both`** — the compact delta *and* a full fallback snapshot in one file.
+
+Loading is automatic — `restore_auto` reads `save_mode` (a legacy v1 file with
+no `save_mode` loads as `full`) and, for delta/both, grades the current map
+against the stored identity (exact → apply; related → apply by UUID skipping
+missing entities; incompatible → a `both` save uses its full fallback, a
+delta-only save reports it can't). Only a delta-only save on a clearly
+incompatible map ever prompts. `save_version` remains independent of the app
+and plugin versions; a save newer than the build understands is rejected by
+`read`.
+
+### The native surface
+
+`engine.logic_session.LogicSession` exposes the play-session save/load methods
+through `logic.session_runtime`. Each returns `(ok: bool, message: str)` and
+requires an active play session:
+
+```python
+# capture the live session → path (save_mode: "full" | "delta" | "both";
+# delta/both also want base_level, the normalized original map to diff against)
+logic.session_runtime.save_session(
+    path, map_name="", save_mode="full", base_level=None
+)
+# auto-detect the save's mode and overlay it onto the running session
+logic.session_runtime.load_session(path, map_name="")
+```
+
+Lower level, in [`engine/savegame.py`](../engine/savegame.py):
+
+```python
+build_snapshot(logic, map_name="", save_mode="full", base_level=None) -> dict
+compute_delta_level(base_level, live_level) -> dict   # changed-only partial level
+normalize_base_level(raw_level) -> dict               # re-serialize an on-disk map
+restore_snapshot(logic, data) -> None                 # apply a full snapshot
+restore_delta(logic, data) -> None                    # overlay a delta onto a fresh base
+classify_base_map(data, current_level, name="") -> str  # exact | related | incompatible
+restore_auto(logic, data, current_map_name="") -> dict  # pick the path automatically
+write(path, snapshot) -> None                # JSON dump (.fiosave), NumPy/glm-safe
+read(path) -> dict                           # read + validate a Fio save
+```
+
+### Console commands
+
+Driven from the editor's debug console (see
+[`editor/console_commands.py`](../editor/console_commands.py)):
+
+| Command | Effect |
+|---------|--------|
+| `save [name]` | Save the current session to `saves/<name>.fiosave` (Play Mode only). |
+| `quicksave` / `qs` | Save to the quicksave slot. |
+| `load [name]` | Load a save. In Play Mode it overlays the running session; from the editor it loads the save's map, enters Play Mode, then applies. |
+| `quickload` / `ql` | Load the quicksave slot. |
+| `saves` | List available save files. |
+
+The pause menu's Save Game and Load Game use the same saves, under the names
+`slot1` to `slot3` (`load slot2` from the console loads the menu's Slot 2).
+
+### Reaching it from a plugin
+
+The `PluginHost` exposes the live logic object, so a plugin can save or load
+without any new API:
+
+```python
+def connect(self, host):
+    self._host = host
+
+def on_tick(self, logic, ctx):
+    if ctx.key_down("f"):
+        ok, msg = self._host.logic.session_runtime.save_session("saves/plugin_quick.fiosave")
+        ctx.toast(msg)
+```
+
+---
+
+## Threading and safety contract
+
+- **`register` is UI-free and host-agnostic.** It runs in the editor, the
+  engine, headless tools and the player. No Qt, no OpenGL, no assumptions about
+  a display.
+- **Everything is fail-safe.** The manager wraps every call into plugin code; a
+  raise is logged (to the debug console) and swallowed, never crashing the host
+  or another plugin. The event bus, `host.wrap`, and the debug overlay path are
+  all individually guarded.
+- **Do per-frame work in `on_tick` / event handlers, and keep it cheap.** The
+  per-tick dispatch is cached and gated so a map whose active plugins don't tick
+  pays almost nothing.
+- **Restore what you mutate.** If you move, hide or disable entities during play,
+  put them back in `on_play_stop` so the edited map is unchanged (see
+  `TidySession.stop` and `BigWorldSession.stop`).
+- **Say what you change.** The engine keeps tables — the renderer's, the
+  physics engine's — and a table hears of a change through the change journal,
+  never by re-reading entities. Move an entity by *assigning* `entity.pos`
+  (never in place); change `hidden` or `disabled` with `set_flag` /
+  `clear_flag`; after changing anything else a table is resolved from, call
+  `engine.change_journal.touch(entity)`.
+- **Never make an OpenGL call off the render thread.** If a change needs GL work,
+  defer it to a render frame. (The terrain needs none: it is GL-free, and a
+  change to it reaches the renderer through what it publishes.)
+- **The player runtime is dependency-free.** No PyGLM, no PyQt in the runtime
+  path — plugin entities fall back to `plugins/entitybase.py` when the editor
+  package is absent, so the same plugin loads in the editor, the desktop player
+  and the Android APK.
+
+---
+
+## See also
+
+- [`plugins/README.md`](README.md) — the plugin-system overview and walkthrough.
+- [`plugins/api.py`](api.py) — the annotated source these docs mirror.
+- [`plugins/host.py`](host.py) — the `PluginHost` / `EventBus` source.
+- [`plugins/tidy/`](tidy/) — a complete worked gameplay plugin.
+- [`docs/examples/deferred_renderer/`](../docs/examples/deferred_renderer/) — a complete
+  worked renderer plugin, and the wiki's
+  [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide).
+- [`plugins/bigworld/README.md`](bigworld/README.md) — a runtime-scalability
+  plugin that uses the event bus, services and host wrapping.
