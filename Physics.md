@@ -1,5 +1,7 @@
 > Applies to Fio Canary 1611 and later (plugin API 2.0).
 
+<img width="192" height="164" alt="image" src="https://github.com/user-attachments/assets/255a1fa5-cb92-4d44-8d2e-0e14ce0bca88" />
+
 # Soma
 
 Soma is Fio's physics engine. *Soma* is Greek for "body", and that is the whole of its job: **Soma simulates bodies** — the [Props](https://github.com/ViciousSquid/Fio/wiki/Prop) whose **Physics** box is ticked. They fall, slide, roll, bounce, stack, knock each other about, stand on slopes and terrain, and are pushed and carried by the player.
