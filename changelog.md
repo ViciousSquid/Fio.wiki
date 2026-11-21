@@ -1,3 +1,117 @@
+# Fio 3.5.1.0
+
+ [A world is a program, and its objects have verbs.](https://github.com/ViciousSquid/Fio/wiki/Algebra-and-Verbs)
+
+Fio 3.5.1.0 is a substantial refinement of the 3.5 architecture. This release concentrates on renderer efficiency, editor responsiveness, simulation reliability, native presentation, asset handling and release hardening.
+
+The underlying philosophy remains unchanged: **the map is the program, the editor is the engine, and the world is executable without a compile or bake stage.**
+
+## RENDERER & GRAPHICS
+
+- **Still-frame rendering optimisation.** Rendering now avoids unnecessary scene-row examination and shadow-caster scans when nothing has changed.
+- **Shadow caster caching.** Reuses caster sets and per-light visibility information while relevant geometry and transforms remain unchanged.
+- **Portal visibility improvements.** Off-screen portals are rejected, near-plane intersections are clipped correctly, and duplicate portal views are avoided.
+- **Projected light cookies.** Adds textured light projections, allowing patterned illumination to be projected into the world.
+- **Lens and water effects.** Expands the rendering pipeline with additional water and lens effects.
+- **Decal improvements.** Extends decal rendering and introduces text-based decal support.
+- **Explosion effects.** Adds a dedicated explosion system and associated rendering infrastructure.
+- **Camera shake.** Introduces a dedicated shake implementation.
+- **2D viewport optimisation.** Uses cached scene data and bounds-based culling rather than repeatedly constructing per-brush geometry objects.
+- **HUD rendering.** Text is laid out once and font resources are reused rather than repeatedly constructed.
+- **Render lifecycle improvements.** Reduces unnecessary work when the world is static and improves presentation-frame handling.
+
+## NATIVE PRESENTATION & PLAY
+
+- **Native Kiosk presentation.** Adds optional presentation in a separate native window, using the existing renderer rather than a separate rendering implementation.
+- **Presentation fallback.** Falls back to the editor's 3D viewport when native presentation is unavailable.
+- **Editor dormancy.** The editor avoids unnecessary work while native presentation is active.
+- **Published-frame rendering.** Presentation frames are drawn when published, rather than continually repainting an unchanged world.
+- **Presentation diagnostics.** Adds timing statistics and console controls for native presentation.
+- **Play-mode stability.** Improves the relationship between editor rendering, simulation ticks and presentation.
+- **HUD corrections.** Restores correctly centred prompts and improves text presentation.
+
+## EDITOR
+
+- **Asset Picker.** Introduces a searchable, filterable asset picker supporting loose files and asset packs.
+- **Model placement.** Placement becomes camera-aware, stops short of walls and aligns models with floors.
+- **Model wireframes.** Adds model wireframe representation to 2D editor views.
+- **OBJ and GLB selection.** Improves model selection and placement workflows.
+- **Multi-selection editing.** Property changes can be applied to compatible selected objects without overwriting unrelated object-specific values.
+- **Property Editor.** Improves panel construction, shared styling, caching and responsiveness.
+- **Lazy property construction.** Expensive property tabs, including Prop physics settings, are constructed when first needed.
+- **Scene Hierarchy.** Selection changes update existing rows rather than unnecessarily rebuilding the hierarchy.
+- **2D views.** Reduces redundant repainting, caches scene information and improves wireframe handling.
+- **Undo/redo.** Introduces a byte-budgeted history with shared terrain-paint data, reducing duplicated checkpoint memory.
+- **Terrain sculpting.** Sculpt strokes update the dense terrain representation incrementally rather than rebuilding the entire representation on every mouse movement.
+- **Package export.** `.fiopak` export runs asynchronously on a worker thread, keeping the editor responsive.
+- **Export consistency.** Exports use a scene snapshot taken when the operation begins.
+- **Editor interaction.** Fixes multi-selection editing, grid behaviour, selection restoration and other interaction edge cases.
+
+## ENGINE & SIMULATION
+
+- **Physics organisation.** Reorganises physics into a dedicated package with separate API, registry, bookkeeping and implementation modules.
+- **Simulation scheduling.** Improves tick scheduling, thread coordination and handling of delayed updates.
+- **Collision visualisation.** Prevents debug rendering from unnecessarily rebuilding simulation state.
+- **Projectile collision.** Projectiles and knockback now sweep their paths rather than relying solely on endpoint checks.
+- **Trigger processing.** Uses ordered, staggered trigger polling to distribute simulation work.
+- **Monster AI.** Improves path-node caching and recovery from stuck movement.
+- **Explosion handling.** Validates and clamps invalid explosion parameters.
+- **Logic and entity I/O.** Improves dispatch locking, thread ownership and event delivery.
+- **Level transitions.** Improves level-changer queries and related simulation operations.
+- **Deathmatch.** Strengthens multiplayer event handling and thread-safe kill processing.
+
+## RELIABILITY & DATA INTEGRITY
+
+- **Fault containment.** Rendering, logic, AI and plugin failures are handled without repeatedly destabilising the application.
+- **Crash diagnostics.** Adds persistent crash logging, rotating crash logs and background-thread exception reporting.
+- **Plugin isolation.** Failed plugin registration cleans up partial UI registrations. Disabled plugins cannot continue injecting UI or executing wrappers.
+- **Logic thread recovery.** Faulted worlds are no longer repeatedly ticked while shutdown is pending.
+- **Save integrity.** Rejects non-finite save data and improves save/load locking.
+- **Terrain integrity.** Improves terrain validation, compressed sculpt persistence and handling of legacy paint data.
+- **GLB validation.** Improves handling of invalid model materials, accessors and scene data.
+- **OBJ processing.** Packs face data and improves export-companion parsing.
+- **File safety.** Improves symlink handling, file permissions and read-only installation support.
+- **Settings.** Improves autosave interval validation, writable save locations and application restart behaviour.
+- **Console.** Bounds the logic-command queue and improves command handling.
+
+## ASSET MANAGEMENT & PACKAGING
+
+- **Asset archives.** Improves archive-backed asset access and indexed reads.
+- **Asset Picker.** Supports discovery and selection across loose assets and asset packs.
+- **Bundled furniture.** Adds a bundled furniture `.fiopak`.
+- **Asset library.** Expands supplied textures, decals, backgrounds, sprites and supporting assets.
+- **Font licensing.** Adds bundled font licence documentation.
+- **Package export.** Improves dependency handling and asynchronous packaging.
+- **Showcase.** Updates the showcase map and its supporting assets.
+
+## PLATFORM SUPPORT & USER INTERFACE
+
+- **Cross-platform fonts.** Improves application-font inheritance and editor font consistency across Windows, macOS and Linux.
+- **macOS font sizing.** Preserves configured font sizes under Cocoa.
+- **UI stylesheet.** Corrects generated stylesheet formatting and avoids redundant global font-change events.
+- **Android overlays.** Improves handling of foreground prompts and stacked runtime overlays.
+- **Windows ARM64.** Expands native platform test coverage.
+- **Linux.** Improves native presentation and Wayland test infrastructure.
+- **Native UI consistency.** Improves sizing, presentation and interaction behaviour across platforms.
+
+## TESTING & QUALITY ASSURANCE
+
+- Expanded regression coverage across renderer, simulation, editor, persistence, plugins and platform-specific behaviour.
+- Native Kiosk presentation tests across Windows, macOS, Linux X11 and Wayland.
+- Additional real-widget tests for editor and threading behaviour.
+- Expanded hostile-input tests for LAN multiplayer.
+- Regression coverage for terrain sculpting, save synchronisation and undo history.
+- Tests for asynchronous package export and scene snapshot consistency.
+- Improved test isolation, including independent settings files.
+- Additional renderer diagnostics and performance instrumentation.
+
+---
+
+**Fio 3.5.1.0 — The same world, the same runtime, less unnecessary work.**
+
+---
+
+
 ##  Fio 3.5.0.1511 
 > _November 2026_
 
