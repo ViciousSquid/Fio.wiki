@@ -1,4 +1,98 @@
-# Fio 3.5.1.0
+# Fio 3.6.0.0
+> _December 2026_
+
+ [A world is a program, and its objects have verbs.](https://github.com/ViciousSquid/Fio/wiki/Algebra-and-Verbs)
+
+Fio 3.6.0.0 introduces a **second renderer**. Alongside Classic, the new **HD_High** renderer brings physically based shading, sky light that comes in through windows and doors, Forward+ lighting, shadows and post-processing. Both draw the same world from the same tables and can be swapped live. This release also carries a deep efficiency pass through both renderers, the logic thread and the editor, a long list of editor and simulation fixes, and harder map validation. The changes from the 3.5.2 updates are included.
+
+The underlying philosophy remains unchanged: **the map is the program, the editor is the engine, and the world is executable without a compile or bake stage.**
+
+## TWO RENDERERS: CLASSIC AND HD_HIGH
+
+- **Classic and HD_High.** Two separate renderers, chosen with `[Renderer] renderer = Classic | HD_High` in settings.ini, in the Settings window or with `r_renderer`. They can be swapped live, with no restart. **Classic remains the default.**
+- **Classic is locked.** Classic does not import HD_High or derive anything from it. Golden frames, shader sources and source digests (`tools/hd_golden.py`) hold it to exactly what it draws. HD_High is its own package, reached only through the renderer registry and contract.
+- **Physically based shading.** HD_High shades brushes, models and heightfield terrain physically, with normal, height, roughness, metalness, ambient occlusion and emission maps.
+- **Material companion maps.** `engine/material_maps.py` derives a normal+height map (`_n`) and a material map (`_m`) from any diffuse texture, deterministically and tileably, with per-texture settings in `<name>.mat.json`. Maps for the stock textures are supplied, and missing maps are generated on a worker thread and cached by content. **Tools > HD Readiness Report** lists where each texture in the open map gets its maps.
+- **Sky and daylight.** Panorama and procedural skies, set in the PlayerStart's **HD Sky** section. Sky light is voxelised and spreads from open cells through windows and doorways, never through walls, so a room with large windows is lit and a closed room stays dark.
+- **Exposure by location.** Exposure moves between indoor and outdoor values depending on how much sky is over the view, with an extended Reinhard tone curve suited to Fio's low-lit maps.
+- **Forward+ lighting.** Lamps are binned into world-space clusters, so each fragment only loops over the lamps that can reach it.
+- **Shadows.** A sun shadow map split into static and moving layers, plus point-light shadows in one depth array. All shadow programs fit OpenGL 3.3's 16-sampler limit, so HD_High links on macOS.
+- **Post-processing.** Screen-space reflections on smooth surfaces, ambient occlusion, bloom, sun shafts, anti-aliasing in the tone-mapping pass, parallax mapping on hand-made height maps, cloud shadows and map fog.
+- **Performance.** Repeated optimisation passes, including an adaptive depth prepass, 16-bit point shadows, a quarter-size bloom chain and cheaper occlusion, reflection and shadow filtering. Measured on the software rasteriser at 1280x720, HD_High's frame went from 263 ms to 148 ms on the showcase map.
+- **Native surface.** Choosing HD_High turns on `[Kiosk] native_surface`, and choosing Classic turns it off.
+
+## RENDERER EFFICIENCY (BOTH RENDERERS)
+
+- **Unchanged frames derive nothing.** The entity half of a frame is now derived by change, as the brush half already was: draw passes, camera rows, model plans, sprite batches, shadow casters, reflection probes and the editor's light selection are reused while their rows stand.
+- **GL state tracking.** `core/gl_state` remembers program, texture, vertex-array, enable, depth, cull, blend and uniform state, so GL is never told what it already holds.
+- **Native GL calls.** Matrix uploads, attribute pointers, indexed draws and buffer uploads bypass PyOpenGL's wrapper layers. On the showcase map in Play, Python calls per frame fell from 7,349 to roughly 4,500 for Classic and from 12,558 to roughly 7,900 for HD_High.
+- **Prepared model plans.** The instanced model pass builds its draw plan once and reuses it until the rows, recipes, models or programs change. Classic on Reel_To_Reel_Test: 10,151 to 1,338 Python calls per frame.
+- **Batched geometry.** HD_High draws angled brushes in the lit, glow and shadow passes as one multi-draw per page, and draws shadow-casting models instanced.
+- **Material and light uploads.** Model materials and the light block are only sent when they change.
+- **Occlusion culling.** The occlusion book is asked once a frame rather than once per cell (2.4 ms to 0.27 ms on the 3,604-brush streaming map).
+- **Renderer contract.** The registry now validates every method signature, attribute type and value, and a declared contract version. The settings the editor reads from a renderer are declared and checked, and `r_clearcolor` now actually sets the background.
+- **Sprites after water.** Sprites are drawn after water in both renderers, so a monster standing over a pool no longer loses its legs to the water behind it.
+
+## WORLD & RENDERING FEATURES
+
+- **Terrain strata walls.** Where the terrain ends, its sides are drawn as a cliff cut through the ground: topsoil in the terrain's own colour, subsoil with roots, folded sedimentary beds with fossils and ore, a metamorphic band and a crystalline basement. Set in Terrain > Appearance > Strata.
+- **Glow I/O.** `GlowOn`, `GlowOff` and `ToggleGlow` are inputs of brushes, doors and movers. A Glow brush switched off leaves the glow pass, gives no light and casts a shadow. Stop restores the authored state.
+- **Showcase map.** Updated showcase map.
+
+## ENGINE & SIMULATION
+
+- **Change journal.** Changes reach only the tables they concern, and a monster turning updates its heading without re-resolving its whole row.
+- **Logic tick.** Doors and movers at rest, emissive-brush checks and dead-sink pruning cost nothing when nothing applies.
+- **At rest, nothing is asked.** Physics and the mover publication return immediately when no body or mover has moved.
+- **Entity table.** Moving many entities is no longer quadratic (2,000 moved rows: 54.6 ms to 1.6 ms), and monster headings no longer rebuild sprite candidates.
+- **Monsters.** Fixed a wall-slide typo that stepped monsters into walls on the per-monster path, and the per-monster and batched AI paths now agree tick for tick.
+- **Model collision.** A model file is read once per Play session, triangles are built in bulk with NumPy, and unmoved models keep their triangles. 40 chairs: Play-start sync 1,737 ms to 43 ms, so an explosion no longer freezes the game.
+- **Player against meshes.** The player's mesh passes only walk triangles near the capsule (6.3 ms to 0.43 ms a tick against a 1,924-triangle model). A mesh contact over a floor box no longer throws the player to the floor's edge and into the void.
+- **Rotate.** Rotations keep turning through cutscenes and death, are saved with the game, and a carried model's facing is restored after Stop.
+- **Light paths.** A looping light path can no longer fire `OnPathNodeReached` 64 times a tick.
+
+## EDITOR
+
+- **Floating panels stay floating.** A floating panel now only docks while **Shift** is held. Its float button, a double click on its title bar, saved layouts and Reset Layout dock it as before.
+- **Toolbar Zoom.** The toolbar's icons swell under the cursor, as the macOS Dock does (Settings > Display > Toolbar Zoom, or the `ToolbarZoom` console command).
+- **macOS system menu bar.** On macOS, Fio's menus go in the system menu bar. Set `[Display] macos_native_menu_bar = False` to keep the in-window bar.
+- **Play from the menu and console.** **Debug > PLAY** starts a Play and becomes STOP while one runs. The console gains `play` and `stop`.
+- **Asset Browser.** FACE now sits beside INSPECT, and both wear the Play button's green. The toolbar no longer has a Rotate button (Shift+R remains).
+- **Texturing lands on the right face.** Fixed three ways a texture edit could land on another face: Return applying the last texture, the mouse wheel changing the Inspector's face or values, and small Face Mode drags not counting as clicks.
+- **Undo and redo.** A property edit of one object is now an undo step. A 2D drag, resize or drawn brush is one step, undone by the first Ctrl+Z. A click selects without editing. Console edits mark the map modified. Gestures and previews end cleanly on undo, redo, Play, a selection change or a level load. Locked objects can no longer be rotated.
+- **Faster undo.** Undo, redo and checkpoints run with the garbage collector paused (BigWorld test map: about 114 ms to 60 ms), and a streamed map's checkpoint and restore copy the world once.
+- **2D views.** Clicks and marquees only test brushes that may be under them (a marquee step: 10.6 ms to 0.35 ms). Things and I/O links are culled and cached, pens are made once per repaint, and the cull index is patched from the editor's journal instead of rebuilt on every edit.
+- **Scene Hierarchy.** Renaming an object updates its row in place instead of rebuilding the tree.
+- **Selection.** The selection's centre is computed with arrays (Select All on 3,604 brushes: 12.1 ms to 2.9 ms per paint).
+- **Big World.** Unloading a cell copies only its changed records, and loading a Big World save no longer builds a base level it never reads.
+
+## RELIABILITY & DATA INTEGRITY
+
+- **Map validation.** Values that crashed the editor or broke Play are refused on load: NaN, infinite or oversized numbers, null light colours, malformed Prop rotation, scale or model path, and brushes covering an unreasonable area. The standalone player now validates packages too.
+- **3D view.** A frame that fails ends its painter cleanly, fixing a delayed crash.
+- **2D paint safety.** Both 2D paint paths end their painter whatever happens.
+- **Asset archives.** A backslash in an archive member name is now caught on Windows as well.
+- **Wide lines.** Line widths above 1.0 are no longer requested in forward-compatible OpenGL contexts (macOS, Mesa), which refuse them.
+- **Android player.** The strata-wall shader is built by the player's own GLES compiler.
+
+## TESTING & QUALITY ASSURANCE
+
+- **Golden frames.** Golden frames and shader sources for Classic, with a source lock that must be re-recorded deliberately.
+- **Bit-identical checks.** `tools/verify_identical.py` compares every pixel and every Debug Tables column between two checkouts for both renderers. `tools/trace_play.py` digests 600 ticks of Play on eight maps, and `tools/frames_dump.py` keeps a renderer's frames for comparison.
+- **Before / after on real hardware.** A new workflow compares a branch with its base on the macOS runner's GPU and on software GL.
+- **CI coverage.** Tests that ran in no job now run, a GL tier without a context fails instead of skipping, Windows test jobs can fail the workflow, and the release build is gated on both the Linux and Windows suites.
+- **Benchmarks.** `tools/bench_hd.py` and `tools/bench_entity_rows.py`, plus registered and benchmarked small-N crossovers.
+- **Cross-platform UI parity.** The editor's layout is compared control by control on Windows, macOS, Linux X11 and Wayland.
+
+---
+
+**Fio 3.6.0.0 — Two renderers, one world.**
+
+---
+
+
+## Fio 3.5.1.0
+> _November 2026_
 
  [A world is a program, and its objects have verbs.](https://github.com/ViciousSquid/Fio/wiki/Algebra-and-Verbs)
 
