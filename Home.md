@@ -1,6 +1,6 @@
 <img src="https://github.com/user-attachments/assets/65cb6de0-45ba-4e96-b9e7-2e9a92aa910f" width="300">
 
-#### Latest release is [3.5.0.1211](https://github.com/ViciousSquid/Fio/releases/tag/3.5.0.1211) for Windows, macOS, Linux and Android | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
+#### Latest release is [3.6.0.0](https://github.com/ViciousSquid/Fio/releases/tag/3.6.0.0) for Windows, macOS, Linux and Android | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
 
 
 ## Start here
