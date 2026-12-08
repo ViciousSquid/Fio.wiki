@@ -1,7 +1,5 @@
 > Applies to Fio 3.6.0.0.
 
-# Debug Tables
-
 <img src="https://github.com/user-attachments/assets/23a671e6-624c-4900-95ae-b5cc8426c701" width="700">
 
 Debug Tables is a read-only instrument window (`tools/debug_tables.py: DebugTablesWindow`) that shows the dense numeric state Fio renders and simulates from: the published [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable) and [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable), the monster AI's `MonsterTable`, the terrain's `TerrainTable`, Soma's physics rows, the gravity volumes, the portal sight table, the render keys and runs derived from them, the change records, per-pass timings and the active renderer's own counters. It reads only the `Renderer` contract (`render_stats`) and published data, so it works unchanged with any renderer. It is also the reporter used by the oracle capture/diff tools described at the end of this page.
