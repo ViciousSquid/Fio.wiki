@@ -1,6 +1,8 @@
-> Applies to Fio 3.5.0.1111.
+> Applies to Fio 3.6.0.0.
 
-A Fio map is one UTF-8 JSON document. It is the serialised form of `editor/editor_state.py: EditorState` and is loaded directly by the editor, by Play and by the standalone player; there is no compiled or baked level format. This page is the schema of **map version 5**, the version this build writes: every top-level key, the brush and entity records, what is checked on load, what loading migrates from older versions, and what is rewritten on save.
+# Map format (.json)
+
+A Fio map is one UTF-8 JSON document, plus an optional `<map name>.paint` file beside it holding its terrain paint. It is the serialised form of `editor/editor_state.py: EditorState` and is loaded directly by the editor, by Play and by the standalone player; there is no compiled or baked level format. This page is the schema of **map version 5**, the version this build writes: every top-level key, the brush and entity records, what is checked on load, what loading migrates from older versions, and what is rewritten on save.
 
 ## Versions
 
@@ -17,9 +19,9 @@ A missing, non-numeric or zero `version` is read as 0 (`EditorState.is_legacy_fa
 
 | Operation | Code | Notes |
 | --- | --- | --- |
-| Save | `MainWindow.save_level` → `engine.fileio.write_json_atomic(path, EditorState.get_level_data(), indent=4)` | The document is serialised first, written to a `.fio-<hex>.tmp` sibling, fsynced and moved over the destination with `os.replace`. A failed save never truncates the previous file. |
-| Autosave | `MainWindow._write_autosave` | Writes `maps/<map name>_autosave.json` (`untitled_autosave.json` for an unsaved level) every `[Editor] autosave_interval` minutes (default 10) while `[Editor] autosave_enabled` is true (default). Also written when a level change during Play replaces a level with unsaved edits. The level's own file and its unsaved flag are left alone. |
-| Load | `MainWindow.load_level_file` → `_load_level` → `EditorState.validate_level_data` → `_apply_level_data` → `EditorState.load_from_data` | The whole document is validated and parsed before the open level is touched. A document that fails leaves the current level, its file path and its unsaved flag unchanged. |
+| Save | `MainWindow.save_level` → `_map_texts` → `_commit_map_texts` | `EditorState.get_level_data()` is split into the map and its paint (`engine.terrain_stamp.split_level`) and serialised as strict JSON (indent 4): a NaN or infinite number refuses the save with a message naming where it is. The previous file is copied to `<map>.bak` (and its paint file to `<map>.paint.bak`) when the new text differs. The paint file is written first, then the map, each through `write_text_atomic` / `write_json_atomic`: written to a temporary sibling, fsynced and moved over the destination with `os.replace`. A failed save never truncates the previous file. |
+| Autosave | `MainWindow._write_autosave` | Writes `maps/<map name>-<key>_autosave.json`, where `<key>` is 8 hex digits of a hash of the map's full path (for an unsaved level, `untitled-<time>-<process id>_autosave.json`), on a `fio-autosave` worker thread, every `[Editor] autosave_interval` minutes (default 10) while `[Editor] autosave_enabled` is true (default). Also written when a level change during Play replaces a level with unsaved edits. The level's own file and its unsaved flag are left alone. |
+| Load | `MainWindow.load_level_file` → `_load_level` → `EditorState.validate_level_data` → `_apply_level_data` → `EditorState.load_from_data` | The paint file beside the map is joined to it first (`terrain_stamp.join_level`); a map that says it has one (`paint_file`) when none is there loads unpainted, with a warning. The whole document is validated and parsed before the open level is touched. A document that fails leaves the current level, its file path and its unsaved flag unchanged. |
 | Validate | `engine/level_validation.py: validate_level(level_data, *, partial=False, where="map")` | Structural checks only; raises `ValueError` naming the field. No Qt or editor imports, so `engine.savegame` and the player use it too. `partial=True` (save-game deltas) requires nothing but checks whatever is present. |
 | Package export | `editor/package_exporter.py: PackageExporter._player_layout` | A version-5 map is written into the package as its version-4 layout. See [.fiopak archive](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive). |
 | Export for older builds | `engine.brush_faces.export_legacy_level(level)` | Returns `(level, lossy)`: a version-3 copy (through version 4 first). `lossy` lists, per brush id, what version 3 cannot express (`'#i.uv_natural'` for a Natural cut face, `'tiling'` for an angled brush with `texture_tiling`). Not used by any save path. |
@@ -31,11 +33,13 @@ Coordinates are world units in a right-handed, Y-up system. The face names used 
 | Key | Type | Written | Read | Meaning |
 | --- | --- | --- | --- | --- |
 | `version` | int | Always, as `5` | Yes | Selects the load-time migrations (see [Versions](#versions) and [What loading migrates](#what-loading-migrates)). |
+| `mass_unit` | string | Always, as `"kg"` | Yes | Masses in the map are kilograms. A map without it stores masses in the old unit and has each multiplied by 20 as it loads (see [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics)). |
 | `brushes` | list of objects | Always | Yes | World geometry. Absent or `null` is treated as empty. |
 | `things` | list of objects | Always | Yes | Entities. Absent or `null` is treated as empty. Entities marked `_cutscene_temporary` (live Cutscene Wizard actors) are never written. |
 | `created` | string | Always | Yes | ISO-8601 timestamp (seconds precision) of the first save. Set once and carried forward. Absent in older maps (kept as `''` until the next save sets it). |
 | `items` | object | Only when a custom item slot differs from its shipped default | Yes | Definitions of the custom item slots, keyed `custom1` / `custom2`. See [Items](https://github.com/ViciousSquid/Fio/wiki/Items). |
-| `terrain_data` | object | Only when the map has terrain | Yes | The terrain's configuration and edits. See [Terrain data](#terrain-data). |
+| `terrain_data` | object | Only when the map has terrain | Yes | The first terrain's configuration and edits. See [Terrain data](#terrain-data). |
+| `additional_terrains` | list of objects | Only when the map has more than one terrain | Yes | The map's other terrains, each a record like `terrain_data`. A build from before several terrains reads only `terrain_data`. |
 | `visgroups` | list of objects | Only when the map has visgroups or an enabled cordon | Yes | Editor visibility groups. See [View Filters and VisGroups](https://github.com/ViciousSquid/Fio/wiki/View-Filters-and-VisGroups). |
 | `cordon` | object | Together with `visgroups` | Yes | The editor cordon box. |
 | `lightmap_scene_hash` | string | Only when a bake has produced a hash | Yes | Restored into `BakeState.scene_hash`. A freshly loaded scene is still marked dirty, so the bake runs at least once before the first Play. |
@@ -51,7 +55,8 @@ Unknown top-level keys are ignored by the editor on load and are not written bac
 
 * it is not a JSON object;
 * `brushes` or `things` is present and is not a list, or an element is not an object;
-* `items` is present and is not an object, has a key that is not `custom1`/`custom2` (the built-in `gun1`/`gun2` cannot be redefined), or a definition is not an object. A definition whose settings are wrong still loads: it is kept as authored and its slot resolves to no item until fixed.
+* `items` is present and is not an object, has a key that is not `custom1`/`custom2` (the built-in `gun1`/`gun2` cannot be redefined), or a definition is not an object. A definition whose settings are wrong still loads: it is kept as authored and its slot resolves to no item until fixed;
+* `terrain_data` or a record of `additional_terrains` fails the terrain checks, or `additional_terrains` is not a list or has more than 63 records (see [Terrain data](#terrain-data)).
 
 ## Brush records
 
@@ -91,11 +96,11 @@ A brush is a plain JSON object. In memory it is the same `dict`, with runtime ca
 | `operation` | string | No | none | `"subtract"` marks a subtractive brush; the editor's CSG tools write `"add"` on the pieces they create. |
 | `io_connections` | list of objects | No | `[]` | Output connections; see [I/O connections](#io-connections). Written only when the brush has at least one. |
 
-The special texture names: `caulk.jpg` (`engine/render_table.py: TEX_SKIP`) is never drawn; `nodraw.jpg` (`TEX_NODRAW`) is drawn in the editor and skipped in Play. A brush whose faces are all `default.png` or `caulk.jpg` is "untextured" and drawn in its `colour` (`engine.brush_faces.is_textured`).
+The special texture names: `caulk.jpg` (`engine/render_table.py: TEX_SKIP`) is never drawn. The tool textures live in `assets/editor_tools.fiopak` and are named `tools/clip.jpg`, `tools/nodraw.jpg`, `tools/trigger.jpg`, `tools/gravity.jpg` and `tools/gui.png` (`engine/tool_textures.py`). A nodraw face is drawn in the editor and skipped in Play. A brush with clip on every face is a clip brush and one with nodraw on every face a nodraw brush: both are plain solid brushes, never drawn in Play. Trigger and gravity volumes take their texture automatically. A `tools/gui` face is a GUI screen (see [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor)). See [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures). A brush whose faces are all `default.png` or `caulk.jpg` is "untextured" and drawn in its `colour` (`engine.brush_faces.is_textured`).
 
 On an angled brush the per-tag objects are not a face's record. Entries for tags that one of its planes carries are removed on load (`engine.brush_faces.drop_tag_copies`) without being consulted. Entries for tags no plane carries are left alone; they come back into use if the brush is reduced to a box.
 
-Validation of a brush record (`_validate_record`): `pos` must be present and `size` must be present unless `geometry.planes` is a non-empty list; both, when present, must be 3-element lists of finite, non-boolean numbers. `textures`, `uv_scale`, `uv_angle`, `uv_shift`, `uv_offset`, `uv_natural` and `geometry`, when present, must be objects. `door_speed`, `door_distance`, `door_lip`, `speed` and `distance`, when present, must be finite numbers. Any key ending in `_pos` must be a 3-vector or `null`; `direction` must be a 3-vector or `null`. `name` and `id` must not be a list or object. `io_connections` must be a list of objects. The contents of `geometry.planes` are not validated structurally: a plane set that does not enclose a solid is "invalid" and the brush falls back to its `pos`/`size` box wherever its shape is needed (`engine.brush_placement.shape_convex`).
+Validation of a brush record (`_validate_record`): `pos` must be present and `size` must be present unless `geometry.planes` is a non-empty list; both, when present, must be 3-element lists of finite, non-boolean numbers no more than 1e7 units out (`WORLD_COORDINATE_LIMIT`). A `size` whose footprint would cover more than 2^18 cells of 512 units (`MAX_FOOTPRINT_CELLS`) is refused. `geometry.planes`, when present, must be a list of at most 256 objects (`MAX_BRUSH_PLANES`), each with a non-zero 3-vector `n` and a finite `d` within the world. Any property holding a number that is not finite (NaN, infinity, or an integer too large for a float), alone or in a list, is refused. `textures`, `uv_scale`, `uv_angle`, `uv_shift`, `uv_offset`, `uv_natural` and `geometry`, when present, must be objects. `door_speed`, `door_distance`, `door_lip`, `speed` and `distance`, when present, must be finite numbers. Any key ending in `_pos` must be a 3-vector or `null`; `direction` must be a 3-vector or `null`. `name` and `id` must not be a list or object. `io_connections` must be a list of objects. Beyond these checks a plane set is not validated: one that does not enclose a solid is "invalid" and the brush falls back to its `pos`/`size` box wherever its shape is needed (`engine.brush_placement.shape_convex`).
 
 ### Angled brushes: `geometry.planes`
 
@@ -172,7 +177,7 @@ These keys are optional. The table gives the value the runtime uses when the key
 | `trigger_type` | string | `'multiple'` | `Once` or `Multiple` (compared case-insensitively). |
 | `trigger_activation` | string | `'touch'` | `touch` or `use`. |
 | `trigger_action` | string | `'target'` | `target`, `hurt` or `teleport`. |
-| `trigger_filters` | list of strings | `['player']` | Which activators the trigger accepts. |
+| `trigger_filters` | list of strings | `['player']` | Which activators the trigger accepts: `player`, `props` (physics props) and `monsters`. Older maps' `prop`, `prop_physics` and `physics` are read as `props`. |
 | `trigger_poll_interval` | number (s) | `1.0` | |
 | `trigger_save` | string | `'none'` | Checkpoint save performed when the trigger fires. |
 | `use_label`, `use_radius` | string, number | `''`, `96.0` | Prompt and reach for `use` triggers. |
@@ -189,6 +194,43 @@ These keys are optional. The table gives the value the runtime uses when the key
 | `door_distance`, `door_speed`, `door_lip` | numbers | `distance` (128.0), `speed` (64.0), `0.0` | |
 | `door_auto_open`, `door_locked`, `door_needs_key`, `door_key_name` | bool, bool, bool, string | `false`, `false`, `false`, `''` | `engine/logic_interaction.py`. |
 | `target` | string | none | Legacy pre-I/O target name. Still honoured; new maps use `io_connections`. |
+| `clip_filters` | list of strings | all three | A clip brush's **Blocks**: which of `player`, `props` and `monsters` it is solid to (`engine/brush_kinds.py`). Ignored on any other brush. |
+| `is_physics` | bool | `false` | The brush is a physics body (`engine/physics/brush_body.py`). |
+| `physics_density`, `physics_collision`, `physics_solid`, `physics_gravity`, `physics_friction`, `physics_bounciness`, `physics_linear_damping`, `physics_angular_damping`, `physics_rolls`, `physics_topples` | | `1.0`, `'mesh'`, `true`, `true`, `0.55`, `0.0`, `0.08`, `0.12`, `false`, `false` | A physics brush's settings. See [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics). |
+| `is_gravity_volume` | bool | `false` | The brush is a gravity volume (`engine/gravity_volumes.py`). |
+| `gravity_direction`, `gravity_strength`, `gravity_enabled`, `gravity_blend_time`, `gravity_reorient`, `gravity_affects_player`, `gravity_affects_monsters`, `gravity_affects_physics` | | `'down'`, `1.0`, `true`, `0.5`, `true`, `true`, `true`, `true` | A gravity volume's settings. See [Gravity Volumes](https://github.com/ViciousSquid/Fio/wiki/Gravity-Volumes). |
+| `plain_face_textures` | object | none | `{face key: texture}`: what each face showed before the brush became a trigger or gravity volume, put back when it is neither again. |
+| `gui_faces` | object | none | `{face key: layout}`: the GUI on each `tools/gui` face. See [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor). |
+| `patch` | object | none | Makes the brush a curve. See [Curves: `patch`](#curves-patch). |
+
+A brush's kinds exclude each other (`engine/brush_kinds.py`): for example a gravity volume is never a trigger, mover, door, physics brush, water or fog, and a clip or nodraw brush has no behaviour, shader or colour. A map saved with a combination that means nothing is mended on load, with a console message.
+
+### Curves: `patch`
+
+A curve (a quadratic Bezier patch) is a brush with a `patch` block; the block is the curve's authored data (`engine/patch_geometry.py`). Its `geometry.planes` are derived: the box of its control points, every plane carrying the curve's one material.
+
+```json
+"patch": {
+    "width": 9, "height": 3,
+    "points": [[x, y, z], ...],
+    "subdivisions": [8, 8],
+    "solid": true,
+    "inverted": false,
+    "preset": "cylinder"
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `width`, `height` | Control points per row and rows: odd, 3 to 31 |
+| `points` | `width * height` points, row-major, in the brush's own frame (relative to `pos`) |
+| `subdivisions` | Per 3 x 3 section, horizontal and vertical: 1 to 32, default 8 |
+| `solid` | Collision on or off |
+| `inverted` | The other side is the visible one |
+| `cap_texture` | The texture is mapped flat across the surface (Cap Texture) |
+| `preset` | What made it; informational |
+
+A malformed block (wrong sizes, a point count that does not match, non-finite numbers) is dropped on load and the brush stays the convex brush its planes describe. See [Curves](https://github.com/ViciousSquid/Fio/wiki/Curves).
 
 ### Keys never written to a map
 
@@ -242,12 +284,15 @@ The in-memory `_io_connections` list of `OutputConnection` objects is written as
 | --- | --- | --- | --- |
 | `playerstart` | `PlayerStart` | `logic_relay` | `LogicRelay` |
 | `light` | `Light` | `logic_gate` | `LogicGate` |
-| `speaker` | `Speaker` | `logic_timer` | `LogicTimer` |
-| `monster` | `Monster` | `logic_command` | `LogicCommand` |
-| `prop` | `Prop` (`engine/prop_entity.py`) | `logic_camera` | `LogicCamera` |
-| `effect` | `Effect` (`engine/effect_entity.py`) | `logic_spawner` | `LogicSpawner` |
-| `levelchanger` | `LevelChanger` | `logic_state` | `LogicState` |
-| `path_node` | `PathNode` | `portal` | `Portal` |
+| `light_volume` | `LightVolume` | `logic_timer` | `LogicTimer` |
+| `speaker` | `Speaker` | `logic_command` | `LogicCommand` |
+| `monster` | `Monster` | `logic_camera` | `LogicCamera` |
+| `prop` | `Prop` (`engine/prop_entity.py`) | `logic_spawner` | `LogicSpawner` |
+| `prop_physics` | the simulated Prop (`engine/prop_entity.py`) | `logic_state` | `LogicState` |
+| `effect` | `Effect` (`engine/effect_entity.py`) | `portal` | `Portal` |
+| `levelchanger` | `LevelChanger` | `decal` | `Decal` |
+| `path_node` | `PathNode` | `shake` | `Shake` |
+| `reflectionprobe` | `ReflectionProbe` | | |
 
 The token `trigger` also resolves, to `editor.things.Trigger` (one property, `action`, default `on_enter`); that class is not in `editor.things.ENTITY_TYPES`, so the editor offers no way to place one. Trigger volumes are brushes with `is_trigger`.
 
@@ -266,7 +311,7 @@ A token that resolves to no class is not dropped. The record is kept as an `Unre
 
 The remaining properties are defined by the entity class; see the page for each entity type and [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable). On save, a property value that is not a string, number, boolean, list, object or `null` is written as `str(value)`. The in-memory `_io_connections` property is never written inside `properties`.
 
-Validation of an entity record: `pos`, when present, must be a 3-vector; `properties`, when present, must be an object; any property ending in `_pos` must be a 3-vector or `null`; `name` and `id` must not be a list or object; `colour`/`color`, when present, must be a list of at least three finite numbers. For `playerstart`, `primary` must be a boolean and `creation_index` a whole number; for `levelchanger`, `destination_spawn` must be a string.
+Validation of an entity record: `pos`, when present, must be a 3-vector no more than 1e7 units out; `properties`, when present, must be an object; any property ending in `_pos` must be a 3-vector or `null`; `name` and `id` must not be a list or object; `colour`/`color`, when present, must be a list of at least three finite numbers; a property holding a number that is not finite is refused. For `prop`, `prop_physics` and `model`, `rotation` and `collision_size` must be 3-vectors within the world, `collision_size` must not cover more than 2^18 cells, `scale` must be a number or a 3-vector and `model_path` a string. For `playerstart`, `primary` must be a boolean and `creation_index` a whole number; for `levelchanger`, `destination_spawn` must be a string.
 
 ### PlayerStart invariants
 
@@ -327,18 +372,25 @@ Written from `EditorState._logic_graph_positions`, which the graph window update
 
 ## Terrain data
 
-`terrain_data` is the dictionary produced by `engine/terrain.py: Terrain.to_dict` and consumed by `Terrain.from_dict`; the editor keeps it in `EditorState.terrain_data` and writes it only when it is non-empty. The meaning of each setting is on the [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain) page; the keys are:
+`terrain_data` is the first terrain and `additional_terrains` the others, each a dictionary produced by `engine/terrain.py: Terrain.to_dict` and consumed by `Terrain.from_dict` (`engine/terrain_set.py: level_terrains`, `set_level_terrains`). A map has at most 64 terrains. The meaning of each setting is on the [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain) page; the keys are:
 
 | Keys | Written |
 | --- | --- |
 | `enabled`, `solid`, `seed`, `biome` (name), `chunk_size`, `mesh_scale`, `base_resolution`, `offset_x`, `offset_y`, `offset_z`, `min_chunk_x`, `max_chunk_x`, `min_chunk_z`, `max_chunk_z`, `use_textures`, `flat_mode` | Always |
 | `grass_enabled`, `grass_density`, `grass_height`, `grass_color`, `grass_color_custom`, `grass_tip_color` (list or `null`), `grass_height_range` (list or `null`) | Always |
-| `appearance` (object), `custom_biome` (object) | Always |
-| `sculpt_offsets` (list of `[gx, gz, offset]`), `sculpt_grid_resolution` | When the terrain has been sculpted |
+| `appearance` (object), `custom_biome` (object), `id` (string) | Always |
+| `name` | When the terrain has a name |
+| `lock` | When the terrain is locked |
+| `blend_width` | When not the default (2 chunks) |
+| `height_rect`, `height_gain`, `height_bias` | When the terrain has been resized |
+| `sculpt_tiles` (compressed tiles), `sculpt_grid_resolution` | When the terrain has been sculpted. Maps saved before tiles hold `sculpt_offsets` (list of `[gx, gz, offset]`), which is still read |
 | `csg_subtractions` (list of lists) | When terrain cuts exist |
-| `texture_paint`, `texture_paint_resolution` | When the terrain has been painted |
-| `paint_stamps` (list of objects), `texture_paint_base` | When paint stamps exist |
+| `paint_file` | `true` on `terrain_data` when the map has a paint file holding terrain paint |
 | `heightmap_blob` (base64 of a NumPy `.npy` array), `heightmap_strength`, `heightmap_blend` | When a heightmap is loaded |
+
+The paint (`texture_paint`, `texture_paint_resolution`, `paint_stamps`, `texture_paint_base`) is not written to the map: it goes to `<map name>.paint` beside it (format `terrain_paint`), the other terrains' paint keyed by terrain id. A map saved before paint moved out still carries those keys and they are read.
+
+`validate_level` refuses a terrain record whose `seed` is not a whole number from 0 to 2^32 − 2001, whose number fields are not finite numbers, whose `biome`, `heightmap_blob` or `heightmap_blend` is not a string, whose `appearance` or `custom_biome` is not an object, whose list fields (`sculpt_offsets`, `sculpt_tiles`, `csg_subtractions`, `texture_paint`, `texture_paint_base`, `paint_stamps`, `texture_stamps`) are not lists, whose custom biome's numbers are not finite, whose `sculpt_offsets` are not triples of finite numbers, or whose cuts are not six numbers within the world. In `additional_terrains` each `id`, when present, must be a string.
 
 ## Plugin data
 
@@ -372,6 +424,11 @@ For a Big World map opened with editor streaming, the same steps are applied to 
 | PlayerStarts without `primary` / `creation_index` | Settled as described above. |
 | Item pickups (`prop` with `collect_type: "item"`) | Re-synchronised with the map's item definitions (`EditorState.sync_item_props`). |
 | `created` absent | Left empty until the next save. |
+| No `mass_unit: "kg"` | Every stored `mass` is multiplied by 20 (`engine.prop_entity.migrate_legacy_mass`). The Fio Player and Big World's streamed records do the same. |
+| Tool textures named at the top of the textures folder (`nodraw.jpg`, `textures/clip.jpg`, `/assets/textures/nodraw.jpg`, any case) | Renamed to their `tools/` names; a gravity volume's faces take `tools/gravity.jpg` (`engine.tool_textures.migrate_brush`). The version stays 5. |
+| A `prop` record that is carryable, collectible, explosive or physics-enabled | Loaded as a `prop_physics`; `tools/migrate_prop_physics.py` rewrites the file itself. Every `prop_physics` collides as its Simplified shape, whatever the record saved. |
+| Brush kinds that exclude each other, or a malformed curve `patch` | Mended (`engine.brush_kinds.sanitise`, `engine.patch_geometry.sanitise`), with a console message. |
+| A paint file beside the map | Its paint is laid over the map's terrains before anything else (`engine.terrain_stamp.join_level`). |
 
 Loading also clears the selection and the undo/redo stacks, advances the entity name counters past every name in the map, and calls `PluginManager.auto_enable_for_map`.
 
