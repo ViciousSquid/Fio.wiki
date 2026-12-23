@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Decals
 
@@ -6,19 +6,13 @@ A **Decal** is an image painted onto whatever surfaces its box meets: a wall, th
 
 | | |
 | :--- | :--- |
-| Class | `editor/things.py: Decal` |
 | `type` in the map | `decal` |
 | Place it | The **Decal tool**: the Asset Browser's **DECAL** button (Textures tab) |
 | Images | `assets/textures/decals` (`.png`, `.jpg`, `.jpeg`) |
-| Runtime table | `engine/decal_table.py: DecalTable` (placed decals are rows beside blood) |
-| Text | `engine/decal_text.py` |
-| Mover parenting | `engine/logic_parenting.py` |
-| Input handlers | `editor/io_handlers.py` (`decal_*`) |
-| 2D handles | `editor/decal_handles.py` |
 
 ## The Decal tool
 
-The Decal tool works in the 3D view, the way terrain stamps do (`editor/decal_tool.py`).
+The Decal tool works in the 3D view, the way terrain stamps do.
 
 | Action | Effect |
 | :--- | :--- |
@@ -48,7 +42,7 @@ What a decal is follows from its image, not from a setting:
 
 * **Image decal**: any image. It tints the surface rather than covering it (mid grey leaves the surface alone), so the surface keeps its own light and shadow.
 * **Wet decal**: an image with `wet` or `puddle` in its file name (any case). The image is a mask of where the surface is wet: darkened and reflecting the scene, faded out with distance. Scale one up over a whole floor with a solid mask (such as `wet_full.png`) to make all of it wet. The `reflections 0` console command turns the reflections off, with the other screen-space reflections. The Asset Browser marks wet decal images with a green accent.
-* **Text decal**: any decal with `text`. The words are drawn over the image, centred; with no image (`texture` empty) the words are painted alone. Each different text (image, words, font, colour, size, offset and the box's proportions) becomes a layer of its own, drawn once when it first appears, never per frame. The text is drawn with Pillow, so a sign reads the same in the desktop renderer and the Android player.
+* **Text decal**: any decal with `text`. The words are drawn over the image, centred; with no image (`texture` empty) the words are painted alone. Each different text (image, words, font, colour, size, offset and the box's proportions) becomes a layer of its own, drawn once when it first appears, never per frame. *In 4.0* the words come out the same, letter for letter, as in 3.6.
 
 Fonts are listed by name: Fio UI (the default), Fio UI Bold, Rushford Clean, O.K. Retro, Hornet Display and LCD AT&T Phone Time/Date, plus any other `.ttf` or `.otf` put in `assets/fonts`, under its own name. Words are Black or White; white lettering doubles the surface's brightness (white on a mid-tone wall, a lighter tone on a dark one).
 
@@ -94,7 +88,7 @@ Inputs change the properties; the decal table redraws the row next tick. When Pl
 
 ## Riding a mover
 
-With **Attach to Mover** ticked, a decal's place and frame are fixed in its mover's own space at Play start, and each tick it is placed and turned with the mover (a sign on a lift's wall, a mark on a turning door). This happens in the logic tick before the cutscene update. `maps/Elevator_Test.json` puts glowing floor-number decals on the lift car's button panel this way, and changes the floor indicators above each door with `SetText`. See [Doors and Movers](https://github.com/ViciousSquid/Fio/wiki/Doors-and-Movers).
+With **Attach to Mover** ticked, a decal's place and frame are fixed in its mover's own space at Play start, and each tick it is placed and turned with the mover (a sign on a lift's wall, a mark on a turning door). `maps/Elevator_Test.json` puts glowing floor-number decals on the lift car's button panel this way, and changes the floor indicators above each door with `SetText`. See [Doors and Movers](https://github.com/ViciousSquid/Fio/wiki/Doors-and-Movers).
 
 ## In the map file
 
@@ -113,6 +107,8 @@ From `maps/Elevator_Test.json`:
   "io_connections": []
 }
 ```
+
+Code: `decal_tool_ui.rs`, `placed_decals.rs` and `passes/placed_decals.rs` in `fio-rs/crates/fio-app/src`; `decal_text.rs` in `fio-sim/src`.
 
 ## See also
 

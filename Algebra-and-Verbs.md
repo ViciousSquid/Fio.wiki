@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Algebra and Verbs
 

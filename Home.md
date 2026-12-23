@@ -3,6 +3,8 @@
 #### Latest release is [3.6.0.0](https://github.com/ViciousSquid/Fio/releases/tag/3.6.0.0) for Windows, macOS, Linux and Android | [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog)
 
 
+**These pages describe Fio 4.0**, the version now being rewritten in Rust. It opens the same maps as 3.6. Deathmatch, plugins of your own and the Android player are *not in 4.0 yet*. Pages about 3.6's Python code say so at the top. What is new: see the [changelog](https://github.com/ViciousSquid/Fio/wiki/changelog).
+
 ## Start here
 
 - [Fio Algebra and Verbs](https://github.com/ViciousSquid/Fio/wiki/Algebra-and-Verbs) - A world is a program, and its objects have verbs
@@ -10,8 +12,8 @@
 - [Basic concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) — boxes, angled brushes, faces, brush entities
 - [Entities (Things)](https://github.com/ViciousSquid/Fio/wiki/Entities-(Things)) — the index of every entity type
 - [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) — making things happen
-- [Building and Running from Source](https://github.com/ViciousSquid/Fio/wiki/Building-and-Running-from-Source) — interpreter, dependencies, settings, release builds
-- [Testing and CI](https://github.com/ViciousSquid/Fio/wiki/Testing-and-CI) — the test tiers, the helpers, every workflow
+- [Building and Running from Source](https://github.com/ViciousSquid/Fio/wiki/Building-and-Running-from-Source) — building 4.0 with Rust, and 3.6 with Python
+- [Testing and CI](https://github.com/ViciousSquid/Fio/wiki/Testing-and-CI) — testing 4.0, and 3.6's test tiers and workflows
 
 ## Editor
 
@@ -31,8 +33,8 @@
 - [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster) · [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) · [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner)
 - [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) · [Items](https://github.com/ViciousSquid/Fio/wiki/Items) · [Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup) (legacy)
 - [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) · [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera)
-- [Doors and Movers](https://github.com/ViciousSquid/Fio/wiki/Doors-and-Movers) · [Gravity Volumes](https://github.com/ViciousSquid/Fio/wiki/Gravity-Volumes) · [Water](https://github.com/ViciousSquid/Fio/wiki/Water)
-- [Decals](https://github.com/ViciousSquid/Fio/wiki/Decals) · [Effects, Explosions and Shaker](https://github.com/ViciousSquid/Fio/wiki/Effects-Explosions-and-Shaker) · [Light Volumes and Cookies](https://github.com/ViciousSquid/Fio/wiki/Light-Volumes-and-Cookies) · [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe)
+- [Doors and Movers](https://github.com/ViciousSquid/Fio/wiki/Doors-and-Movers) · [Gravity Volumes](https://github.com/ViciousSquid/Fio/wiki/Gravity-Volumes) · [Water](https://github.com/ViciousSquid/Fio/wiki/Water) · [Fog](https://github.com/ViciousSquid/Fio/wiki/Fog)
+- [Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors) · [Decals](https://github.com/ViciousSquid/Fio/wiki/Decals) · [Effects, Explosions and Shaker](https://github.com/ViciousSquid/Fio/wiki/Effects-Explosions-and-Shaker) · [Light Volumes and Cookies](https://github.com/ViciousSquid/Fio/wiki/Light-Volumes-and-Cookies) · [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe)
 - [Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) · [LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState) · [LogicTimer](https://github.com/ViciousSquid/Fio/wiki/LogicTimer) · [LogicCommand](https://github.com/ViciousSquid/Fio/wiki/LogicCommand)
 
 ## Engine
@@ -45,8 +47,8 @@
 
 ## Renderer
 
-- [HD_High Renderer](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) · [HD Sky and Daylight](https://github.com/ViciousSquid/Fio/wiki/HD-Sky-and-Daylight) · [Material Maps](https://github.com/ViciousSquid/Fio/wiki/Material-Maps)
-- [Native Kiosk Presentation](https://github.com/ViciousSquid/Fio/wiki/Native-Kiosk-Presentation)
+- [Advanced Renderer (HD_High)](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) · [HD Sky and Daylight](https://github.com/ViciousSquid/Fio/wiki/HD-Sky-and-Daylight) · [Material Maps](https://github.com/ViciousSquid/Fio/wiki/Material-Maps)
+- [Kiosk Mode and Native Presentation](https://github.com/ViciousSquid/Fio/wiki/Native-Kiosk-Presentation)
 - [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview) · [Renderer Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide)
 - [RenderTable](https://github.com/ViciousSquid/Fio/wiki/RenderTable) · [EntityTable](https://github.com/ViciousSquid/Fio/wiki/EntityTable)
 - [Cell Occlusion Culling](https://github.com/ViciousSquid/Fio/wiki/Cell-Occlusion-Culling)
@@ -60,6 +62,6 @@
 
 ## Plugins and the player
 
-- [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API) — API 3.0.0
+- [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API) — 3.6's API; *not in 4.0 yet*
 - [Deathmatch Plugin](https://github.com/ViciousSquid/Fio/wiki/Deathmatch-Plugin) · [BigWorld Plugin](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin) · [Tidy Plugin](https://github.com/ViciousSquid/Fio/wiki/Tidy-Plugin)
 - [Fio Player (Android)](https://github.com/ViciousSquid/Fio/wiki/Fio-Player-(Android))

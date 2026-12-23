@@ -1,8 +1,8 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Items
 
-An **item** is something the player holds or collects. Fio has five stable item slots whose ids never change; maps refer to them (`collect_item` on a collectable [prop_physics](https://github.com/ViciousSquid/Fio/wiki/Prop)) and the loadout carries them. Maps, saved games and network messages name an item by id, never by slot number: the slot is only its number key and the order weapons cycle in. Module: `engine/items.py` (no GL, no Qt); editor: `editor/item_editor.py`.
+An **item** is something the player holds or collects. Fio has five stable item slots whose ids never change; maps refer to them (`collect_item` on a collectable [prop_physics](https://github.com/ViciousSquid/Fio/wiki/Prop)) and the loadout carries them. Maps, saved games and network messages name an item by id, never by slot number: the slot is only its number key and the order weapons cycle in. Edit the two custom ones with **Tools > Custom Items…**.
 
 | Slot (key) | Id | Default definition |
 | --- | --- | --- |
@@ -14,12 +14,9 @@ An **item** is something the player holds or collects. Fio has five stable item 
 
 `gun1`, `gun2` and `gun3` are built in. `custom1` and `custom2` can be redefined per map (name, world and HUD sprites, and whether each is a weapon or a pickup); their definitions are saved in the map's top-level `items`.
 
-## Two forms
+## What an item is made of
 
-- **Authoring**: plain dicts (`DEFAULT_DEFINITIONS`), held by `ItemDefinitions` on the editor state and saved with the map.
-- **Runtime**: frozen `Item` objects compiled once by `compile_definition` and looked up through `ItemRegistry` (`combat_runtime.items.resolve(id)`). Nothing reads the authoring dicts during play. A definition that does not validate does not compile: its id resolves to `None`, the error is kept on the registry, and it never stands in for another item.
-
-## Schema
+A definition that is not valid is left out, and never stands in for another item.
 
 `Item`: `id`, `name`, `kind` (`weapon` or `pickup`), `world_sprite`, `hud_sprite`, `hud_align` (`right`, `center`, `left`), `hud_height` (on a 600-pixel-tall view, default 200), and one of:
 
@@ -59,17 +56,17 @@ A rocket's blast hurts whoever is in it, the one who fired it included.
 
 ## Giving items
 
-A collectable `prop_physics` with `collect_type: "item"` and `collect_item: "<id>"` gives the item ([Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup)). `combat_runtime.weapons` is the set of weapons the player has; number keys 1-5 select by slot. All pellets of one hitscan shot trace the same instant of the world and their hits are applied afterwards.
+A collectable `prop_physics` with `collect_type: "item"` and `collect_item: "<id>"` gives the item ([Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup)). Number keys 1-5 select by slot. All pellets of one hitscan shot trace the same instant of the world and their hits are applied afterwards.
 
 ## How pickups look
 
-**Settings → Appearance → Pickups** chooses how the built-in weapons' pickups (`gun1`, `gun2`, `gun3`) are drawn (`engine/pickup_look.py`; `settings.ini` `[Appearance] pickup_style`, `pickup_rotates`):
+**Settings → Appearance → Pickups** chooses how the built-in weapons' pickups (`gun1`, `gun2`, `gun3`) are drawn (`settings.ini` `[Appearance] pickup_style`, `pickup_rotates`):
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Style **Neon** / **Flat** | Neon | Neon: square tiles, a dark plate with a glowing outline of the weapon and a coloured border, spinning like a thick plate. Flat: the round badges (`assets/sprites/gun1.png` …), spinning as coins |
-| **Rotates** | on | Turns the spin on or off. Flat with Rotates off is the plain sprite |
+| Style **Coins** / **Neon** | Coins (*in 4.0*; Neon in 3.6) | Coins (`flat` in the file): the round badges (`assets/sprites/gun1.png` …), spinning as coins. Neon (`neon`): square tiles, a dark plate with a glowing outline of the weapon and a coloured border, spinning like a thick plate. A settings file that already says one keeps it |
+| **Rotates** | on | Turns the spin on or off. Coins with Rotates off is the plain sprite |
 
 Every collectable also has **Lit by world** (`collect_lit`, on unless a map says otherwise): its sprite is shaded by the lights around it rather than drawn full bright, so a pickup in a dark corner is dark.
 
-Tests: `tests/e2e/test_custom_items.py`.
+Code: `items.rs` and `pickups.rs` in `fio-rs/crates/fio-sim/src`, `custom_items.rs` in `fio-app/src`.

@@ -1,4 +1,22 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+The idea is the same: one world, edited and run, with no export or bake. The threads are not. Nothing is shared behind locks; each piece of state has one owner at a time and is handed over.
+
+| Thread | What it does |
+|---|---|
+| UI | Input, the editor's panels, the 2D views |
+| World owner | Editor commands, and the Play tick at 60 Hz, monsters and physics included |
+| Renderer | Records and shows frames |
+| Audio | Sound output |
+| Worker pools | Loading maps, textures and models, building terrain, and large batches of work |
+
+The editor changes the world only by commands applied between ticks, and undo is one of them. The same inputs give the same world however many cores the machine has.
+
+Code: `runner.rs` and `session.rs` in `fio-rs/crates/fio-sim/src`, `render_thread.rs` in `fio-app/src`. `fio-rs/ARCHITECTURE.md` and `fio-rs/THREADING.md` say more.
+
+---
 
 # Fio Runtime Architecture
 

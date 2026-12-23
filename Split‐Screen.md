@@ -1,4 +1,31 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+**F9**, or `ss` in the console, brings a second player into Play or takes them out. The two are equals: each has half the view, with their own health, weapons, ammunition, keys and HUD, and sees the other.
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Walk | `Up`, `Down` | Left stick; press it to run |
+| Turn, look | `Left`, `Right` | Right stick |
+| Fire | Right `Shift` | Right trigger |
+| Use, pick up, drop | `Enter` | X |
+| Next, previous weapon | `Page Down`, `Page Up` | Right and left bumper |
+| Jump | Right `Ctrl` | A |
+| Crouch | `End` | B |
+
+These are the second player's; the first keeps the usual keys. A gamepad can be plugged in at any time and takes over from the keyboard.
+
+- **Pickups** belong to whoever touches them. A key opens doors only for the player who has it.
+- **Monsters** go for the nearest player they can see, and turn on the other when that one dies.
+- **Triggers** act on whoever set them off.
+- **Explosions** hurt both. Players' shots do not hurt each other.
+- **Dying** ends the game for one half only, until both are dead.
+- **Sounds** are heard from the player nearest to them.
+- **Saved games** keep both players.
+- **Turn Sensitivity** in Settings is in degrees a second. Unset, or 30 and below, counts as 150.
+
+---
 
 # Split-Screen
 
@@ -11,8 +38,7 @@ Split-screen puts a second local player in the running game. In Play, press **F9
 ## Limits
 
 - Collectables are shared.
-- Monsters target player 1 only.
-- With **Show glasses** on (**File > Settings… > Play Modes**), each player sees the other's glasses. Player 2 always wears the default glasses; player 1 wears the style chosen in **Settings > Appearance**.
+- Each player sees the other as the character chosen for them in **Settings > Appearance**.
 - Damage indicators are drawn for player 1 only, over the whole view.
 
 _Thanks to StarlitWolf for suggesting this feature._

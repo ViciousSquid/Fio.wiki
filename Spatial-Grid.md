@@ -1,4 +1,12 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+The grid is the same: columns of 512 units, one source of truth for where the world is, and the same answers. `sg` in the console shows it in Play. What it works out about a brush is kept until the brush changes, also from the editor into Play and back, so starting Play is faster.
+
+Code: `grid.rs` in `fio-rs/crates/fio-physics/src`, `spatial.rs` in `fio-world/src`.
+
+---
 
 # Spatial Grid
 

@@ -1,4 +1,12 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+The brush table exists, with the same column names, published after a tick. The 3D view keeps its triangles in one pool on the graphics card, and a change rewrites only the brushes it touched.
+
+Code: `brush_table.rs` and `publish.rs` in `fio-rs/crates/fio-sim/src`, `scene.rs` in `fio-app/src`. [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) shows it.
+
+---
 
 # RenderTable
 

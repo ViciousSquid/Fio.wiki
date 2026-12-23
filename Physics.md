@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Soma
 
@@ -6,20 +6,16 @@
 
 Soma is Fio's physics engine. *Soma* is Greek for "body", and that is the whole of its job: **Soma simulates bodies** — the `prop_physics` entities of a world, and brushes made `prop_physics`. They fall, slide, tip over, roll, bounce, stack, knock each other about, rest on slopes and terrain, and are pushed, carried and thrown by the player.
 
-Soma is a **rigid-body** engine: every body has an orientation and a spin as well as a position, so a box knocked onto its edge stands on its edge and a barrel on its side rolls on a true circle. It is core engine code, like the spatial grid: a play session creates a `Soma` over its `SpatialGrid` and drives it directly.
+Soma is a **rigid-body** engine: every body has an orientation and a spin as well as a position, so a box knocked onto its edge stands on its edge and a barrel on its side rolls on a true circle. *In 4.0* it is written in Rust and gives the same results as 3.6's.
 
 | | |
 | :--- | :--- |
 | What is a body | A `prop_physics`, or a brush made `prop_physics`. A plain [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) is scenery and never moves by physics |
-| Where it lives | `engine/physics/`: `soma.py` (Soma and `PhysicsBody`), `rigid.py` (the dynamics), `rules.py` (the game's physics rules), `brush_body.py` (physics brushes), `setting.py` (the Off/Soma setting). The full design notes are `engine/physics/README.md` |
-| The world it stands in | `engine/spatial_grid.py: SpatialGrid`, the single source of truth for where the world is. Soma asks it live and keeps no copy. See [Spatial Grid](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) |
-| The rules | `engine/physics/rules.py`: gravity, the masses (kilograms), `push_speed`, `impact_damage`, `restitution`, the events |
-| Switch it off | **Settings → Play Modes → Physics: Off** (or `phys_mode off`). Off, Soma is not imported, no bodies are built, and a `prop_physics` is scenery |
+| Where it lives | `fio-rs/crates/fio-physics/src`: `soma.rs` and `soma/`, `rigid/` (the dynamics), `rules.rs` (the game's physics rules), `brush_body.rs` (physics brushes) |
+| The world it stands in | `grid.rs`, the single source of truth for where the world is. Soma asks it live and keeps no copy. See [Spatial Grid](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) |
+| Switch it off | **Settings → Play Modes → Physics: Off** (or `phys_mode off`). It counts from the next Play. Off, no bodies are built, and a `prop_physics` is scenery |
 | Console | `phys_mode`, `phys_gravity`, `phys_timescale`, `phys_friction`, `phys_damping`, `phys_sleep`, `phys_info`, `phys_reset` |
-| Plugins | [Plugin API 3.0](https://github.com/ViciousSquid/Fio/wiki/Plugin-API): `api.physics`, `api.impulse`, `api.explode`, `api.body`, the `physics.*` events |
-| Demo | `tools/physics_tower_trial.py` (`maps/physics_test.json`) |
-| Benchmark | `tools/bench_physics.py` |
-| Tests | `tests/physics/` |
+| Demo map | `maps/physics_test.json` |
 
 ## Prop and prop_physics
 
@@ -40,7 +36,7 @@ To turn Props into `prop_physics` (or back), select them, right-click in a 2D vi
 | `angular_damping` | float | `0.12` | Share of spin lost per second |
 | `bounciness` | float 0–1 | `0.0` | Share of impact speed kept, faded by mass: all of it at 20 kg or less, none at 200 kg |
 | `no_collision` | bool | `false` | On, the body passes through walls and the player |
-| `collision_shape` | `simple` | `simple` | Always **Simplified**: a few convex pieces fitted to the model (its collision file's, else generated). Every `prop_physics` is held to it, whether new, converted or loaded, whatever the map, a preset or a plugin asks for (`engine/prop_entity.py: physics_collision_shape`). The Physics tab shows the **Collision Shape** row disabled at Simplified; **Show** and **Edit** still work. A brush made `prop_physics` and an explosion's shards keep their own shapes |
+| `collision_shape` | `simple` | `simple` | Always **Simplified**: a few convex pieces fitted to the model (its collision file's, else generated). Every `prop_physics` is held to it, whether new, converted or loaded, whatever the map or a preset asks for. The Physics tab shows the **Collision Shape** row disabled at Simplified; **Show** and **Edit** still work. A brush made `prop_physics` and an explosion's shards keep their own shapes |
 | `rolls` | bool | `false` | The body is a **sphere**: it rolls like a ball |
 | `topples` | bool | barrels: `true` | The body is an upright **cylinder**: knocked hard enough it falls over, lies on its side and rolls across its length. Picking it up stands it up again |
 | `carry_enabled` | bool | `true` | The player can pick it up |
@@ -48,13 +44,13 @@ To turn Props into `prop_physics` (or back), select them, right-click in a 2D vi
 
 The **Ball** preset is a `prop_physics` that rolls and bounces (`rolls`, `bounciness` 0.5). The **Oil Barrel** topples, and burns and explodes when it is made explosive (see [Barrels](#barrels)).
 
-Old maps that saved simulated Props as `prop` records are migrated with `tools/migrate_prop_physics.py` (`--check` in CI). A `prop` record that has not been migrated still loads as a `prop_physics`.
+A `prop` record of an old map that asks for physics loads as a `prop_physics`.
 
 ### Mass is kilograms
 
 Mass is kilograms everywhere: maps, saves, the editor and Soma hold the same number. The world is about 81.5 units to the metre (800 units/s² against 9.81 m/s²), so the standard body, a 64-unit cube about 0.8 m across, is a 20 kg crate.
 
-| Constant (`rules.py`) | Value | Meaning |
+| Constant (`rules.rs`) | Value | Meaning |
 | :--- | ---: | :--- |
 | `STANDARD_MASS` | 20 kg | A `prop_physics`' default, and the mass at which the engine's speeds are given: a blast's force, a shot's jolt and a throw are the speed they give a 20 kg body |
 | `PLAYER_MASS` | 85 kg | What the player weighs |
@@ -78,14 +74,11 @@ Right-click a brush in a 2D view and choose **Convert To > Prop Physics** (or ti
 | `physics_friction`, `physics_bounciness` | `0.55`, `0.0` | |
 | `physics_linear_damping`, `physics_angular_damping` | `0.08`, `0.12` | |
 | `physics_rolls`, `physics_topples` | `false` | |
+| `carry_enabled` | `true` | *New in 4.0.* **Carryable**: the player can pick the brush up, if it weighs under 200 kg. The reach, holding distance, offset and drop settings are a `prop_physics`' own ([Prop](https://github.com/ViciousSquid/Fio/wiki/Prop)) |
 
 In play the brush is a Soma body like any `prop_physics`: it falls, stacks, topples, is thrown by blasts and crushes. Soma hands its pose to the brush as a runtime transform, so rendering, shadows and collision follow the body. Nothing is written to its position: when play stops, the brush is back where it was built.
 
-`tools/physics_tower_trial.py` builds the demonstration map `maps/physics_test.json`: eight crate brushes stacked beside an oil barrel, which is set alight, burns, explodes and knocks the bottom out of the tower. Run under Xvfb it takes screenshots:
-
-```bash
-xvfb-run -a python tools/physics_tower_trial.py out/
-```
+`maps/physics_test.json` shows it: eight crate brushes stacked beside an oil barrel, which burns, explodes and knocks the bottom out of the tower.
 
 ## What a body does
 
@@ -116,7 +109,7 @@ The player keeps Quake 2 movement; bodies are more things for it to collide with
 
 ## Monsters and bodies
 
-Monsters and bodies meet by momentum, as the player and bodies do (`engine/monster_physics.py`, run right after each Soma step).
+Monsters and bodies meet by momentum, as the player and bodies do.
 
 | | |
 | :--- | :--- |
@@ -138,64 +131,17 @@ The oil barrel is the Doom 3-style moveable: it topples and rolls, and an explos
 | `impact_damage` | `true` | A hard knock damages it: a barrel dropped from high enough, or hurled into a wall by a blast, goes off |
 | `heat_haze` | `true` | Its explosion bends the air where it goes off (the flame of a burning barrel shimmers as any fire does) |
 
-Explosions, damage, line of sight and chain reactions belong to Fio's explosion system (`engine/explosions.py`). Older maps' `leaves_husk: true` reads as `wreck: launched`, `false` as `pieces`.
+Explosions, damage, line of sight and chain reactions belong to Fio's explosion system. Older maps' `leaves_husk: true` reads as `wreck: launched`, `false` as `pieces`.
 
 ## Held bodies and Big World
 
-A body that is `hidden` or `disabled`, or whose simulation tier is DISTANT or DORMANT, is **held**: kept exactly where it is with the velocity it had, and carried on from there when the flag clears or the tier comes back. Soma hears of these changes through the engine's change journal and nowhere else, so a plugin changes them with `set_flag` / `clear_flag`, not by writing to `entity.properties`.
+A body that is `hidden` or `disabled`, or whose simulation tier is DISTANT or DORMANT, is **held**: kept exactly where it is with the velocity it had, and carried on from there when the flag clears or the tier comes back.
 
-A DISTANT body is solid and immovable to bodies that run into it; a hidden or disabled one is out of play, so bodies pass through it. With [Big World](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin), parking a cell holds its bodies, and a body that rolls across a cell boundary is re-filed in that cell (`physics.crossed_cell`). Parked brushes stay solid, so a body never falls through a parked floor.
+A DISTANT body is solid and immovable to bodies that run into it; a hidden or disabled one is out of play, so bodies pass through it. With [Big World](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin), parking a cell holds its bodies, and a body that rolls across a cell boundary is re-filed in that cell. Parked brushes stay solid, so a body never falls through a parked floor.
 
 ## Timing
 
 Soma steps at a fixed **30 Hz**, called from the 60 Hz logic tick, with at most two catch-up steps per call: a stall slows bodies down rather than spiralling. The result is identical however unevenly the frames arrive. Between steps the renderer draws each moving body blended between its last two poses (position linearly, orientation along the shortest arc), so motion is smooth at any frame rate without changing the simulation.
-
-## Measuring
-
-`python tools/bench_physics.py`: a floor with 1,500 pillars and N bodies sliding among them, never allowed to sleep. Median step in microseconds on the development container. The machine moves the numbers; compare the ratios.
-
-| Scenario | Bodies | Step (µs) |
-| :--- | ---: | ---: |
-| awake | 1 | 291 |
-| awake | 16 | 785 |
-| awake | 64 | 1,020 |
-| awake | 256 | 1,936 |
-| awake | 1,024 | 6,177 |
-| awake | 4,096 | 37,766 |
-| asleep | 4,096 | 14 |
-| asleep, with the player | 4,096 | 21 |
-| one awake among | 4,096 | 453 |
-| pile | 100 | 2,609 |
-
-In the physics tower trial, with the barrel left as a husk, the first second after the blast costs 2.7 ms a step (median) and the tower standing costs 0.007 ms.
-
-## For plugins
-
-A plugin talks to Soma through [plugin API 3.0](https://github.com/ViciousSquid/Fio/wiki/Plugin-API):
-
-```python
-def connect(self, host):
-    host.on("physics.contact", self.on_contact)       # recorded only while subscribed
-
-def on_contact(self, event):
-    if event.data["speed"] > 400.0:
-        self.api.explode(event.data["entity"].pos, 300.0, 600.0)
-```
-
-| | |
-| :--- | :--- |
-| `api.physics` | This session's `Soma`. World controls (`gravity`, `time_scale`, `friction_scale`, `damping_scale`, `sleep_enabled`), `wake`, `set_kinematic`, `sync_entity_position`, `on_rest`, `topple`, `stand`. `api.soma` is the same object |
-| `api.impulse(entity, vector)`, `api.explode(centre, radius, strength)` | Push one body, or every body near a point |
-| `api.bodies_near(point, radius)`, `api.bodies_in_box(lo, hi)`, `api.raycast_bodies(origin, direction, reach)` | Find bodies |
-| `api.body(entity)` | One body, live: `velocity`, `angular_velocity`, `position`, `orientation`, `shape`, `mass`, `friction`, `awake`, `grounded`, `resting_on`, `toppled`, `kinematic` |
-| `api.spatial_grid` | The world the physics asks: brushes, movers and doors where they are now, water |
-| Events | `physics.rest`, `physics.landed`, `physics.contact`, `physics.toppled`, `physics.crossed_cell` |
-
-A `prop_physics` created with `api.spawn` during play gets a body.
-
-**With physics switched off** (or outside Play) nothing a plugin asks fails: `api.physics` is a stand-in that does nothing (a query finds no bodies, a push pushes nothing, a control is accepted and forgotten), and the helpers above answer `False`, `[]` or `None`. `if api.physics:` and `api.physics_enabled` say whether Soma is running. Fetch `api.physics` when you use it rather than keeping it: each play session has its own.
-
-Soma is not swappable: there is no `register_physics`, `select_physics` or `phys_engine`. The Physics setting is Off or Soma (`[Settings] physics_mode`; an older `physics` on/off key is still read).
 
 ## Limitations
 
@@ -204,6 +150,6 @@ Soma is not swappable: there is no `register_physics`, `select_physics` or `phys
 | **Three shapes** | A body moves as a box, a cylinder or a sphere, sized from its model's bounds. Its Simplified pieces are the collision the world builds for it; a body of another shape still moves as its box |
 | **No joints** | Contacts are the only constraints: no ragdolls, hinges or ropes |
 | **No continuous collision** | Substeps bound how far a body moves at once instead |
-| **Crowded piles** | All contacts are solved together in a fixed number of passes. A tall stack holds and sleeps, but a pile pressed hard from the side takes a few steps to settle, and 160 boxes all awake cost about 15 ms a step |
+| **Crowded piles** | All contacts are solved together in a fixed number of passes. A tall stack holds and sleeps, but a pile pressed hard from the side takes a few steps to settle |
 
 Doom 3's `idMoveable`, `idPhysics_RigidBody` and `idBarrel` were used to understand the behaviour; no code was taken from them. Soma is written for Fio and is MIT licensed with the rest of it.

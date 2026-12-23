@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Docking, Layouts and Menus
 
@@ -10,46 +10,49 @@ The panels are the **Scene Hierarchy**, the **3D View**, the **2D Views**, **Pro
 
 ### Floating and docking
 
-Drag a panel by its title bar to float it. A floating panel stays where you put it, even when you move it across the window.
+Drag a panel by its title bar, or double-click it, to float it. A floating panel stays where you put it, even when you move it across the window.
 
-- To dock a panel, hold **Shift** while dragging it. Qt shows where it would dock, and it docks there when you let go.
+- To dock a panel, hold **Shift** while dragging it. It docks where you let go; panels in one place become tabs.
 - To put a floating panel back where it was docked, double-click its title bar.
-- The first time you float a panel, a toast reminds you: "Floating — hold Shift while dragging to dock it; double-click its title bar to put it back".
-
-A floating panel is kept on a screen: if it would end up off every screen, it is moved back onto one.
+- The first time you float a panel, a message reminds you: "Floating - hold Shift while dragging to dock it; double-click its title bar to put it back".
 
 The Scene Hierarchy can also collapse to a narrow strip; see [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy).
 
 ### Toolbars
 
-The tool toolbar can be docked at the top, the bottom or the right of the window, or float. On the right it turns vertical. It cannot be docked on the left.
+The tool toolbar can be docked at the top, the bottom or the right of the window, or float. On the right it turns vertical. It cannot be docked on the left. Drag it by its grip, or right-click the toolbar and choose **Position > Top** or **Right**.
 
-**Toolbar Zoom** makes the toolbar's icons swell under the cursor. Turn it on in **File > Settings… > Display** or with the `toolbarzoom` console command (`[Display] ToolbarZoom`). The Play button keeps its size, and its label grows instead.
+The same right-click menu lists every button with a tick. Untick one to take it off the toolbar; **Show All** brings them all back. The others slide to make room for a button or to close its gap. The menu stays open while you choose, and the choice is remembered.
+
+**Large Toolbar Buttons** in **File > Settings… > Display** makes its buttons bigger. Every button is always on screen: the window cannot be made too small for them, large buttons shrink towards the default size when there is less room, and on a screen too short for a vertical toolbar it lies along the top instead. The Toolbar Zoom of 3.6 is not in 4.0.
+
+### The 2D views
+
+**File > Settings… > Editor > Layout** (*new in 4.0*) chooses between **Radiant-inspired**, one 2D Views panel with Top, Side and Front tabs, and **Hammer-inspired**, where Top, Side and Front are panels of their own.
+
+### Tool windows
+
+*New in 4.0:* a tool window opens beside the 3D view, or over as little of it as its size lets it: the Surface Inspector, Decal tool, Visgroups & Cordon, Debug Tables, Profiler, Terrain Editor, Procedural Map Generator, Logic Graph and Cutscenes. The GUI Editor and windows that ask a question open in the middle.
 
 ## Layouts
 
-The layout is the size and place of the window, every panel and toolbar, and the Scene Hierarchy's width and collapsed state.
+The layout is the place and size of every panel and of the toolbar, and the Scene Hierarchy's width and collapsed state.
 
 | Action | Where | Key | What it does |
 |---|---|---|---|
-| **Save Layout** | **View** menu | `Ctrl+Shift+S` | Saves the current layout to `settings.ini`. The status bar says "Layout saved." |
-| **Restore Layout** | **View** menu | see below | Puts back the saved layout without restarting. With nothing saved, a toast says "No saved layout found. Save a layout first." |
-| **Reset Layout** | **View** menu | see below | Asks first, then removes the saved layout and puts back Fio's default arrangement. |
+| **Save Layout** | **View** menu | `Ctrl+Shift+S` | Saves the current layout to `settings.ini`. The Debug Console says "Layout saved." |
+| **Restore Layout** | **View** menu | none | Puts back the saved layout without restarting. With nothing saved, the Debug Console says "No saved layout found. Save a layout first." |
+| **Reset Layout** | **View** menu | `Ctrl+Shift+R` | Asks first, then removes the saved layout and puts back Fio's default arrangement. |
 
-The layout is also saved every time Fio closes and when kiosk mode starts, so the editor opens as you left it.
-
-The keys come from `[Controls] save_layout`, `restore_layout` and `reset_layout` in `settings.ini`. Save Layout's key is set when the editor starts. Restore Layout's and Reset Layout's keys (`Ctrl+Shift+L` and `Ctrl+Shift+R` when the file has none) are only applied after you press **OK** in the [Settings Window](https://github.com/ViciousSquid/Fio/wiki/Settings-Window). Until then those two have no key.
-
-### When a saved layout is not used
-
-- If the saved panel arrangement cannot be restored, Fio uses the default and says so in a toast.
-- When a new version of Fio changes the default arrangement, a saved arrangement from before is dropped once, with the toast "Dock layout reset to the new default". The window's size and place are kept.
+The layout is also saved when Fio closes, so the editor opens as you left it. It is kept in `[Layout]` in `settings.ini`, apart from the layout of Fio 3.6, so the two do not disturb each other. The keys are fixed.
 
 ## Menu bar
 
-The menus are, in order: **File**, **Edit**, **Select**, **View**, **Filter**, **Curve**, **Tools**, **Debug**, **Plugins** and **Help**.
+On macOS the menus are in the menu bar at the top of the screen, and **About**, **Settings…** and **Quit** are in the **Fio** menu there. On Windows and Linux they are in the window.
 
-On macOS the menus are in the system menu bar at the top of the screen. To keep them in the editor window instead, set `[Display] macos_native_menu_bar = False` in `settings.ini` and restart Fio.
+The menus are, in order: **File**, **Edit**, **Select**, **View**, **Filter**, **Curve**, **Tools**, **Debug** and **Help**. (3.6 has a **Plugins** menu too.)
+
+An entry is dimmed while there is nothing for it to act on.
 
 ### File
 
@@ -95,15 +98,17 @@ On macOS the menus are in the system menu bar at the top of the screen. To keep 
 | Entry | What it does |
 |---|---|
 | **Scene Hierarchy**, **3D View**, **2D Views**, **Properties/Console** | Show or hide each panel. `P` toggles Properties/Console. |
-| **HD preview** | Draws the editor's 3D view as HD_High draws Play. Ticked by default; enabled only with the [HD_High](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) renderer. |
+| **Display** | How brushes, models and terrain are drawn: Wireframe, Solid Lit, Textured or Overlay. |
+| **Camera** | Play's [camera](https://github.com/ViciousSquid/Fio/wiki/Camera): First Person, Third Person or Overhead. |
+| **HD preview** | Draws the editor's 3D view with the Advanced renderer, as Play always is. Enabled only with [Advanced](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer). |
 | **Asset Browser** | Shows or hides the [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser). |
 | **Thumbnail Size** | Medium, Small or Smallest thumbnails in the Asset Browser. |
 | **Surface Inspector** | `T`. |
 | **Visgroups / Cordon** | Shows or hides the [Visgroups & Cordon window](https://github.com/ViciousSquid/Fio/wiki/View-Filters-and-VisGroups). |
-| **Connection Links** | `F1`. I/O links in the editor views. |
-| **Show whole world** | For streamed Big World maps; see [View Filters and VisGroups](https://github.com/ViciousSquid/Fio/wiki/View-Filters-and-VisGroups). |
+| **Connection Links** | `F12`; I/O links in the editor views |
+| **Show whole world** | Always on: the 4.0 editor holds the whole of a [Big World](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin) map. |
 | **Save Layout**, **Restore Layout**, **Reset Layout** | See [Layouts](#layouts). |
-| **Opaque Triggers** | Draws trigger brushes solid in the 3D view. |
+| **Opaque Triggers** | Draws trigger and gravity volumes filled in the 3D view, not just their edges. |
 
 ### Filter
 
@@ -115,14 +120,14 @@ One entry per kind of object, ticked while it is shown, then **Show All**. See [
 |---|---|
 | **Curves Panel...**, the curve shapes, **Simple Patch Mesh...** | |
 | **Insert** and **Delete** submenus (rows and columns) | `Ctrl+Shift+Num++`, `Ctrl+Num++`, `Ctrl+Shift+Num+-`, `Ctrl+Num+-` |
-| **Invert** | `Ctrl+I` |
+| **Invert** | `Ctrl+I` (Invert when only curves are selected) |
 | **Matrix > Transpose** | `Ctrl+Shift+M` |
 | **Redisperse > Rows** (also Columns and intermediates) | `Ctrl+E` |
 | **Space Columns/Rows Evenly** | |
 | **Cap Selection** | `Shift+C` |
 | **Cap Texture (flat)** | `Ctrl+Shift+N` |
 | **Match Corner Texture** | `Shift+6` |
-| **Thicken...** | `Ctrl+T` |
+| **Thicken...** | `Ctrl+T` (Thicken when only curves are selected) |
 | **Bend Mode** | `B` |
 
 See [Curves](https://github.com/ViciousSquid/Fio/wiki/Curves).
@@ -131,45 +136,40 @@ See [Curves](https://github.com/ViciousSquid/Fio/wiki/Curves).
 
 | Entry | Key |
 |---|---|
+| **GUI Editor** | the interactive screens; see [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor) |
 | **Autocaulk** | see [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) |
 | **Cutscenes...** | `Ctrl+Shift+C` |
-| **Custom Items…** | |
+| **Custom Items…** | the two custom slots; see [Items](https://github.com/ViciousSquid/Fio/wiki/Items) |
 | **Logic Graph Editor…** | `Ctrl+L`; see [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) |
 | **Logic Wizard…** | `Ctrl+Shift+W` |
-| **HD Readiness Report...** | |
-| **Terrain Generator…** | |
+| **HD Readiness Report...** | lists each texture the map uses and where its material maps come from; see [Material Maps](https://github.com/ViciousSquid/Fio/wiki/Material-Maps) |
+| **Terrain Generator…** | the Terrain Editor; see [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain) |
 | **Procedural Map Generator…** | see [Procedural level generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator) |
 | **Decal Tool** | checkable; see [Decals](https://github.com/ViciousSquid/Fio/wiki/Decals) |
-| **Export Game Package...** | `Ctrl+Shift+E` |
-| **Play Game Package...** | |
 
 ### Debug
 
 | Entry | Key |
 |---|---|
-| **PLAY** (reads **STOP** while playing) | |
+| **PLAY** (reads **STOP** while playing) | `F5` |
 | **Sysmon (F3)** | `F3`; ticked while [SysMon](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon)) shows |
-| **Position (Ctrl+P)** | `Ctrl+P`; the live camera-position window |
-| **Project Overview…** | |
-| **Validate All Connections…** | |
+| **Position (Ctrl+P)** | the live camera-position window; the console's `pos` opens it too |
+| **Project Overview…** | what the map contains, and when it was made and saved |
+| **Validate All Connections…** | checks every connection for a missing target, input or output |
 | **Debug Tables** | see [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) |
-
-### Plugins
-
-One submenu per loaded plugin: the plugin's own actions (shown only while it is on), then **Enabled** to turn it on or off. With no plugins it says "No plugins loaded". See [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API).
+| **Profiler** | *new in 4.0*: every thread's work on one timeline |
 
 ### Help
 
-- **Keys...** opens the **Keyboard Shortcuts** window: every keyboard shortcut in two columns, **Shortcut** and **Action**, grouped by category, including your own `[KeyBindings]`. Type in **Find** to filter by key or description. It reads the shortcuts afresh each time it opens.
+- **Keys...** lists every keyboard shortcut that works, and your own `[KeyBindings]`.
 - **About**.
 
 ## Source
 
-| Concern | Code |
+| Concern | Code (in `fio-rs/crates/fio-app/src`) |
 |---|---|
-| Menus and toolbars | `editor/ui.py` |
-| Floating and docking | `editor/dock_floating.py` (`FloatingDockGuard`) |
-| Layouts | `editor/main_window.py` (`save_layout`, `restore_layout`, `reset_layout`, `load_layout`) |
-| Toolbar Zoom | `editor/toolbar_zoom.py` |
-| macOS menu bar | `editor/desktop_style.py`, `main.py` |
-| Help > Keys | `editor/shortcuts.py`, `editor/shortcuts_window.py` |
+| Menus | `menus.rs` |
+| Toolbar | `toolbar.rs` |
+| Panels, floating, docking, layouts | `docks.rs`, `dock_ui.rs` |
+| Tool windows beside the 3D view | `window_place.rs` |
+| Keys | `menus.rs` (`OTHER_KEYS`), `ui.rs` (`shortcuts`) |

@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Surface Inspector and Texturing
 
@@ -6,27 +6,37 @@ Every face of a brush has its own texture and its own mapping: shift, scale and 
 
 ## Texturing faces with Face Mode
 
-The **FACE** button in the Asset Browser turns Face Mode on and off.
+The **FACE** button in the Asset Browser, or `F`, turns Face Mode on and off.
 
 1. Select a texture in the Asset Browser.
-2. Press **FACE**. The cursor becomes a crosshair, the selection is cleared, and a toast says Face Mode is on.
+2. Press **FACE**.
 3. Click a face in the 3D view. It gets the selected texture, and the Surface Inspector opens on it.
 
 In Face Mode:
 
 - A click puts the texture on the face. A small mouse movement during the click (up to 12 pixels) still counts as a click.
-- A drag moves the face's plane. With **Ctrl** held, the drag shears it instead.
+- To move a face's plane, use **Select > Face Mode (geometry)** (`Shift+F`) and drag it.
+- The face you are editing is orange in the 3D view, and the one under the cursor faintly white.
 - **Esc** leaves Face Mode.
 
-This texturing Face Mode is not **Select > Face Mode (geometry)** (`Shift+F`), which selects faces to edit the brush's shape.
+This texturing Face Mode is not **Select > Face Mode (geometry)**, which is for editing the brush's shape.
 
 ### Clip and nodraw faces
 
 Applying a texture checks the brush. If every face is now the clip or nodraw tool texture, the brush becomes a plain solid clip or nodraw brush, and loses any behaviour, shader, colour, tint or subtraction it had. A toast says so, and it is part of the same undo step. See [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures).
 
+## Texture Lock
+
+The padlock in the Asset Browser's Textures tab. It is on to begin with, and Fio remembers it.
+
+- **On:** a brush's textures go with it. They move with the brush, and stretch as it is resized.
+- **Off:** the textures keep their place in the world while you move or resize a brush. Making a wall longer shows more bricks, not wider ones.
+
+Turning a brush always turns its textures with it. Curves and tool textures are not affected.
+
 ## Opening the Surface Inspector
 
-Press `T` or `Shift+S`, or use **Select > Surface Inspector…** or **View > Surface Inspector**. The same keys close it. It cannot be opened in Play.
+Press `T` or `Shift+S`, or its button on the toolbar (the paintbrush), or use **Select > Surface Inspector…** or **View > Surface Inspector**. The same keys close it. It cannot be opened in Play.
 
 When it opens, it edits the first of these that exists:
 
@@ -36,7 +46,7 @@ When it opens, it edits the first of these that exists:
 
 With none of these, it opens empty.
 
-The inspector is a small window of its own that stays above the editor. Closing it also leaves Face Mode and lets go of the face.
+The inspector is a small window of its own; *in 4.0* it opens beside the 3D view. Closing it also leaves Face Mode and lets go of the face.
 
 ## The controls
 
@@ -46,6 +56,8 @@ The inspector is a small window of its own that stays above the editor. Closing 
 |---|---|
 | **Texture** | The texture on the face. |
 | **Apply** | Puts the texture selected in the Asset Browser on the target faces. |
+| **Copy** / **Paste** | *New in 4.0.* Copies a face's texture and mapping, and puts them on the target faces. |
+| **Pick** | Turns Face Mode on, to choose a face by clicking it. |
 | **Face** | The face being edited. Pick another face of the same brush here; cut faces of an angled brush are listed as `cut face N`. The face's size is shown beside it as `W x H`. |
 | **Apply to** | **This face** (the default) or **Whole brush**: every face of every selected brush. Every control below follows this choice. |
 
@@ -72,13 +84,11 @@ The Step field beside each value sets how far its arrows move it.
 | **Axial** | Goes back to a plain world-axis projection at natural size, dropping any rotation the face picked up when its brush was turned. |
 | **Match Grid** | Snaps every value to its Step. |
 | **Flip H** / **Flip V** | Mirrors the texture horizontally or vertically. |
-| **Edit GUI...** | Shown only on a `tools/gui` face. Lays out the interactive screen on that face; see [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor). |
+| **Edit GUI...** | Lays out the interactive screen on a `tools/gui` face; see [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor). *In 4.0* this button is on the [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor)'s General tab. |
 
 ### Behaviour worth knowing
 
 - A run of quick edits is one undo step. It ends after 600 ms without another edit.
-- Combo boxes and number fields ignore the mouse wheel until you click them, so scrolling the panel does not change values.
-- **Return** does nothing: no button is the default.
 - **Esc** backs out of Face Mode but never closes the panel.
 
 ## Keys
@@ -103,9 +113,8 @@ The inspector edits the same record the renderer draws, so the two cannot disagr
 
 ## Source
 
-| Concern | Code |
+| Concern | Code (in `fio-rs/crates`) |
 |---|---|
-| The panel | `editor/surface_inspector.py` |
-| A face's texture record | `editor/face_texture.py` |
-| Page Up/Down, `Shift+5`, clip settling | `editor/main_window.py` (`rotate_textures`, `fit_textures`, `settle_clip_brushes`) |
-| The FACE button | `editor/asset_browser.py` |
+| The panel, and its keys | `fio-app/src/surface_inspector_ui.rs` |
+| A face's texture record | `fio-editor/src/face_texture.rs` |
+| The FACE button | `fio-app/src/asset_browser_ui.rs` |

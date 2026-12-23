@@ -1,4 +1,12 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+The rule is the same, but nobody can forget to follow it: every change goes through the `World`, which records it. Whoever copies the world (the renderer, physics) holds a cursor and reads what changed since it last looked. Rows that did not change cost nothing. A reader that falls too far behind is told to read everything again.
+
+Code: `journal.rs` and `store.rs` in `fio-rs/crates/fio-world/src`.
+
+---
 
 # Change Journal
 

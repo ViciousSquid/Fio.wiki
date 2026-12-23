@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/49fd7ffe-a11a-4edd-bc8e-d58bb1aa591d" />
 
@@ -8,11 +8,8 @@
 
 | | |
 | :--- | :--- |
-| Class | `editor/things.py: LogicTimer` |
 | `type` in the map | `logic_timer` |
-| Countdown runtime | `engine/logic_timing.py: LogicTiming` (`arm_timer`, `init_logic_timers`, `update_logic_timers`) |
-| Input handlers | `editor/io_handlers.py` (`timer_enable`, `timer_disable`, `timer_toggle`, `timer_fire`, `timer_set_time`, `timer_reset`) |
-| Thread | Logic thread, once per 60 Hz tick, after `IOManager.update` |
+| Runs | once per 60 Hz tick, after delayed I/O events |
 | Editor icon | `assets/sprites/logic_timer.png` |
 | Place it | 2D view right-click → Logic Entities → **LogicTimer** |
 
@@ -31,13 +28,15 @@
 | Input | Parameter | Effect |
 | :--- | :--- | :--- |
 | `Enable` | — | `timer_enabled = true` and the countdown restarts from the full `interval` |
-| `Start` | — | Same handler as `Enable` |
+| `Start` | — | The same as `Enable` |
 | `Disable` | — | `timer_enabled = false`. The remaining time is kept but not used: the next `Enable` restarts from the full interval |
-| `Stop` | — | Same handler as `Disable` |
+| `Stop` | — | The same as `Disable` |
 | `Toggle` | — | `Disable` if `timer_enabled`, otherwise `Enable` |
 | `FireTimer` | — | Fires `OnTimer` immediately. Works whether or not the timer is enabled, does not touch the countdown, and never fires `OnFinished` |
 | `SetTime` | float, seconds | Sets `interval` (minimum `0.01`; `nan`, `inf` and non-numbers are ignored). A countdown already in progress keeps the interval it was armed with until it is re-armed by `Enable`, `Start` or `ResetTimer` |
 | `ResetTimer` | — | Restarts the countdown from the full (current) `interval` without firing. Does not change `timer_enabled` |
+| `SetScreenText` | string | Sets the words shown on the HUD with the countdown |
+| `ShowOnScreen` / `HideOnScreen` / `ToggleOnScreen` | — | Shows the countdown on the HUD, hides it, or switches |
 
 The generic inputs (`Hide`, `Show`, `ToggleVisibility`, `Kill`, `SetTint`, `ClearTint`) are accepted and only set flags.
 
@@ -52,13 +51,12 @@ Neither output carries a value.
 
 ## Runtime behaviour
 
-* **Play start.** `LogicSession` clears every countdown, then `LogicTiming.init_logic_timers()` arms each timer whose `start_on` is true: it sets `timer_enabled = true` and a countdown of `interval`. This happens after the spawn PlayerStart has fired `OnPlayerSpawn`.
-* **A timer authored with `timer_enabled: true` but `start_on: false`** also runs: `update_logic_timers` creates a countdown for any enabled timer that has none. `start_on` is the supported way to say it.
-* **Each tick** (`update_logic_timers(delta)`), for every timer with `timer_enabled`: `remaining -= delta`; when `remaining <= 0` it fires `OnTimer`, then either (repeating) sets `remaining` back to the armed interval, or (`one_shot`) sets `timer_enabled = false`, discards the countdown and fires `OnFinished`.
+* **Play start.** Every countdown is cleared, then each timer whose `start_on` is true is armed: this sets `timer_enabled = true` and a countdown of `interval`. This happens after the spawn PlayerStart has fired `OnPlayerSpawn`.
+* **A timer authored with `timer_enabled: true` but `start_on: false`** also runs: any enabled timer without a countdown is given one. `start_on` is the supported way to say it.
+* **Each tick**, for every timer with `timer_enabled`: `remaining -= delta`; when `remaining <= 0` it fires `OnTimer`, then either (repeating) sets `remaining` back to the armed interval, or (`one_shot`) sets `timer_enabled = false`, discards the countdown and fires `OnFinished`.
 * **Resolution.** The countdown is advanced by the 60 Hz logic tick and fires at most once per tick. The overshoot past zero is discarded rather than carried into the next period, so the real period is `interval` rounded up to a whole number of ticks, and an interval shorter than one tick (1/60 s) fires every tick.
-* **Pausing.** Countdowns run during cutscenes, while the player is dead and while the level-complete screen is up. They stop while the world is paused, and do not run outside Play.
-* **Identity.** Countdowns are kept in `LogicTiming.timer_states`, keyed by the timer's UUID (its name if it has none): `{remaining, interval}`.
-* **Save games** store `timer_states`, so a countdown resumes where it was (`engine/savegame.py`, `runtime.timer_states`). The map file stores only the properties; a level saved from the editor after Play (without *Restore the world when leaving Play*) keeps whatever `timer_enabled` and `interval` the session left.
+* **Pausing.** Countdowns run during cutscenes, while the player is dead and while the world-complete screen is up. They stop while the world is paused, and do not run outside Play.
+* **Save games** keep the countdowns, so each resumes where it was. The map file stores only the properties.
 * **Play stop** clears all countdowns.
 
 ## In the map file
@@ -91,9 +89,9 @@ Stop a loop                                    Trigger.OnTrigger → Timer.Disab
 
 A single delayed action does not need a timer: every [connection](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) has its own `delay`. Use a timer when the delay must be cancellable (`Disable`), restartable (`Enable`), changeable at run time (`SetTime`) or repeating. The Logic Wizard's *Timed Door*, *Timed Patrol*, *Flickering Light* and *Timed Hazard* scenarios build timer networks.
 
-## Tests
+## Source
 
-`tests/logic/test_logic_primitives.py` (enable, one-shot, `OnFinished`, `SetTime`, `ResetTimer`), `tests/logic/test_logic_composition.py`, `tests/persistence/test_logic_round_trip.py`, `tests/io/test_io_contract.py` (every declared input has a handler).
+`fio-rs/crates/fio-logic/src/timing.rs`.
 
 ## See also
 

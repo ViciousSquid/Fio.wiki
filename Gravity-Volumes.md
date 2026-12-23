@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Gravity Volumes
 
@@ -6,22 +6,10 @@ A **gravity volume** is a box brush inside which gravity has its own direction a
 
 A volume is not solid and is not drawn in Play. It is never also a trigger, mover, door, physics brush, water or fog brush. Its I/O inputs change it while the game runs, so a button can turn a wall into the floor.
 
-| Part | Source |
-| :--- | :--- |
-| Volumes, lookups, blends, I/O | `engine/gravity_volumes.py`: `GravityVolumes`, `Volume`, `GravityState` |
-| The player's frame and view roll | `engine/gravity_frame.py` |
-| Monsters | `engine/monster_gravity.py`: `MonsterGravity` |
-| Physics bodies | `engine/physics/soma.py` (`Soma.gravity_field`) |
-| Which kinds a brush may be | `engine/brush_kinds.py` |
-| Where the volumes are | `engine/spatial_grid.py` |
-| Gravity tab | `editor/property_editor.py`: `_create_gravity_tab` |
-| Convert To | `editor/view_2d.py`: `set_brush_gravity_volume` |
-| I/O type `gravity` | `editor/io_system.py`, `editor/io_handlers.py` |
-
 ## Making a volume
 
-* **Convert To.** Select one or more brushes, right-click in a 2D view and choose **Convert To:** > **Gravity Volume**. On a volume the same menu offers **Convert back to brush**. The change is one undo step and the brushes stay selected. The toast reads "Brush made a gravity volume" (or "*N* brushes made gravity volumes").
-* **Property editor.** Tick **Gravity** ("Changes gravity inside it in play") among the brush's behaviour checkboxes.
+* **Property editor.** Tick **Gravity** ("Changes gravity inside it in play") among the brush's behaviour checkboxes; untick it to turn the volume back into a brush.
+* The 2D right-click menu's **Convert To:** > **Gravity Volume** turns the selected brushes into gravity volumes.
 
 Conversion is refused, with nothing changed, if any brush is locked ("Cannot convert a locked brush") or is a trigger, mover, door, prop_physics, water or fog brush. Making a volume clears the brush's shader, colour and tint and gives its faces the `tools/gravity.jpg` tool texture. The old textures are kept and come back when it is converted back to a brush. A new volume gets the defaults in the table below.
 
@@ -48,7 +36,7 @@ A volume's **Property editor** shows a **Gravity** tab. Its **Shader** and **App
 ## In the editor
 
 * **2D views.** A volume is drawn in translucent purple with a dashed outline when not selected. Its label reads `GRAVITY` and its direction (`GRAVITY UP`), `GRAVITY ZERO-G` at strength 0, with ` (OFF)` when disabled. Arrows show the way it pulls; a dot or a cross shows a pull toward or away from the viewer.
-* **3D view.** A volume is drawn like a trigger, in its own colour, while editing. It is not drawn in Play and is not solid.
+* **3D view.** A volume is drawn like a trigger, in its own colour, while editing (**View > Opaque Triggers** fills it in). It is not drawn in Play and is not solid.
 * **View filter.** **Gravity volumes** shows or hides them; see [View Filters and VisGroups](https://github.com/ViciousSquid/Fio/wiki/View-Filters-and-VisGroups).
 * **Scene Hierarchy.** An unnamed volume is listed as "Gravity Volume *N*". See [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy).
 * **Console.** `list` (`ents`) shows volumes as `[Gravity Volume]`; `delete all gravity` deletes every volume. See [Console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands).
@@ -56,21 +44,21 @@ A volume's **Property editor** shows a **Gravity** tab. Its **Shader** and **App
 ## How gravity works inside
 
 * **Overlaps.** Where volumes overlap, the smallest one that holds the point wins, so a volume can sit inside another.
-* **Leaving.** A body that leaves a volume keeps its gravity for `GRACE_TIME = 0.2` seconds unless another volume takes over first. A body turning at a boundary does not flicker between the two.
+* **Leaving.** A body that leaves a volume keeps its gravity for 0.2 seconds unless another volume takes over first. A body turning at a boundary does not flicker between the two.
 * **Changing direction.** A new direction does not snap. The volume's strength fades to nothing over half the blend time and comes back, the new way, over the other half. What is inside floats for a moment, then falls the new way.
 * **Changing strength.** A new strength ramps over the whole blend time.
 * **Hidden volumes.** A hidden volume (the generic `Hide` input) pulls nothing.
 * **World gravity.** Strength multiplies the world's gravity, 800 units/s² down by default. `phys_gravity <units/s²>` sets the physics world's gravity in Play (clamped to −5000…5000; `0` disables it). There is no console command for volumes themselves. See [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics).
-* **Size.** A volume too large for the spatial grid to file is left out, and the grid prints a `[SpatialGrid]` message naming its size.
+* **Size.** A volume too large for the spatial grid to file is left out.
 * **Cost.** A map without a gravity volume pays nothing: every consumer tests one flag and takes its usual path.
 
 ## The player
 
 The player's physics runs in a *gravity frame*: a quarter-turn rotation whose down is the volume's down. The same movement, step and collision code runs in that frame, and the result is carried back to the world.
 
-* **Turning.** When the pull changes and **Turn the player to the new floor** is on, the player turns to stand on the new floor if their hull fits there (where they are, or a little toward or away from the new floor). The view rolls round over `ROLL_TIME = 0.35` seconds and keeps looking at the same place.
+* **Turning.** When the pull changes and **Turn the player to the new floor** is on, the player turns to stand on the new floor if their hull fits there (where they are, or a little toward or away from the new floor). The view rolls round over 0.35 seconds and keeps looking at the same place.
 * **No room.** If the hull does not fit, or the volume does not turn the player, the volume's pull is added to the player's velocity in the world. They are pushed toward the new floor until there is room to stand on it.
-* **Outputs.** `OnPlayerEnter` and `OnPlayerLeave` fire for the primary player only. Split-screen Player 2 is tracked separately and takes the volume's gravity too.
+* **Outputs.** `OnPlayerEnter` and `OnPlayerLeave` fire as the player comes and goes.
 * **Portals.** Coming out of a [portal](https://github.com/ViciousSquid/Fio/wiki/Portal) carries the view through, and the frame of the volume at the exit is taken at once if the hull fits. Arriving rolled over in a volume whose up is the other way, the view rolls round to the new floor.
 
 ## Monsters
@@ -80,10 +68,6 @@ A walker falls along the volume's down at its strength onto whatever is floor fo
 ## Physics bodies
 
 Physics props (`prop_physics`) and physics brushes inside a volume that affects physics fall along its down at its strength. Each awake falling body asks the volume field for its gravity once a physics step, with the same grace on leaving that the player has. What "down", "under", "lying" and "standing up" mean is taken along each body's own down. A change of direction, or enabling or disabling the volume, wakes the bodies resting in it; each is given a small spin and drift so that it tumbles rather than falling straight. See [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics).
-
-## Bots
-
-[Deathmatch](https://github.com/ViciousSquid/Fio/wiki/Deathmatch-Plugin) bots are tracked like players. A volume that affects the player affects bots too, and each bot's sprite stands along its gravity's up. In a LAN game each fighter's gravity frame is sent with it.
 
 ## I/O
 
@@ -119,7 +103,7 @@ See [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games).
 
 ## Test map
 
-`maps/gravity_test.json` is built by `tools/make_gravity_test_map.py` (`python tools/make_gravity_test_map.py [OUT.json]`; `--no-volume` leaves the volume out to compare the same room under world gravity).
+Open `maps/gravity_test.json`.
 
 * A hall with normal gravity opens through a doorway into a 768-unit cube chamber filled by the volume `GravityChamber`. It starts with gravity `up` and a blend time of 0.6 s, so the chamber's crates and drums rest on its ceiling.
 * Inside, use-buttons `Btn_North`, `Btn_East`, `Btn_South` and `Btn_West` sit low on each wall, and `Btn_Floor_Down` and `Btn_Ceiling_Up` sit on the floor and ceiling near the north wall. Each sends `SetGravity` with its direction and `SetStrength 1`.
@@ -127,9 +111,9 @@ See [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games).
 * `Portal_Hall` leads to `Portal_Chamber`, which is rolled 180° near the chamber ceiling: you come out upside down, onto the ceiling.
 * Physics crates and drums are inside, with one of each in the hall (unaffected), and a walking and a flying monster, both non-hostile.
 
-## Tests
+## Source
 
-`tests/engine/test_gravity_volume_runtime.py`, `tests/engine/test_gravity_session.py`, `tests/engine/test_gravity_player.py`, `tests/engine/test_gravity_affects.py`, `tests/engine/test_monster_gravity.py`, `tests/editor/test_gravity_volume_editor.py`, `tests/persistence/test_monster_gravity_save.py`, `plugins/deathmatch/tests/test_ctf_gravity.py`.
+`gravity_volumes.rs` and `gravity_frame.rs` in `fio-rs/crates/fio-physics/src`; `gravity.rs` in `fio-ai/src` (monsters).
 
 ## See also
 
@@ -137,4 +121,3 @@ See [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games).
 * [Monster AI Thread](https://github.com/ViciousSquid/Fio/wiki/Monster-AI-Thread)
 * [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics)
 * [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures)
-* [Logic Thread](https://github.com/ViciousSquid/Fio/wiki/Logic-Thread)

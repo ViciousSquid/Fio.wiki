@@ -25,7 +25,7 @@
   - [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain)
   - [Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk)
   - [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures)
-  - [Procedural level generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator)
+  - [Procedural world generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator)
 - **Logic and content**
   - [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor)
   - [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor)
@@ -42,18 +42,20 @@
 
 <details><summary><b>Entities</b></summary>
 
-- **Player and levels**
+- **Player and worlds**
   - [Player Start](https://github.com/ViciousSquid/Fio/wiki/Player-Start)
-  - [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger)
+  - [WorldChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger)
   - [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera)
 - **Brush entities**
   - [Doors and Movers](https://github.com/ViciousSquid/Fio/wiki/Doors-and-Movers)
   - [Gravity Volumes](https://github.com/ViciousSquid/Fio/wiki/Gravity-Volumes)
   - [Water](https://github.com/ViciousSquid/Fio/wiki/Water)
+  - [Fog](https://github.com/ViciousSquid/Fio/wiki/Fog)
 - **Light, sound and effects**
   - [Light](https://github.com/ViciousSquid/Fio/wiki/Light)
   - [Light Volumes and Cookies](https://github.com/ViciousSquid/Fio/wiki/Light-Volumes-and-Cookies)
   - [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe)
+  - [Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors)
   - [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker)
   - [Decals](https://github.com/ViciousSquid/Fio/wiki/Decals)
   - [Effects, Explosions and Shaker](https://github.com/ViciousSquid/Fio/wiki/Effects-Explosions-and-Shaker)
@@ -90,10 +92,10 @@
 <details><summary><b>Renderer</b></summary>
 
 - **Using it**
-  - [HD_High Renderer](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer)
+  - [Advanced Renderer (HD_High)](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer)
   - [HD Sky and Daylight](https://github.com/ViciousSquid/Fio/wiki/HD-Sky-and-Daylight)
   - [Material Maps](https://github.com/ViciousSquid/Fio/wiki/Material-Maps)
-  - [Native Kiosk Presentation](https://github.com/ViciousSquid/Fio/wiki/Native-Kiosk-Presentation)
+  - [Kiosk Mode](https://github.com/ViciousSquid/Fio/wiki/Native-Kiosk-Presentation)
 - **How it works**
   - [Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview)
   - [Development Guide](https://github.com/ViciousSquid/Fio/wiki/Renderer-Development-Guide)

@@ -1,4 +1,27 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+4.0 is written in Rust, in the `fio-rs` folder. It needs Rust 1.80 or newer, and on Linux the `libasound2-dev` package. Python is not needed.
+
+```bash
+cd fio-rs
+cargo run --release -p fio-app
+cargo run --release -p fio-app -- --map ../maps/Simple_Map_Test.json
+```
+
+| Option | What it does |
+|---|---|
+| `--map FILE` | Opens a map |
+| `--play` | Starts Play |
+| `--kiosk` | Starts Play filling the window |
+| `--renderer Classic` or `Advanced` | Chooses the renderer |
+| `--console "command"` | Runs a console command |
+| `--frames N --screenshot out.ppm` | Draws N frames, saves the last one and ends |
+
+The parts are listed in `fio-rs/ARCHITECTURE.md`. There are no release builds of 4.0 yet.
+
+---
 
 # Building and Running from Source
 

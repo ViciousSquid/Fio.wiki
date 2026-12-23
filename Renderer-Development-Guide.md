@@ -1,4 +1,15 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+There is no renderer registry and no renderer plugin: Classic and Advanced are built in, and a new pass is added to them.
+
+- A pass is a file in `fio-rs/crates/fio-app/src/passes/`, with its shader (WGSL) beside its code.
+- `gfx.rs` owns the graphics card's state and calls the passes in order.
+- What to draw is worked out in files that do not touch the graphics card (`mirror_views.rs`, `portal_views.rs`, `fog_volume.rs`), so tests can run without one.
+- `fio-app --map X --frames N --screenshot out.ppm --renderer Classic` draws a map without anyone at the screen. `--camera` places the view.
+
+---
 
 # Renderer Development Guide
 
@@ -46,7 +57,7 @@ A renderer is handed **published tables**, never authored objects:
 
      `discover_renderers` reads these declarations as text, without importing the package, so nothing of the renderer loads until it is chosen. A package whose declarations are missing or malformed, or whose name is taken, is skipped with a line in the terminal.
    - **A plugin**: `register_renderer(name, factory)` through the [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API). It returns False in a headless or player context with no viewport.
-3. Select it: it is listed in the bottom bar's **Renderer** box, in **Settings > Display > Renderer Performance** and by `r_renderer`. `r_renderer <name>` swaps live, in the editor or in Play (user-only: map logic cannot run it). The host creates the new renderer first; if its factory cannot be imported or raises (`RendererInitError`), if what it returns breaks the contract (`RendererContractError`, naming every violation, after which its `cleanup()` is called), or if it is not `ready`, the current one keeps running. Session settings (shadows, water quality) are carried over.
+3. Select it: it is listed in **View > Renderer**, in **Settings > Display > Renderer Performance** and by `r_renderer`. `r_renderer <name>` swaps live, in the editor or in Play (user-only: map logic cannot run it). The host creates the new renderer first; if its factory cannot be imported or raises (`RendererInitError`), if what it returns breaks the contract (`RendererContractError`, naming every violation, after which its `cleanup()` is called), or if it is not `ready`, the current one keeps running. Session settings (shadows, water quality) are carried over.
 
 A renderer that fails to paint three frames in a row is replaced: by the renderer it replaced if it never painted, otherwise by Classic, and the editor shows a toast. Classic is the floor.
 

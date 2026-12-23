@@ -1,3 +1,65 @@
+# Fio 4.0
+> _In development_
+
+Fio 4.0 is Fio rewritten in Rust. It opens and saves the same maps as 3.6 and plays them the same way. It needs no Python, and draws through Vulkan, Metal or Direct3D 12 instead of OpenGL.
+
+## NEW
+
+- **Mirrors.** Any flat face with the `tools/mirror.jpg` texture reflects the world, and the player. [Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors)
+- **Fog.** A fog brush can be **Volumetric**: it drifts and lamps glow in it. **Opaque Distance** sets how far one sees into it. The standard look is plainer and quieter. [Fog](https://github.com/ViciousSquid/Fio/wiki/Fog)
+- **Texture Lock.** The padlock in the Asset Browser: off, textures stay where they are while a brush is moved or resized. [Surface Inspector and Texturing](https://github.com/ViciousSquid/Fio/wiki/Surface-Inspector-and-Texturing#texture-lock)
+- **Surface Inspector** has a button on the toolbar.
+- **The toolbar** is in coloured groups, with new buttons: **Rotate 90°**, **Drop to Floor**, **Merge**, **Snap to grid** and **Isolate**. Terrain and the level generator have a button each. [Getting started](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation)
+- **Packages carry a whole world.** Exported `.fiopak` files now include GUI pictures, files named in connections, texture maps, worlds reached by a `map` command, and assets imported in an installed Fio; and they look right in a Fio that has other files of the same names.
+- **"Level" is now "world"** throughout the editor: Load World, Save World As, World generator, **WorldChanger** (was LevelChanger). Maps keep the old names inside (`levelchanger`, `ChangeLevel`), so old maps and Fio 3.6 are unaffected. `spawn levelchanger` still works.
+- **Fio opens with no map.** **Play** then asks which map to open.
+- **Fio opens in grey**, with only **Play** in colour. The colour fades in after five seconds, or as soon as you open a map or play.
+- **Right-click the toolbar** to choose which buttons it has, and where it is.
+- **The Plugins menu** is gone. Big World is switched on by its own entity, in the right-click menu of a 2D view, and Tidy by a map that uses it.
+- **A strip over the 3D view** has the buttons for the tool or object in hand: move, rotate, scale, vertex, edge, face, Room, Hollow, and the Clip tool's choices.
+- **Hidden objects** leave no icon behind in the 3D view.
+- **Cull distance.** A true distance: nothing past it is drawn, in the editor or in Play. Distance fog covers GUI screens too.
+- **Third-person camera.** `cam 2` in the console shows the player from behind; `cam 1` is first person and `cam 3` overhead. [Camera](https://github.com/ViciousSquid/Fio/wiki/Camera) From above, every monster is the size of the player.
+- **GUI screens** can need a key and show a lock screen, show pictures and GIFs, be told to show or hide a picture (`ShowGuiImage`, `HideGuiImage`), and go dark with `GuiOff`. [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor)
+- **Big World** streams the world from disk in Play, and is part of Fio, not a plugin. [Big World](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin)
+- **Gore levels** in Settings. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
+- **Carryable brushes.** The player can pick up a physics brush. [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics)
+- **Water** that touches is one surface, round corners too. [Water](https://github.com/ViciousSquid/Fio/wiki/Water)
+- **Scene Hierarchy** is a tree, and tags can be given to several rows at once. [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy)
+- **Pickups** are spinning coins unless you choose neon tiles. [Items](https://github.com/ViciousSquid/Fio/wiki/Items)
+- **Split-screen** gives the second player everything the first has: weapons, pickups, keys, a HUD, and monsters after them. [Split-Screen](https://github.com/ViciousSquid/Fio/wiki/Split‐Screen)
+- **Generated levels** start the player facing the longest open view, never a wall. [Procedural level generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator)
+- **Terrain:** every change can be undone, and dragging sculpts. [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain)
+- **Renderer**, **Display** and **Camera** are now submenus at the top of the View menu, no longer boxes on the bottom bar.
+- **Play** fills the bottom right of the window, no longer on the toolbar. The messages that were there are in the Debug Console, which comes to the front when something fails.
+- **Tool windows** open beside the 3D view, not over it.
+- **Human monsters** come in a hazmat suit, or a suit of any colour you pick, and each can wear a helmet, a hazmat hood or neither. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
+- **Monsters and pickups.** A monster can have limited ammo, collect health and ammo, and go looking for them when it runs low. All off by default. A pickup that respawns comes back where it was placed. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
+- **Monsters carry things.** An inventory, off by default: weapons they pick up and switch between, keys that open doors, and anything else you name, given, taken and asked for by I/O. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
+- **Your character** is one of them, chosen in Settings > Appearance, for each player. It replaces the glasses. [Settings Window](https://github.com/ViciousSquid/Fio/wiki/Settings-Window)
+- **Loading:** the splash, and the panel shown while a map opens, say what is being loaded. A map's pictures and models are ready before it can be played. Turn that off in Settings > Editor > Cache to open very large maps at once.
+- **Hollow** is on a brush's right-click menu too.
+- **Tinted textures.** A brush's colour tints its textures. [Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept--Brushes)
+- **Every object has a UUID of its own, for good.** Nothing can change one, two objects can never share one, and a hand-written map with other text there is given real ones as it opens, its connections, visgroups and Logic Graph following.
+- **I/O goes by UUID everywhere.** Two relays or two gates that share a name no longer disturb each other, a cut brush's pieces stay in its visgroup, a LogicState made by a LogicSpawner works, and generated levels have real UUIDs. On big maps, firing at a group and spawning are far quicker.
+- **Colours** are picked the same way everywhere: a wide button of the colour, which opens the picker.
+- **The console** shows each output's value, who set it off, and why an input did nothing. [Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console)
+- **macOS** has its menus along the top of the screen.
+- **Procedural sky:** its clouds drift in Play, and so do their shadows. [HD Sky and Daylight](https://github.com/ViciousSquid/Fio/wiki/HD-Sky-and-Daylight)
+
+## CHANGED
+
+- The HD_High renderer is called **Advanced**. [Advanced Renderer](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer)
+- **Keys:** `F1` is kiosk mode, `F6` model collision, `F11` the next renderer and `F12` the connection links. [Getting started](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation)
+- The bottom bar's Fog box and `r_fogvolumetric` are gone: the look belongs to each fog brush.
+- Kiosk mode uses Fio's own window; `r_nativekiosk` has no effect.
+
+## NOT IN 4.0 YET
+
+- Deathmatch's matches, bots and LAN play
+- Plugins of your own
+- The Android player, which is still 3.6's
+
 # Fio 3.6.0.0
 > _December 2026_
 

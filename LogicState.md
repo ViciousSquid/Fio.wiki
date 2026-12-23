@@ -1,18 +1,14 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # LogicState
 
 <img width="45" height="45" alt="LogicState" title="LogicState" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" />
 
-`LogicState` is Fio's state primitive: a named store of typed key/value pairs that is read, written, compared and modified only through [I/O](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) inputs, and that reports every write and every test as an output. It is never evaluated per frame. Stores are identified by `store_name`; all `LogicState` entities with the same store name, in any level, are views of one store held in a process-wide registry.
+`LogicState` is Fio's state primitive: a named store of typed key/value pairs that is read, written, compared and modified only through [I/O](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) inputs, and that reports every write and every test as an output. It is never evaluated per frame. Stores are identified by `store_name`; all `LogicState` entities with the same store name, in any world, are views of one store, kept for as long as Fio runs.
 
 | | |
 | :--- | :--- |
-| Entity class | `editor/things.py: LogicState` (`map_type = 'logicstate'`, `properties['type'] = 'logic_state'`) |
-| Value type system | `editor/state_values.py` (no Qt, editor or engine imports) |
-| I/O declarations | `editor/io_system.py: register_default_io` (`logic_state`) |
-| I/O handlers | `editor/io_handlers.py` (`_STATE_INPUTS`), logic thread |
-| Editor panel | `editor/property_editor.py: PropertyEditor._build_keyvalue_group` |
+| `type` in the map | `logic_state` |
 | Place it | 2D view right-click → Logic Entities → **State Store** |
 
 ## Properties
@@ -21,27 +17,27 @@
 | :--- | :--- | :--- | :--- |
 | `store_name` | string | the entity's name when it was created | Which store this entity is a view of. Not updated when the entity is renamed |
 | `initial_data` | object | `{}` | Designer defaults: `{key: value}` with JSON-native values. Used only when no store of this name exists yet (see *Persistence*) |
-| `capacity` | int | absent → `LogicState.MAX_PAIRS` = 25 | Maximum number of keys; never below 1. The editor's spin box allows 1–4096 |
+| `capacity` | int | absent → 25 | Maximum number of keys; never below 1. The editor's spin box allows 1–4096 |
 | `name`, `id`, `io_enabled` | | | Common to all Things |
 
 The Properties tab shows a **Store** field, a **Capacity** spin box and a table with columns *Key*, *Type* (inferred, read-only), *Value* and *State*. Editing the table writes `initial_data` only; live values are displayed, not edited. *State* is `default` (a designer default nothing has written), `set` (written, equal to the default), `changed` (written, different from the default) or `runtime` (created at run time, no default). **Refresh Live Values** redraws the table, **Add Key** appends `new_key` (`new_key_2`, …), **Remove Selected** deletes a row, and a **Preset key** row appears when a plugin suggests keys for the store.
 
 ## Value types
 
-Six types (`state_values.STATE_TYPES`):
+Six types:
 
 | Type | Stored as | Written in a parameter as |
 | :--- | :--- | :--- |
-| `int` | Python `int` | an integer literal: `5`, `-12`, `+3` |
-| `float` | Python `float` | a float literal: `2.5`, `.5`, `1e3` |
-| `bool` | Python `bool` | `true` / `false`, `yes` / `no`, `on` / `off` (case-insensitive) |
-| `null` | `None` | `null` or `none` (case-insensitive) |
+| `int` | integer | an integer literal: `5`, `-12`, `+3` |
+| `float` | float | a float literal: `2.5`, `.5`, `1e3` |
+| `bool` | bool | `true` / `false`, `yes` / `no`, `on` / `off` (case-insensitive) |
+| `null` | null | `null` or `none` (case-insensitive) |
 | `uuid` | the canonical string | `8-4-4-4-12` hex digits; a string that matches this pattern *is* a `uuid` |
 | `string` | the text, unchanged | anything else |
 
-I/O parameters are text, so `state_values.parse` infers the type in this order: bool words, null words, integer literal, float literal, otherwise string. Matching ignores surrounding whitespace, but a value that matches nothing is stored exactly as given. To prevent inference, name the type in the key: `door_code:string=007`. An explicit type that the text cannot be converted to (`hp:int=abc`, `flag:bool=maybe`, `ref:uuid=xyz`) refuses the write.
+I/O parameters are text, so the type is inferred in this order: bool words, null words, integer literal, float literal, otherwise string. Matching ignores surrounding whitespace, but a value that matches nothing is stored exactly as given. To prevent inference, name the type in the key: `door_code:string=007`. An explicit type that the text cannot be converted to (`hp:int=abc`, `flag:bool=maybe`, `ref:uuid=xyz`) refuses the write.
 
-On the wire (`state_values.format_value`): booleans are `true` / `false`, null is `null`, floats use Python `repr` (`2.0`, `3.5`), integers and strings are themselves.
+As an output's value: booleans are `true` / `false`, null is `null`, floats always show a decimal point (`2.0`, `3.5`), integers and strings are themselves.
 
 Values loaded from a file are never re-typed. A legacy store holding the string `"10"` keeps the string; comparison and arithmetic understand numeric strings.
 
@@ -79,7 +75,7 @@ Parameters are split on the **first** `=` or `,`. An empty parameter makes every
 
 **Branch outputs.** True fires `OnTrue` then `OnCompareTrue`; false fires `OnFalse` then `OnCompareFalse`.
 
-Arithmetic rules (`state_values.arithmetic`, `LogicState.arithmetic`):
+Arithmetic rules:
 
 * A missing key, or a current value that is not numeric, counts as `0`; so `Increment` on a fresh key stores `1`. A non-numeric operand counts as `0` (as `1` for `Decrement`).
 * Numeric strings are read as numbers, so a legacy `"4"` incremented becomes the integer `5`. Booleans count as `0` / `1`.
@@ -103,35 +99,54 @@ Arithmetic rules (`state_values.arithmetic`, `LogicState.arithmetic`):
 
 Payloads reach a connection only when its own parameter is blank (parameter pass-through). `OnValueRead → LogicCommand.RunCommand` with a blank parameter, for example, runs the stored string as a console command.
 
-Change detection (`things._same_value`) compares type as well as value: writing integer `1` over boolean `true` is a change, and so is `5` over `5.0`.
+Change detection compares type as well as value: writing integer `1` over boolean `true` is a change, and so is `5` over `5.0`.
 
 ## Comparison semantics
 
-`state_values.compare(actual, expected, operator)`; the expected side is typed with the same `parse` rules as a stored value.
+The expected side is typed with the same rules as a stored value.
 
 1. If either side is `null`: `==` is true only when both are null, `!=` is its negation, and every ordered operator is false.
 2. If **both** sides are numeric — a number, a bool, or a string that is an integer or float literal — the comparison is numeric (`"10" >= 9` is true; `true == 1` is true).
-3. Otherwise both sides are compared as their wire strings: case-sensitive equality, and lexicographic ordering for `>`, `<`, `>=`, `<=`.
+3. Otherwise both sides are compared as text: case-sensitive equality, and lexicographic ordering for `>`, `<`, `>=`, `<=`.
 
 The parameter is scanned for operators in the order `>=`, `<=`, `==`, `!=`, `>`, `<`, splitting at the first one found; a single `=` is not an operator.
 
+## Live values
+
+*New in 4.0.* These keys are never stored. `Compare`, `TestValue` and `GetValue` work them out at the moment they are asked, about the chain's **activator** (the player, when the player began it):
+
+| Key | Value |
+| :--- | :--- |
+| `sees:<who>` | `true` when nothing solid is between the two pairs of eyes. It does not look at which way anyone faces, or how far |
+| `distance:<who>` | How far apart they are, in units |
+| `ground` | The height of the floor or terrain below |
+| `fits:<who>` | `true` when a body of the activator's height has room at that place |
+| `nearest:<kind>` | The UUID of the nearest entity of that kind (`monster`, `light`, `path_node`…), leaving out itself and any that are dead, hidden or disabled |
+| `prop:<key>` | One of the activator's own properties; for the player, `health` or `armour` |
+
+`<who>` is `player`, an entity's name or its UUID.
+
+```text
+Monster.OnHurt → State.Compare   (parameter: "distance:player < 200")
+Monster.OnHurt → State.Compare   (parameter: "prop:health <= 25")
+Monster.OnHurt → State.GetValue  (parameter: "nearest:path_node")
+```
+
+A stored key of the same name wins, so no existing map changes. If there is no answer (nobody of that name, no such property), `OnKeyNotFound` fires. `Exists` and `Missing` look at stored keys only.
+
 ## Object-local state
 
-`SetObjectValue`, `GetObjectValue` and `ClearObjectState` address keys namespaced by an entity's UUID: `@<uuid>/<key>` (`LogicState.object_key`, prefix `OBJECT_KEY_PREFIX = '@'`). The UUID is the chain's **activator** (`IOManager.current_activator_id()`), falling back to the immediate source — so a monster's `OnDeath` routed through a LogicRelay still records against the monster. These are ordinary keys in the same store: they count towards capacity, appear in the editor table, and are read by `GetValue` with the full key.
+`SetObjectValue`, `GetObjectValue` and `ClearObjectState` address keys namespaced by an entity's UUID: `@<uuid>/<key>`. The UUID is the chain's **activator**, falling back to the immediate source — so a monster's `OnDeath` routed through a LogicRelay still records against the monster. These are ordinary keys in the same store: they count towards capacity, appear in the editor table, and are read by `GetValue` with the full key.
 
 ## Value limits
 
-A store holds only numbers it can save. Integers must lie in the signed 64-bit range (`state_values.INT_MIN` = -2^63 to `INT_MAX` = 2^63 - 1) and floats must be finite. A write whose value or arithmetic result would be `nan`, infinite or an integer outside that range (`SetValue x=1e999`, an `Increment` past `INT_MAX`) is refused and reported through `OnStoreFull`, like any other refused write. A value the parameter types explicitly as a string (`key:string=…`) is text and is not checked.
+A store holds only numbers it can save. Integers must lie in the signed 64-bit range (-2^63 to 2^63 - 1) and floats must be finite. A write whose value or arithmetic result would be `nan`, infinite or an integer outside that range (`SetValue x=1e999`, an `Increment` past the top) is refused and reported through `OnStoreFull`, like any other refused write. A value the parameter types explicitly as a string (`key:string=…`) is text and is not checked.
 
 ## Persistence
 
-* **The registry.** `LogicState._persistent_registry` is a class-level `dict` mapping `store_name` to its values. It lives for the life of the process and is not cleared when Play starts or stops or when a level is loaded. That is how state crosses a [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): the next level's store of the same name is constructed, finds the registry entry and adopts it.
-* **Construction** (`_sync_from_persistent`): if the registry has `store_name`, its values are loaded; otherwise `initial_data` is copied. A registry entry therefore always wins over the designer defaults — including an entry that `ClearAll` left empty.
-* **Writes** update the entity's `_runtime_data` and, when the value changed, the registry (`_sync_to_persistent`). Entities with an empty `store_name` never touch the registry.
-* **Serialisation.** `LogicState.to_dict()` pushes the live values to the registry and writes them to the record as `runtime_data` (keys sorted, values JSON-native via `state_values.save_store`). `LogicState.from_dict()` restores `runtime_data` into the entity and the registry.
-* **Opening a level.** The level loader constructs Things through `Thing.from_dict`, which instantiates the class directly and does not read `runtime_data`, so a level opened in a fresh process starts from `initial_data`; within one process the store adopts whatever the registry holds.
-* **Loading a save game** puts each store's saved values back: `engine/savegame.py` (`_restore_store`) loads the record's `runtime_data` (or its `initial_data` when it has none) into the live entity and into the registry, so the store holds exactly what it held when the game was saved.
-* **Plugins** share the same registry through `api.global_store` (values are returned to plugins as strings).
+* **The store** lives for as long as Fio runs, and is not cleared when Play starts or stops or when a world is loaded. That is how state crosses a [WorldChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): the next world's LogicState of the same store name adopts it.
+* **At the start** of a world, a store that already exists is used as it is, even one that `ClearAll` left empty; otherwise `initial_data` is copied. An entity with an empty `store_name` keeps its values to itself.
+* **Loading a save game** puts each store's saved values back, exactly as they were.
 
 ```json
 {
@@ -147,25 +162,6 @@ A store holds only numbers it can save. Integers must lie in the signed 64-bit r
 }
 ```
 
-## Python API
-
-On a `LogicState` instance (logic thread):
-
-| Method | Returns |
-| :--- | :--- |
-| `get_value(key, default="<missing>")` | The typed value, or `default` (`LogicState.MISSING`) |
-| `has_key(key)`, `value_type(key)`, `get_all_pairs()`, `get_pair_count()` | Presence (a key holding `null` exists), type name, copy of the pairs, count |
-| `apply_value(key, value, value_type=None)` | `(ok, changed, stored)` |
-| `set_value(key, value, value_type=None)` | `ok` |
-| `arithmetic(key, operation, operand)` | `(ok, changed, stored)`; operation is one of `add`, `subtract`, `multiply`, `divide`, `min`, `max` |
-| `clamp(key, low, high)`, `toggle(key)` | `(ok, changed, stored)` |
-| `increment(key, amount=1)`, `decrement(key, amount=1)` | the new value |
-| `compare(key, operator, expected)` | `(found, result)` |
-| `clear_key(key)`, `clear_all()`, `copy_from(store)`, `copy_value(src, dst, source_store=None)` | as named |
-| `set_object_value(entity_id, key, value, value_type=None)`, `get_object_value(entity_id, key, default)`, `clear_object_state(entity_id)` | object-local variants |
-
-Outside handlers, `IOManager.query_keyvalue(store_name, key, default="<missing>")` reads a value (from the entity **named** `store_name` if one is in the scene, else from the registry) and `IOManager.set_keyvalue(store_name, key, value)` writes one (entity lookup by name only).
-
 ## Example
 
 ```text
@@ -176,10 +172,10 @@ World.OnTrue         → BossDoor.Open                 (fire once)
 
 `OnValueChanged` carries `killed=<n>`, but the `Compare` connection has its own parameter, which takes precedence. `OnTrue` fires on the fifth kill and on every kill after it, so the door connection is marked fire-once.
 
-## Tests
+## Source
 
-`tests/logic/test_logic_state.py` (every input and output, capacity, object-local state, the registry), `tests/logic/test_state_values.py` (parse, coerce, compare, arithmetic), `tests/logic/test_state_value_limits.py` (the integer range and non-finite values), `tests/persistence/test_logic_round_trip.py`.
+`fio-rs/crates/fio-logic/src/store.rs` (the stores) and `values.rs` (types, comparison, arithmetic).
 
 ## See also
 
-[Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) · [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) · [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games) · [Plugin API](https://github.com/ViciousSquid/Fio/wiki/Plugin-API)
+[Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) · [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) · [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games)

@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Brush Groups
 
@@ -34,7 +34,7 @@ Typing a name no group has, while editing a group, renames that group. Renaming 
 | Scene Hierarchy right-click | **Select Group '*name*'**, **Ungroup**, **Hide Group** / **Show Group** |
 | Visgroups & Cordon window, **Groups** tab | **Select Members**, **Edit...**, **Ungroup**. Double-click a group's name to rename it; double-click a member to select it. |
 
-In the Scene Hierarchy, a group's members sit next to each other, tinted and boxed in the group's colour. Each group gets one of 12 colours, in the order the groups first appear.
+In the Scene Hierarchy, a group's members stand together in its own folder under **Groups**, in the group's colour. Each group gets one of 12 colours, in the order the groups first appear.
 
 ## Rules
 
@@ -80,10 +80,9 @@ In a saved game, a carried brush is marked `group_follower`, so loading the save
 
 ## Source
 
-| Concern | Code |
+| Concern | Code (in `fio-rs/crates`) |
 |---|---|
-| Groups in the editor | `editor/brush_groups.py` |
-| The Group dialog | `editor/brush_group_dialog.py` |
-| Groups in Play | `engine/logic_groups.py` |
-| Groups as I/O targets | `engine/io_groups.py`, `editor/io_editor_widget.py` |
-| Tests | `tests/editor/test_brush_groups.py`, `tests/editor/test_io_group_dialog.py`, `tests/logic/test_brush_groups_play.py`, `tests/logic/test_io_group_targets.py` |
+| The Group dialog and list | `fio-app/src/brush_groups.rs`, `visgroups_ui.rs` |
+| Moving together, and copies | `fio-editor/src/editor.rs` |
+| Groups in Play | `fio-sim/src/groups.rs` |
+| Groups as I/O targets | `fio-logic/src/groups.rs` |

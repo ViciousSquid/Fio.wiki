@@ -1,21 +1,18 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Doors and Movers
 
-A **door** and a **mover** are brushes that move in Play. A door slides open in one of six directions, waits, and closes again; the player can open it, or it can be locked, need a key, or open only by I/O. A mover travels back and forth along a direction, spins, or follows a chain of [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes), and can be sent to a named node and stop there, which is how a lift reaches a floor. Both carry a player standing on them, carry the brushes and entities grouped with them, and are driven through the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System).
+A **door** and a **mover** are brushes that move in Play. A door slides open in one of six directions, or swings on a hinge, waits, and closes again; the player can open it, or it can be locked, need a key, or open only by I/O. A mover travels back and forth along a direction, spins, or follows a chain of [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes), and can be sent to a named node and stop there, which is how a lift reaches a floor. Both carry a player standing on them, carry the brushes and entities grouped with them, and are driven through the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System).
 
 | | |
 | :--- | :--- |
 | Make one | Select a brush; in the Property editor's **General** tab, tick **Door** or **Mover** under **Behaviours**. The **Door** or **Mover** tab appears |
 | Flags on the brush | `is_door`, `is_mover` |
 | I/O types | `door`, `mover` |
-| Runtime | `engine/logic_movers.py: LogicMovers` (set-up, path following); `engine/mover_table.py: MoverTable` (per-tick motion of every mover and door as NumPy columns) |
-| Player activation | `engine/logic_interaction.py` |
-| Groups riding movers | `engine/logic_groups.py` |
-| Input handlers | `editor/io_handlers.py` (`door_*`, `mover_*`, `brush_glow_*`) |
+| Code | `movers.rs`, `groups.rs`, `parenting.rs` and `interact.rs` in `fio-rs/crates/fio-sim/src` |
 | Worked example | `maps/Elevator_Test.json` |
 
-Moving brushes are never written to while they move: the mover table holds where each one is now, and rendering, collision, picking and saved games ask it. When Play stops every door and mover is back where it was built.
+Moving brushes are never written to while they move: where each one is now is kept apart from the map. When Play stops every door and mover is back where it was built.
 
 ## Doors
 
@@ -23,6 +20,11 @@ Moving brushes are never written to while they move: the mover table holds where
 
 | Key | Editor | Default | Meaning |
 | :--- | :--- | :--- | :--- |
+| `door_mode` | **Slide** / **Swing (hinged)** | `slide` | Slides out of the way, or turns on a hinge. The rows below for direction, distance and lip are for a sliding door |
+| `door_hinge` | **Hinge** (Swing) | `min` | The end of the leaf's long side it hangs from: `min` (-X / -Z) or `max` (+X / +Z) |
+| `door_swing_angle` | **Swing Angle** (Swing) | `90` | How wide it opens, 1 to 180 degrees |
+| `door_swing_side` | **Opens** (Swing) | `away` | `away` from whoever opens it, or always `positive` (towards +X / +Z) or `negative` |
+| `door_link` | **Linked Doors** | `""` | Doors with the same link give way together: when one reopens for a player, every closing door of the link does |
 | `door_direction` | **Open Direction** | `up` | `up`, `down`, `north` (+Z), `south` (-Z), `east` (+X), `west` (-X) |
 | `door_distance` | **Open Distance** | `128.0` (else the brush's `distance`) | How far it travels, units |
 | `door_lip` | **Lip (stay closed)** | absent (the field shows 8) | Subtracted from the distance, so this much of the door stays in the opening. Travel never drops below 1 unit |
@@ -169,3 +171,5 @@ Because the doors give way, a player standing in a doorway when it starts to clo
 ## See also
 
 [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) · [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes) · [Brush Groups](https://github.com/ViciousSquid/Fio/wiki/Brush-Groups) · [Basic concept: Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes) · [Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) · [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games)
+
+*New in 4.0:* a player standing on a turning mover turns with it.

@@ -1,10 +1,10 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 <img width="50" height="50" src="https://github.com/user-attachments/assets/9a9603f0-a1cb-4547-98e6-f6bdb125d33d" />
 
 # PathNodes
 
-A **PathNode** (`type: "path_node"`, class `editor.things.PathNode`) is a point on a path. Nodes are chained through `next_node`; a chain that leads back to an earlier node loops. Place one with 2D view right-click on empty space → **Nodes → PathNode**.
+A **PathNode** (`type: "path_node"`) is a point on a path. Nodes are chained through `next_node`; a chain that leads back to an earlier node loops. Place one with 2D view right-click on empty space → **Nodes → PathNode**.
 
 ## Who uses PathNodes
 
@@ -39,5 +39,6 @@ Inputs: `Enable`, `Disable`, `Toggle` (whether patrolling monsters accept the no
 | `OnMonsterArrived` / `OnMonsterLeft` | A patrolling monster reaches / leaves the node. |
 | `OnWaitStart` / `OnWaitEnd` | A wait begins / ends. |
 | `OnCameraArrived` | A LogicCamera reaches the node. |
+| `OnMoverArrived` | A mover reaches the node. |
 
-Lights and movers report their own arrivals: both fire `OnPathNodeReached` with the node's name. The Deathmatch plugin's bot navigation uses its own waypoint entities, not PathNodes ([Deathmatch Plugin](https://github.com/ViciousSquid/Fio/wiki/Deathmatch-Plugin)).
+Lights and movers report their own arrivals too: both fire `OnPathNodeReached` with the node's name.

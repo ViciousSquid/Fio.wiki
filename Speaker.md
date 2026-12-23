@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/5bee9c20-a701-4d9a-b860-a3a6381a4e79" />
 
@@ -8,13 +8,7 @@ A `Speaker` plays one audio file from `assets/sounds` or `assets/music`, either 
 
 | | |
 | :--- | :--- |
-| Class | `editor/things.py: Speaker` |
 | `type` in the map | `speaker` |
-| Input handlers | `editor/io_handlers.py` (`speaker_play`, `speaker_stop`, `speaker_toggle`, `speaker_set_volume`) — logic thread |
-| Path rules | `engine/speaker_audio.py` (`speaker_sound_path`, `resolve_speaker_sound`, `is_music`, `list_speaker_audio`) |
-| Mixer | `engine/view_audio.py: ViewAudio` (`_process_sound_queue`, `_get_sound_instance`, `_spatial_sound_mix`) — UI/render thread, `pygame.mixer` at 44.1 kHz stereo |
-| Archive reading | `engine/audio_archives.py` (`AudioArchiveReader`, `read_archive_audio`, `list_archive_audio`) |
-| Cross-thread queue | `game_state.queue_sound(dict)` → `game_state.consume_sounds()` once per rendered frame |
 | Editor icon | `assets/sprites/speaker.png` |
 | Place it | 2D view right-click → **Speaker** |
 | Worked example | `maps/Speaker_Test.json` |
@@ -37,7 +31,7 @@ A `Speaker` plays one audio file from `assets/sounds` or `assets/music`, either 
 
 ## Sound files
 
-`speaker_sound_path(value)` normalises `sound_file` and refuses anything outside the two audio folders:
+Fio tidies `sound_file` and refuses anything outside the two audio folders:
 
 | Authored value | Resolves to |
 | :--- | :--- |
@@ -48,11 +42,11 @@ A `Speaker` plays one audio file from `assets/sounds` or `assets/music`, either 
 
 Back-slashes are accepted. Sub-folders are allowed (`assets/sounds/ambience/wind.ogg`).
 
-Where the bytes come from (`ViewAudio._get_sound_instance`): if `assets/sounds.fiopak` or `assets/music.fiopak` exists it is **authoritative** for its folder — the file is decoded from the archive in memory, nothing is extracted, and a loose file of the same name is not consulted. Loose files under `assets/sounds/` or `assets/music/` are used only when that folder's archive does not exist. Decoded sounds are cached for the life of the view (`sound_pool`). The contents of `assets/sounds.fiopak` (or the top level of `assets/sounds/`) are preloaded at start-up; music is loaded on first use.
+Where the sound comes from: if `assets/sounds.fiopak` or `assets/music.fiopak` exists it is **authoritative** for its folder — the file is decoded from the archive in memory, nothing is extracted, and a loose file of the same name is not consulted. Loose files under `assets/sounds/` or `assets/music/` are used only when that folder's archive does not exist. Decoded sounds are cached for the life of the view (`sound_pool`). The contents of `assets/sounds.fiopak` (or the top level of `assets/sounds/`) are preloaded at start-up; music is loaded on first use.
 
 A sound file that cannot be found is recorded in the [Missing files](https://github.com/ViciousSquid/Fio/wiki/Missing-Files) list, and its first report posts a warning toast to the Debug Console naming the file and who wanted it.
 
-The Asset Browser's **Audio** tab lists sounds in three columns: the path, the length and a preview button that plays the sound and becomes a stop button while it plays (`editor/audio_list.py`). It hides the sounds the engine plays by itself in normal gameplay (water, pain, death, hit, weapon and explosion sounds; `engine/gameplay_sounds.py`), since those are not placed on speakers.
+The Asset Browser's **Audio** tab lists sounds in three columns: the path, the length and a preview button that plays the sound and becomes a stop button while it plays. It hides the sounds the engine plays by itself in normal gameplay (water, pain, death, hit, weapon and explosion sounds), since those are not placed on speakers.
 
 A file under `assets/music/` is *music* and is scaled by the Music volume setting; everything else by the Sound volume setting (`settings.ini` `[Audio] music_volume` / `sound_volume`, 0–100).
 
@@ -76,18 +70,17 @@ A file under `assets/music/` is *music* and is scaled by the Music volume settin
 
 ## Runtime behaviour
 
-1. **Play start.** `LogicSession.start_speakers_on_spawn` delivers `PlaySound` (source name `PlayerSpawn`) to every Speaker with `play_on_start`, before the spawn PlayerStart fires `OnPlayerSpawn`, so an `OnPlayerSpawn` connection can override it.
-2. **Request.** The handler queues `{action: "play", file, volume, looping, entity_id, position, radius, global}`. `position` is the speaker's position at that moment (`None` for a global speaker); `entity_id` is the Python object identity of the entity.
-3. **Mix.** The UI thread drains the queue once per frame. For a positioned sound: `gain = 1 - distance / radius` from the camera (0 at and beyond the radius, 0 when `radius` is 0), and constant-power panning from the horizontal direction to the source relative to the camera's right vector. Final channel volume is `volume × (music or sound volume) × gain` per ear.
-4. **Looping sounds** are tracked per speaker: they are re-mixed every frame as the listener moves, a second `PlaySound` restarts the loop instead of stacking a copy, and `StopSound` stops the channel.
-5. **One-shot sounds** get their mix once, at the moment they start, and are not tracked: moving afterwards does not change their volume or pan, a second `PlaySound` overlaps the first, and `StopSound` cannot cut one short (it still sets `state` and fires `OnSoundFinished`).
-6. **Leaving Play** stops every mixer channel and discards queued requests (`ViewAudio.stop_all_sounds`).
+1. **Play start.** The world's sounds are decoded as Play starts. Every Speaker with `play_on_start` gets `PlaySound` before the PlayerStart fires `OnPlayerSpawn`, so an `OnPlayerSpawn` connection can override it.
+2. **Volume and side.** A positioned sound is heard from the camera: full volume at the speaker, falling evenly to nothing at `radius`, and panned to the side it is on. The Sound or Music volume setting scales it.
+3. **Looping sounds** follow the listener as it moves. A second `PlaySound` starts the loop again rather than stacking a copy, and `StopSound` stops it.
+4. **One-shot sounds** get their volume and side once, as they start: moving afterwards does not change them, a second `PlaySound` overlaps the first, and `StopSound` cannot cut one short (it still sets `state` and fires `OnSoundFinished`).
+5. **Leaving Play** stops every sound.
 
-Because the position is captured when the sound starts, a speaker that is moved while its loop plays keeps sounding from where it started until it is re-triggered.
+The position is taken as the sound starts, so a speaker that is moved while its loop plays keeps sounding from where it started until it is played again.
 
 ## In the map file
 
-From `maps/Speaker_Test.json` (a global, looping ambience started with the level):
+From `maps/Speaker_Test.json` (a global, looping ambience started with the world):
 
 ```json
 {
@@ -104,9 +97,9 @@ From `maps/Speaker_Test.json` (a global, looping ambience started with the level
 }
 ```
 
-## Tests
+## Source
 
-`tests/engine/test_speaker_audio.py` (allowed and refused paths, symlinks, archive listing, music detection), `tests/logic/test_movers_and_speakers.py` (looping, stop, re-trigger, radius gain, `play_on_start`), `tests/io/test_io_contract.py`.
+The crate `fio-rs/crates/fio-audio` decodes, mixes and plays; `sound.rs` in `fio-app/src` ties it to Play.
 
 ## See also
 

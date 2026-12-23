@@ -1,4 +1,10 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+*Not in 4.0 yet:* the matches, bots and LAN play do not run. Its entities can be placed (from the right-click menu of a 2D view, in a map that has some already), edited, wired and saved, a navigation node is linked to its neighbours when you place it, and the three demo maps in `plugins/deathmatch` open with **File > Open…**. There is no Plugins menu in 4.0: where this page names one, it is about 3.6.
+
+---
 
 # Deathmatch Plugin
 

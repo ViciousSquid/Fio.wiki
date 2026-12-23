@@ -1,17 +1,14 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" />
 
 # LogicCommand
 
-`LogicCommand` is a [logic entity](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) that runs a [console command](https://github.com/ViciousSquid/Fio/wiki/Console-commands) when one of its inputs fires. It is the bridge from the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) to everything the console can do: camera modes (`cam 2`), HUD (`hudstyle 3`, `message …`), fog and ambient (`r_fogcolor 40 30 60`), saves (`quicksave`), level changes (`map …`) and plugin commands.
+`LogicCommand` is a [logic entity](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities) that runs a [console command](https://github.com/ViciousSquid/Fio/wiki/Console-commands) when one of its inputs fires. It is the bridge from the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System) to everything the console can do: camera modes (`cam 2`), HUD (`hudstyle 3`, `message …`), fog and ambient (`r_fogcolor 40 30 60`), saves (`quicksave`), level changes (`map …`), and the [game commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands#game-commands): give, take, hurt, push, respawn, clone, speed, sound and more.
 
 | | |
 | :--- | :--- |
-| Class | `editor/things.py: LogicCommand` |
 | `type` in the map | `logic_command` |
-| Handlers | `editor/io_handlers.py`: `command_run`, `command_set` |
-| Queue | `engine/threaded_game_state.py: queue_console_command` → `engine/qt_game_view.py: QtGameView._process_console_command_queue` |
 | Editor icon | `assets/sprites/logic_command.png` |
 | Place it | 2D view right-click → Logic Entities → **LogicCommand** |
 
@@ -28,7 +25,7 @@
 | Input | Parameter | Effect |
 | :--- | :--- | :--- |
 | `RunCommand` | command line (optional) | Queues the parameter, or `command` when the parameter is blank, then fires `OnCommand` |
-| `Trigger` | command line (optional) | Same handler as `RunCommand`, so a generic trigger chain can drive the entity |
+| `Trigger` | command line (optional) | The same as `RunCommand`, so a generic trigger chain can drive the entity |
 | `SetCommand` | command line | Sets `command` (stripped; a blank parameter clears it). Runs nothing |
 | `Enable` | — | `disabled = false` |
 | `Disable` | — | `disabled = true` |
@@ -44,20 +41,32 @@
 1. If `disabled` is set, nothing happens.
 2. The command line is the connection's parameter if non-empty, otherwise the `command` property; leading and trailing whitespace is stripped.
 3. If the result is empty, `LogicCommand '<name>': no command to run.` is logged under `IO` and `OnCommand` is **not** fired.
-4. Otherwise the line is appended to the game state's console-command queue and `OnCommand` fires at once, on the logic thread, with the line as its value. The queue holds at most `CONSOLE_QUEUE_LIMIT = 256` lines between frames; past that the oldest are dropped, so a timer firing every tick cannot grow it without bound.
-5. The UI thread drains the queue once per rendered frame and calls `ConsoleCommandHandler.handle_command(cmd, from_map=True)`. The command therefore runs up to one frame after the input, on the main thread, where touching Qt widgets and editor state is safe.
+4. Otherwise the line joins the console-command queue and `OnCommand` fires at once, with the line as its value. The queue holds at most 256 lines between frames; past that the oldest are dropped, so a timer firing every tick cannot grow it without bound.
+5. The queue is run once per drawn frame, so the command runs up to one frame after the input.
 
 Consequences:
 
 * `OnCommand` means *queued*, not *finished*. A connection hanging off it runs before the command does.
 * Because a blank connection parameter inherits the value of the output that fired it (parameter pass-through), wiring a value-carrying output such as `LogicState.OnValueRead` into `RunCommand` or `Trigger` runs that value as the command line. Give the connection an explicit parameter, or leave it blank on purpose to run a stored command.
-* An unknown command logs `Unknown command: <cmd>` and is otherwise harmless; an exception inside a command is caught and printed.
+* An unknown command logs `Unknown command: <cmd>` and is otherwise harmless.
+
+### Who set it off: `!activator`
+
+The word `!activator` in a command line is replaced, when the line is queued, by whoever began the chain: an entity's UUID, or `!player` when it was the player. So one LogicCommand serves every monster, door or button wired to it:
+
+```text
+Monster.OnDamaged       → Cmd.RunCommand   (parameter: "setprop !activator team 2")
+TriggerBrush.OnTrigger  → Cmd.RunCommand   (parameter: "setpos !activator arrivals")
+Spawner.OnSpawn         → Cmd.RunCommand   (parameter: "walkto {value} gate")
+```
+
+`OnSpawn` gives the new entity's UUID as `{value}` ([Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner)).
 
 ### Commands a map may not run
 
-`ConsoleCommandHandler.USER_ONLY_COMMANDS`: `bind`, `r_renderer`, `phys_mode`, `vsync`, `r_vsync`, `quit`, `botdebug`, `monsterdebug`, `condump`, `r_nativekiosk`, `play`, `stop`, `toolbarzoom` and `pick` are refused when they come from map logic (`'<cmd>' cannot be run by map logic.`). Commands that normally write `settings.ini` (`hudstyle`, `hudopacity`, `hudfade`, `fps`) apply for the session without saving the preference when a map runs them. The `map` command issued by a map is treated like a LevelChanger's level change.
+`bind`, `r_renderer`, `phys_mode`, `vsync`, `r_vsync`, `quit`, `botdebug`, `monsterdebug`, `condump`, `r_nativekiosk`, `play`, `stop` and `pick` are refused when they come from map logic (`'<cmd>' cannot be run by map logic.`). Commands that normally write `settings.ini` (`hudstyle`, `hudopacity`, `hudfade`, `fps`) apply for the session without saving the preference when a map runs them. The `map` command issued by a map is treated like a LevelChanger's level change.
 
-A `save`, `quicksave`, `load` or `quickload` run by a map uses that map's own save slots, named `map-<map>-<name>` (`<name>` is `quicksave` for the quick commands), so a map's checkpoint never overwrites the user's own saves and its `load` reads only its own. A map may keep at most `MAX_MAP_SAVES = 16` slots; past that only an existing slot can be written, and the `save` is refused with an error line.
+A `save`, `quicksave`, `load` or `quickload` run by a map uses that map's own save slots, named `map-<map>-<name>` (`<name>` is `quicksave` for the quick commands), so a map's checkpoint never overwrites the user's own saves and its `load` reads only its own. A map may keep at most 16 slots; past that only an existing slot can be written, and the `save` is refused with an error line.
 
 ## In the map file
 
@@ -84,6 +93,6 @@ TriggerBrush.OnTrigger → CameraCmd.RunCommand   (parameter: "cam 2")
 
 or leave the parameter blank and set `command` to `cam 2`. `Disable` silences the entity; `Enable` restores it.
 
-## Tests
+## Source
 
-`tests/console/test_map_command.py`, `tests/editor/test_view_distance_commands.py` (commands driven through a `logic_command`), `tests/io/test_io_contract.py` (declared inputs have handlers).
+`console.rs` and `console_cmds.rs` in `fio-rs/crates/fio-app/src`; the inputs are in `fio-logic/src/handlers.rs`.

@@ -1,8 +1,8 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Save Games
 
-A **saved game** captures a play session: the level as it now is plus the live state the map format never stores. Module: `engine/savegame.py`; the session operations (`save_session` / `load_session`) belong to `engine/logic_session.py`. It is engine-native: no plugin is involved.
+A **saved game** captures a play session: the world as it now is plus the live state the map format never stores. Fio 4.0 and Fio 3.6 load each other's saves.
 
 ## Using it
 
@@ -13,11 +13,11 @@ A **saved game** captures a play session: the level as it now is plus the live s
 | `quicksave` (`qs`) / `quickload` (`ql`) | The slot `saves/quicksave.fiosave`. |
 | `saves` | List the saves. |
 
-All are Play-mode commands and work from the Debug Console and from the in-game console. The pause menu (Esc in Play) has Save Game and Load Game slots. Saves are written atomically (`engine.fileio.write_json_atomic`) to a `saves` folder chosen by `editor.user_paths.writable_dir`:
+All are Play-mode commands and work from the Debug Console and from the in-game console. The pause menu (Esc in Play) has Save Game and Load Game slots. Saves are written whole or not at all, to a `saves` folder. *In 4.0* a save is compared and written in the background, so Play does not stop for it; closing Fio waits for one under way.
 
 | Running | Folder |
 | --- | --- |
-| Built Fio | `saves/` in the per-user data folder: `~/Library/Application Support/Fio` (macOS), `%APPDATA%\Fio` (Windows), `$XDG_DATA_HOME/Fio` or `~/.local/share/Fio` (Linux). The first time, `.fiosave` files from the install's own `saves/` are copied there. |
+| A packaged Fio | `saves/` in the per-user data folder: `~/Library/Application Support/Fio` (macOS), `%APPDATA%\Fio` (Windows), `$XDG_DATA_HOME/Fio` or `~/.local/share/Fio` (Linux). The first time, `.fiosave` files from the install's own `saves/` are copied there. |
 | From source | `saves/` under the project folder while it can be written; otherwise the per-user folder. |
 
 ## Format
@@ -26,18 +26,20 @@ A JSON document marked `"fio_savegame": true` (so a stray JSON file is never tak
 
 | Section | Contents |
 | --- | --- |
-| `level` | `EditorState.get_level_data()`: every brush and thing with its current properties and position (health, dead, collected, hidden ...). |
+| `level` | Every brush and thing with its current properties and position (health, dead, collected, hidden ...). |
 | `delta` | `delta` and `both` modes: `{"level": ...}` with only what differs from the base map. |
-| `base_map` | `delta` and `both` modes, and Big World saves: the identity of the map the delta applies to, checked by `classify_base_map`. |
+| `base_map` | `delta` and `both` modes, and Big World saves: the identity of the map the delta applies to. |
 | `world_mode`, `cell_deltas` | Big World (streaming) saves only: `world_mode` is `"bigworld"`, which forces `delta` mode, and `cell_deltas` holds the per-cell deltas in place of `level`. |
 | `player`, `player2` | Position, angle, pitch, velocity, camera height, physics/ground/water state, and the player's gravity frame (`gravity_down`) when they stand in a [Gravity Volume](https://github.com/ViciousSquid/Fio/wiki/Gravity-Volumes). |
+| `players` | *4.0, with several players.* Each one's place, health, armour, weapons, ammunition, keys and view. `player` and `player2` are still written for 3.6. |
 | `runtime` | Cheat flags (`god_mode`, `buddha_mode`, `notarget`), camera mode, `active_weapon`, `weapons`, `player_ammo`, health/armour/dead, `collected_keys`, door, mover and monster states (including a monster's velocity while it falls or drifts in a gravity volume), timer states, pending I/O events, moving brushes, mover path progress, explosions, light-path progress (`light_paths`) and model rotations (`rotations`). |
+| `runtime.rust` | *New in 4.0*, and ignored by 3.6: what 3.6 does not save, such as the exact times of delayed I/O, logic gates' inputs, connections that fire once, light fades, monsters' aggro and the poses of physics brushes. |
 
 On restore, only the brush keys that gameplay changes are written back onto live brushes: `hidden`, `tint`, and a gravity volume's `gravity_enabled`, `gravity_direction`, `gravity_strength` and `gravity_blend_time`. Door and mover motion is restored from their saved states.
 
 Version history: v2 added `save_mode`; v3 stores the weapons held (`runtime.weapons`) in place of v2's `gun2_obtained`. Version 1 and 2 saves still load.
 
-**Mass units.** Masses are kilograms. A save without `mass_unit` holds masses in the old unit: on load each thing's `mass` (in `level`, the delta's level and Big World cell deltas) is multiplied by 20 (`LEGACY_MASS_TO_KG`) and the save is marked, so migrating it again changes nothing (`migrate_masses`). See [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop).
+**Mass units.** Masses are kilograms. A save without `mass_unit` holds masses in the old unit: on load each thing's `mass` (in `level`, the delta's `level` and Big World cell deltas) is multiplied by 20 and the save is marked, so migrating it again changes nothing. See [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop).
 
 ## Save modes
 
@@ -45,14 +47,27 @@ Set by `[Settings] save_mode` in `settings.ini`:
 
 | Mode | Stores | Needs the base map to load |
 | --- | --- | --- |
-| `full` (default) | The whole level plus player/runtime. | No |
+| `full` (default) | The whole world plus player/runtime. | No |
 | `delta` | Only the entities and brushes that differ from the base map, matched by UUID. | Yes |
 | `both` | The delta and a complete fallback. | No (falls back to full) |
 
-Loading is automatic (`restore_auto`): the mode is read from the file, a save with no mode is treated as `full`, and the base map is classified `exact`, `related` or `incompatible` (`classify_base_map`) so the loader only asks when no safe decision exists.
+Loading is automatic: the mode is read from the file, a save with no mode is treated as `full`, and the base map is judged `exact`, `related` or `incompatible`. Fio asks the **Base map mismatch** question only when it cannot decide safely.
 
-## Restore
+## Loading
 
-A save is applied as an **overlay** onto a live, already-playing session; the scene is never rebuilt mid-flight (that would invalidate the logic thread's caches, the spatial grid and object identities). Live state is matched back to entities by their [stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs). A saved game names its map by basename inside `maps/` only. Transient keys (`_vel_y`, `_aggro_target`, `_kill`) are not saved. BigWorld's parked state is saved and restored with the world.
+A save is laid over a running session. Things are matched by their [stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs). A saved game names its map by its file name inside `maps/` only. A damaged save, or one from a newer Fio, is refused before anything changes.
 
-Tests: `tests/persistence/`, `tests/e2e/test_save_restore_in_play.py`.
+Not kept across a save and a load:
+
+- the speed and spin of physics bodies: each comes back at rest;
+- what the player was carrying: it is put down where it was;
+- shots in flight, a running cutscene and a zoomed screen;
+- things made during Play after the save.
+
+## Big World maps
+
+A map with an enabled [Big World](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin) entity saves one delta for each 512-unit cell, with parked things as they were before they were parked.
+
+## Source
+
+`fio-rs/crates/fio-format/src/savegame.rs` (the file), `fio-sim/src/savegame.rs` (taking and putting back a session), `fio-app/src/savegame_ui.rs`.

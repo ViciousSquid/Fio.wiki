@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Effects, Explosions and Shaker
 
@@ -10,12 +10,7 @@ Three things make a scene burn, glow, blow up and rattle:
 
 | | |
 | :--- | :--- |
-| Effect class | `engine/effect_entity.py: Effect` (`type` `effect`) |
-| Effect runtime | `engine/effect_table.py: EffectStore` |
-| Explosions | `engine/explosions.py` (`explode_effect`, `ExplosionRuntime`, explosive props) |
-| Heat haze | `engine/renderer/core/heat_haze.py` (both renderers) |
-| Shaker class | `editor/things.py: Shake` (`type` `shake`) |
-| Shake runtime | `engine/shake.py: ShakeRuntime` |
+| `type` in the map | `effect`; `shake` for a Shaker |
 | Place them | 2D view right-click on empty space → **Effect** or **Shaker** |
 
 ## Effect
@@ -150,6 +145,10 @@ The **Shake** group also has a test button that shakes the 3D view now, as it wi
 | Output | Fired when |
 | :--- | :--- |
 | `OnShake` | Each time it shakes the screen |
+
+## Source
+
+`explosions/` in `fio-rs/crates/fio-sim/src` (blasts, barrels, shakes); `effects.rs` and `passes/effects.rs` in `fio-app/src` (drawing).
 
 ## See also
 

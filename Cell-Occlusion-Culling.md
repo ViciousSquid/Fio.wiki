@@ -1,4 +1,14 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+There is no occlusion culling. `[Renderer] occlusion_culling` is kept in `settings.ini` but not read.
+
+The 3D view's triangles are cut into fixed chunks, each with a box. When the view is redrawn the graphics card tests every box against the view's edges and the cull distance and draws the chunks that pass. The processor does no work per chunk. An unchanged frame works nothing out again.
+
+Code: `cull.rs` in `fio-rs/crates/fio-app/src`.
+
+---
 
 # Cell Occlusion Culling
 

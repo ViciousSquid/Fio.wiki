@@ -1,4 +1,16 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+Tidy is built in. It works as below, with these differences:
+
+- A map that uses it switches it on by itself, as in 3.6. It has no menu; to have it on for every map, leave `tidy` out of `[Plugins] disabled` in [settings.ini](https://github.com/ViciousSquid/Fio/wiki/settings.ini-Reference).
+- A goal's category matches whatever its capitals; in 3.6 a category with a capital letter was never counted.
+- What has been put away stays put away in a saved game.
+- A slot's spacing and offset are three numbers each, not typed text.
+- There is no plugin code to look at: it is `fio-rs/crates/fio-sim/src/tidy.rs`.
+
+---
 
 # Tidy Plugin
 
@@ -8,7 +20,7 @@ Tidy is written against the [Plugin API](https://github.com/ViciousSquid/Fio/wik
 
 ## Using it
 
-1. **Plugins > Tidy > Load Demo map** loads `plugins/tidy/Tidy_Test.json` (after the unsaved-changes check).
+1. **File > Open…** `plugins/tidy/Tidy_Test.json`.
 2. Enter Play. Look at a book and press Use (**E**) to pick it up; aim at the shelf from within its reach and press **E** again to put it away.
 3. The HUD line reads `Tidied: N/M`, and `Tidied: N/M  — All done!` once the goal completes.
 
@@ -16,7 +28,7 @@ To build your own:
 
 1. Place a `prop_physics` with carrying on (`carry_enabled`, on for a newly placed `prop_physics`) and set `tidy_category` (the **Tidy category** field Tidy adds to the Prop panel) to any non-empty text, for example `book`. A plain Prop is scenery and cannot be carried, so it cannot be put away.
 2. Place **Tidy Receptacle (shelf/bin)** where the objects should line up, usually just above a shelf or table. It is an anchor, not geometry.
-3. Optionally place a **Tidy Goal** and connect its `OnComplete` output to a door, a LevelChanger or anything else with an input.
+3. Optionally place a **Tidy Goal** and connect its `OnComplete` output to a door, a WorldChanger or anything else with an input.
 
 ## Activation
 
@@ -25,7 +37,7 @@ The plugin class sets `enabled = False`. It is switched on for a map by `PluginM
 - the map contains a `tidyreceptacle` or `tidygoal` entity (the plugin owns those types), or
 - `TidyPlugin.map_uses_plugin(map_data)` finds a `prop` or `prop_physics` record whose `properties["tidy_category"]` is non-empty after stripping.
 
-A map of Props without a `tidy_category` never enables Tidy. Clearing the scene reverts the auto-enable. It can also be enabled by hand from **Plugins > Tidy > Enabled**.
+A map of Props without a `tidy_category` never enables Tidy. Clearing the scene reverts the auto-enable. It can also be enabled by hand in settings.ini (above).
 
 ## Entities
 

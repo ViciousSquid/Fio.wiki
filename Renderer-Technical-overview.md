@@ -1,4 +1,21 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+Fio draws through `wgpu`, which uses Vulkan, Metal or Direct3D 12, instead of OpenGL 3.3. The look is held to 3.6's, by comparing pictures.
+
+| | |
+|---|---|
+| Renderers | Classic, and [Advanced](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) (3.6's HD_High) |
+| Threads | Frames are recorded and shown on a thread of their own |
+| Culling | On the graphics card, by chunk ([Cell Occlusion Culling](https://github.com/ViciousSquid/Fio/wiki/Cell-Occlusion-Culling)) |
+| Lights | At most 128 lamps, sorted into a 32 × 32 × 4 grid that both renderers use; 8 lamps with shadows, the nearest to the camera |
+| Portals and mirrors | A picture each, laid over the opening ([Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors)) |
+| New in 4.0 | Mirrors, [volumetric fog](https://github.com/ViciousSquid/Fio/wiki/Fog), a true cull distance, joined water |
+
+Code: `gfx.rs`, `scene.rs`, `passes/` and the `hd*.rs` files in `fio-rs/crates/fio-app/src`.
+
+---
 
 # Renderer Technical Overview
 
@@ -113,7 +130,7 @@ The host (`QtGameView`) creates the active renderer with `create_renderer(name, 
 | Route | Effect |
 |---|---|
 | `[Renderer] renderer` in `settings.ini` | the renderer the editor starts with: `Classic`, `HD_High` or another registered renderer's name (any case; `Forward` is read as Classic). Anything else, or nothing, is Classic. The shipped `settings.ini` has `renderer = Classic` |
-| bottom bar **Renderer** box, **Settings > Display > Renderer** | the same setting, applied at once (`MainWindow.set_renderer_from_bar`, `apply_renderer_setting`) |
+| **View > Renderer**, **Settings > Display > Renderer** | the same setting, applied at once (`MainWindow.set_renderer_from_bar`, `apply_renderer_setting`) |
 | console `r_renderer [name]` | lists the registered renderers, or swaps to one by its registry name (`Forward`, `HD_High`), in the editor or in Play |
 | code | `view.switch_renderer(name)` (an alias such as `Classic` is resolved) |
 | low-power ARM mode | always Classic, whatever the setting (`hd_graphics.renderer_from`) |

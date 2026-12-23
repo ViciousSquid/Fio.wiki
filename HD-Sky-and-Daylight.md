@@ -1,8 +1,8 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # HD Sky and Daylight
 
-Each map sets its own sky and daylight for the [HD_High renderer](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer): which sky lights it, where the sun is, the atmosphere, clouds and haze, and the finished look (exposure, bloom, grade). The settings live on the map's primary PlayerStart, in its **HD Sky** section, beside the **Sky image** row. Classic keeps them with the map and never reads them; it draws the sky image only.
+Each map sets its own sky and daylight for the [Advanced renderer](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) (HD_High in 3.6): which sky lights it, where the sun is, the atmosphere, clouds and haze, and the finished look (exposure, bloom, grade). The settings live on the map's primary PlayerStart, in its **HD Sky** section, beside the **Sky image** row. Classic keeps them with the map and never reads them; it draws the sky image only.
 
 Nothing here is saved in a save game: the look is part of the map.
 
@@ -10,7 +10,7 @@ Nothing here is saved in a save game: the look is part of the map.
 
 Select the primary PlayerStart and open its property page. The **HD Sky** section is there, expanded when the map has any HD sky value set. It shows only the fields the chosen sky uses, and the sun's fields only while **Sun** is ticked. Each colour field has a colour button and a **Default** button (**From atmosphere** for the sun's colour, which by default takes its colour from the atmosphere and shows "auto").
 
-To see the result in the editor, choose HD_High in the bottom bar's **Renderer** box, keep **View > HD preview** on and the **Display** box on **Textured**. Play is always drawn in HD under HD_High.
+To see the result in the editor, choose **View > Renderer > Advanced**, keep **View > HD preview** on and **View > Display** on **Textured**. Play is always drawn in HD under Advanced.
 
 ## The three skies
 
@@ -85,7 +85,7 @@ The property names are those stored in the map. Ranges are what the panel and th
 
 ## Sky light through openings
 
-Under a Panorama or Procedural sky, HD_High works out how much daylight reaches each part of the map (`engine/renderer/hd_high/skylight.py`). The map's standing shadow casters (not movers and doors) are turned into a grid of cells. Every open cell with nothing above it gets the sky's full light, and the light then spreads from open cell to open cell: sideways through a window or a door, down a stairwell, under an overhang. It weakens with distance, to about a half in 150 units and a tenth in 500 (it falls to 1/e over 220 units), and never passes through a solid cell. A wall always makes at least one closed layer of cells, so daylight reaches a room only through its openings.
+Under a Panorama or Procedural sky, Advanced works out how much daylight reaches each part of the map. The map's standing shadow casters (not movers and doors) are turned into a grid of cells. Every open cell with nothing above it gets the sky's full light, and the light then spreads from open cell to open cell: sideways through a window or a door, down a stairwell, under an overhang. It weakens with distance, to about a half in 150 units and a tenth in 500 (it falls to 1/e over 220 units), and never passes through a solid cell. A wall always makes at least one closed layer of cells, so daylight reaches a room only through its openings.
 
 | Detail | Value |
 |---|---|
@@ -107,18 +107,19 @@ Tips:
 
 Classic draws the sky from the same **Sky image** on the primary PlayerStart (`sky_image`), and nothing else:
 
-- **Sky image** offers **None**, **Clouds** and **Space**, or **Browse...** for any 360-degree picture (png, jpg, jpeg, bmp, tga, tif, tiff, webp). A picked file is copied into `assets/backgrounds/` if it is not there already; **Clear** removes a custom one.
-- The picture is an equirectangular panorama. When it loads, the renderer draws it once into a cube map of `[Renderer] sky_cubemap_size` texels a face (clamped to 64–2048; 384 when the setting is absent; the shipped `settings.ini` sets 512), and the sky pass reads that cube map. The panorama itself stays loaded, and water reflects it.
-- The sky is drawn behind the opaque world, or first, over the whole frame, when the frame may draw portal views or in wireframe looks. It is not drawn inside a portal's view: the sky already on screen shows through.
+- **Sky image** offers **None**, **Clouds** and **Space**, or **Browse...** for any 360-degree picture already in `assets/backgrounds/`. (3.6 copied one in from anywhere; in 4.0, put the file there first.)
+- The picture is an equirectangular panorama, drawn behind the opaque world. Water reflects it.
+- A [sky cycle](https://github.com/ViciousSquid/Fio/wiki/Console-commands) can change the sky over time: the **Sky cycle** row on the same PlayerStart opens it as JSON.
 - A network (UNC) path or a URL is refused. A file that cannot be found is reported once as missing ([Missing Files](https://github.com/ViciousSquid/Fio/wiki/Missing-Files)) and the map draws without a sky.
 
-HD_High draws a panorama the same way, and under **Panorama** also lights the map with it.
+Advanced draws a panorama the same way, and under **Panorama** also lights the map with it.
 
-## How it works
+## Classic and the procedural sky
 
-- `engine/hd_graphics.py`: the fields (key, kind, default, label, range, which skies use it), how they are read from the PlayerStarts (`resolve_properties`, `sky_settings`) and how they reach the renderer (`apply`).
-- `editor/hd_sky_panel.py`: the **HD Sky** section.
-- `engine/renderer/hd_high/environment.py`: sun, sky, haze, exposure; `skylight.py`: the sky light volume.
-- `engine/renderer/forward/renderer.py`: Classic's panorama (`set_background_image`, `_build_sky_cube`).
+*New in 4.0:* the procedural sky's clouds drift and throw their moving shadow on the ground in Play. In the editor they stand still. Classic never draws the procedural sky.
+
+## Source
+
+`hd_sky.rs` in `fio-rs/crates/fio-sim/src` reads the values; in `fio-app/src`, `hd_sky_form.rs` is the panel, `atmosphere.rs` the procedural sky and `skylight.rs` the light through openings.
 
 See also: [Material Maps](https://github.com/ViciousSquid/Fio/wiki/Material-Maps), [Renderer Technical overview](https://github.com/ViciousSquid/Fio/wiki/Renderer-Technical-overview), [settings.ini Reference](https://github.com/ViciousSquid/Fio/wiki/settings.ini-Reference).

@@ -1,34 +1,34 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Entities (Things)
 
-An **entity** ("thing") is a placed object with a position and properties: `{"type": ..., "pos": [x, y, z], "properties": {...}}` in a map, an `editor.things.Thing` subclass in memory. Every entity has `name`, a stable `id` ([Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs)) and `io_enabled`, and takes part in the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System). The registry is `editor.things.ENTITY_TYPES`; an entity whose type is not registered (a missing plugin, a legacy type) is kept as an inert `UnresolvedThing` and saved back untouched.
+An **entity** ("thing") is a placed object with a position and properties: `{"type": ..., "pos": [x, y, z], "properties": {...}}` in a map. Every entity has `name`, a stable `id` ([Stable UUIDs](https://github.com/ViciousSquid/Fio/wiki/Stable-UUIDs)) and `io_enabled`, and takes part in the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System). An entity whose type Fio does not know (a missing plugin's, an old one) is kept as it is, does nothing, and is saved back untouched.
 
 ## Placing entities
 
 The 2D views' right-click menu is context sensitive:
 
-* **On empty space** it lists what can be made there: **Light**, **Effect**, **PlayerStart**, **Prop**, **Prop Physics**, **Monster**, **Speaker**, **Spawner**, **LevelChanger**, **Reflection Probe**, **Shaker**; the **Logic Entities** submenu (**LogicRelay**, **LogicTimer**, **LogicGate**, **LogicCommand**, **State Store**); **Nodes** (**_Camera**, **PathNode**); **Portal** (**Portal (single)**, **Portal Pair (linked)**); and the entities of enabled plugins.
-* **On a selected brush, a curve or an entity** it lists what that object can do and become. A brush and a Prop get a **Convert To:** submenu: **Light Volume**, **Terrain** and **Prop Physics** for the brush under the cursor, **Gravity Volume** for the selected brushes, and **Prop Physics** / **Prop** for Props.
+* **On empty space** it lists what can be made there: **Light**, **Effect**, **PlayerStart**, **Prop**, **Prop Physics**, **Monster**, **Speaker**, **Spawner**, **WorldChanger**, **Reflection Probe**, **Shaker**; the **Logic Entities** submenu (**LogicRelay**, **LogicTimer**, **LogicGate**, **LogicCommand**, **State Store**); **Nodes** (**_Camera**, **PathNode**); **Portal** (**Portal (single)**, **Portal Pair (linked)**).
+* **On a selected brush, a curve or an entity** it lists what that object can do and become. A box brush has **Hollow**, as on the strip over the 3D view. A brush and a Prop get a **Convert To:** submenu: **Light Volume**, **Terrain** and **Prop Physics** for the brush under the cursor, **Gravity Volume** for the selected brushes, and **Prop Physics** / **Prop** for Props.
 
 Two entities are not on that menu: a **Light Volume** is made from a brush (**Convert To → Light Volume**), and a **Decal** is placed with the Decal tool (the Asset Browser's **DECAL** button). A model from the [Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser) is placed as a Prop.
 
 ## Core entities
 
-`editor.things.ENTITY_CATEGORIES` groups them as the editor does.
+Grouped as the editor groups them.
 
 | Entity | `type` | Category | What it is |
 | --- | --- | --- | --- |
-| [Player Start](https://github.com/ViciousSquid/Fio/wiki/Player-Start) | `playerstart` | Gameplay | Where the player spawns. Required to play a level. |
+| [Player Start](https://github.com/ViciousSquid/Fio/wiki/Player-Start) | `playerstart` | Gameplay | Where the player spawns. Required to play a world. |
 | [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster) | `monster` | Gameplay | Hostile actor. |
 | [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) | `prop` | Gameplay | Model or sprite scenery that collides. |
 | [prop_physics](https://github.com/ViciousSquid/Fio/wiki/Prop) | `prop_physics` | Gameplay | A Prop the physics simulates; the only kind that can be carried, collected or explode. Replaces the old [Pickup](https://github.com/ViciousSquid/Fio/wiki/Pickup). |
-| [LevelChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger) | `levelchanger` | Gameplay | Takes the player to another map. |
+| [WorldChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger) | `levelchanger` | Gameplay | Takes the player to another map. |
 | [Light](https://github.com/ViciousSquid/Fio/wiki/Light) | `light` | Environment | Point light, optionally shadow-casting, with an optional projected image (cookie) and path. |
 | [Light Volume](https://github.com/ViciousSquid/Fio/wiki/Light-Volumes-and-Cookies) | `light_volume` | Environment | A light that lights exactly a box, from a source anywhere. |
 | [Effect](https://github.com/ViciousSquid/Fio/wiki/Effects-Explosions-and-Shaker) | `effect` | Environment | FIRE, ORB, EXPLOSION, CUSTOM or PARTICLES effect with its own light and an optional particle emitter. Explodes on `Explode`. |
 | [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker) | `speaker` | Environment | Positional or global sound. |
-| [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe) | `reflection_probe` | Environment | Local reflections for water (and, under HD_High, for every surface). |
+| [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe) | `reflection_probe` | Environment | Local reflections for water (and, under the Advanced renderer, for every surface). |
 | [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal) | `portal` | Environment | Walk-through window to another place. |
 | [Decal](https://github.com/ViciousSquid/Fio/wiki/Decals) | `decal` | Environment | An image, words or a wet patch painted onto surfaces. |
 | [Shaker](https://github.com/ViciousSquid/Fio/wiki/Effects-Explosions-and-Shaker#shaker) | `shake` | Environment | Shakes the screen on its `Shake` input. Purely visual. |
@@ -50,7 +50,7 @@ See [Logic Entities](https://github.com/ViciousSquid/Fio/wiki/Logic-Entities).
 
 ## Brush entities
 
-A brush becomes something more through flags on its record, set from the **Behaviours** in its Property editor ([Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes)). Some kinds exclude each other (`engine/brush_kinds.py`): a gravity volume is never a trigger, mover, door, physics brush, water or fog; a physics brush is never a trigger, mover, door, water or fog; a trigger is never water or fog.
+A brush becomes something more through flags on its record, set from the **Behaviours** in its Property editor ([Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept:--Brushes)). Some kinds exclude each other: a gravity volume is never a trigger, mover, door, physics brush, water or fog; a physics brush is never a trigger, mover, door, water or fog; a trigger is never water or fog.
 
 | Kind | Flag | I/O type | Page |
 | --- | --- | --- | --- |
@@ -60,14 +60,16 @@ A brush becomes something more through flags on its record, set from the **Behav
 | Physics brush (prop_physics) | `is_physics` | `brush` | [Soma physics](https://github.com/ViciousSquid/Fio/wiki/Physics) |
 | Gravity volume | `is_gravity_volume` | `gravity` | [Gravity Volumes](https://github.com/ViciousSquid/Fio/wiki/Gravity-Volumes) |
 | Clip / nodraw | every face the clip or nodraw texture | `clip` / `nodraw` (only `Hide` and `Show`) | [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures) |
-| Water, fog | a Water or Fog shader, `is_fog` | `brush` | [Water](https://github.com/ViciousSquid/Fio/wiki/Water) |
+| Water | a Water shader | `brush` | [Water](https://github.com/ViciousSquid/Fio/wiki/Water) |
+| Fog | a Fog shader, `is_fog` | `brush` | [Fog](https://github.com/ViciousSquid/Fio/wiki/Fog) |
+| Mirror | a face with the `tools/mirror.jpg` texture (*new in 4.0*) | — | [Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors) |
 | Curve | a patch block on the brush | — | [Curves](https://github.com/ViciousSquid/Fio/wiki/Curves) |
 
 A plain brush accepts `Enable`, `Disable`, `Toggle`, `Kill`, `Hide`, `Show`, `ToggleVisibility`, `SetTint`, `ClearTint`, and `GlowOn`, `GlowOff` and `ToggleGlow` (for a brush with the Glow shader; doors and movers take these too). A brush with a GUI face adds the GUI inputs and an output per GUI button ([GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor)). Brushes sharing a `brush_group` move together, and ride a mover or door in the group ([Brush Groups](https://github.com/ViciousSquid/Fio/wiki/Brush-Groups)). Terrain is its own object ([Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain)).
 
 ## Plugin entities
 
-Registered by the shipped plugins; a map that uses one turns its plugin on.
+These belong to 3.6's shipped plugins. In 4.0 Big World and Tidy are built in and work in Play. Deathmatch's entities can be placed, edited and wired, but do nothing in Play yet.
 
 | Entity | Plugin |
 | --- | --- |

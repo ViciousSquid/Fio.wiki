@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 <img width="50" height="50" alt="Sprite" title="Default Pickup sprite" src="https://github.com/user-attachments/assets/3f8c7df3-b540-43a5-8a54-8c8bf73ae29b" />
 
@@ -8,7 +8,7 @@
 
 Ticking **Collectible** switches the Prop's **Representation** to **Sprite** and gives it the pickup's sprite (the item's, the key's, the ammo box or the health sprite); unticking it switches back to **Model**.
 
-A map from before 2.5.10 that still contains `pickup` entities loads them as preserved, inert unknown entities (`editor.things.UnresolvedThing`): they are kept in the file but do nothing. Re-author them as collectable `prop_physics`.
+A map from before 2.5.10 that still contains `pickup` entities loads them as preserved, inert unknown entities: they are kept in the file but do nothing. Re-author them as collectable `prop_physics`.
 
 | Old pickup | prop_physics now |
 | --- | --- |
@@ -18,3 +18,5 @@ A map from before 2.5.10 that still contains `pickup` entities loads them as pre
 | `gun1` / `gun2` | `collect_type: "item"`, `collect_item: "gun1"` / `"gun2"` |
 
 Maps that said `collect_type: "weapon"` with `collect_weapon` are migrated to `"item"` / `collect_item` on load. A collectable with any other `collect_type` (such as the old `custom`) is recognised by its sprite: an item's shipped sprite collects that item, a key's sprite that key, the ammo box ammo, and anything else health.
+
+How they look -- spinning coins by default *in 4.0*, or neon tiles -- is set in **Settings > Appearance**: see [Items](https://github.com/ViciousSquid/Fio/wiki/Items#how-pickups-look).

@@ -1,25 +1,14 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Curves
 
 A curve is a curved surface: a quadratic Bezier patch, the way Quake III and Doom 3 make them. Pipes, arches, rounded corners, domes and curved walls are curves. A curve is a brush with a `patch` block; the block is its authored data, and everything else about it (its bounds, its collision, its render mesh) is derived from that block.
 
-| Owner | File |
-|---|---|
-| The patch block, evaluation, tessellation, collision mesh | `engine/patch_geometry.py` |
-| Shapes, Cap, Thicken, Bend, Transpose, Redisperse (after GtkRadiant's `pmesh.cpp`) | `engine/patch_tools.py` |
-| Curves that touch along an edge | `engine/patch_seams.py` |
-| Match Corner Texture | `engine/patch_corner_tex.py` |
-| The editor's curve commands | `editor/curve_commands.py` (mixed into `MainWindow`) |
-| The **Curves** panel | `editor/curves_panel.py` |
-| The **Curve** menu | `editor/ui.py` (`_build_curve_menu`) |
-| Collision built from curves | `engine/logic_collision.py` (`build_curve_collision_brushes`), `engine/physics/rigid.py` (`curve_contacts`) |
-
 ## How a curve is made of sections
 
-The control points form a grid of `width` columns and `height` rows, each odd and from `MIN_POINTS` = 3 to `MAX_POINTS` = 31. The grid is a row of 3 x 3 quadratic sections that share their edge rows and columns, so the surface is continuous and adding a section adds two rows or two columns. A 9 x 3 grid is four sections across and one down.
+The control points form a grid of `width` columns and `height` rows, each odd and from 3 to 31. The grid is a row of 3 x 3 quadratic sections that share their edge rows and columns, so the surface is continuous and adding a section adds two rows or two columns. A 9 x 3 grid is four sections across and one down.
 
-Each section is drawn with a fixed number of subdivisions each way (`DEFAULT_SUBDIVISIONS` = 8, from 1 to 32). There is no level of detail: a curve is drawn the same at any distance.
+Each section is drawn with a fixed number of subdivisions each way (8, from 1 to 32). There is no level of detail: a curve is drawn the same at any distance.
 
 A curve is **one-sided**: it shows the side its normals face, and **Invert** shows the other side.
 
@@ -32,7 +21,7 @@ A curve is **one-sided**: it shows the side its normals face, and **Invert** sho
 | A brush's right-click menu in a 2D view | **Cylinder**, **Bevel** and **Mesh** at the top of the menu. The brush is replaced by the curve, as one undo step. |
 | The panel's **Type** group | **Cylinder**, **Bevel** and **Mesh** buttons. |
 
-With one plain brush selected, a shape fills the brush's box and replaces it (GtkRadiant's `Patch_BrushToMesh`), taking the brush's first face texture, its name and its colour or tint; the toast says "*Shape* made from the brush". With no brush selected, the shape is made in a 128-unit box ahead of the camera ("Added *Shape*"); a flat **Mesh** made that way lies 16 units above the floor, facing up. A new curve without a brush to take a texture from uses `default.png`.
+With one plain brush selected, a shape fills the brush's box and replaces it, taking the brush's first face texture, its name and its colour or tint; the toast says "*Shape* made from the brush". With no brush selected, the shape is made in a 128-unit box ahead of the camera ("Added *Shape*"); a flat **Mesh** made that way lies 16 units above the floor, facing up. A new curve without a brush to take a texture from uses `default.png`.
 
 The shapes on the **Curve** menu are **Cylinder**, **Dense Cylinder**, **Very Dense Cylinder**, **Square Cylinder**, **End Cap**, **Bevel**, **Square End Cap**, **Square Bevel**, **Cone**, **Sphere**, **Dome**, **Arch** and **Curved Wall**. Cylinders have 4, 8 or 12 sections round. A **Bevel** is a quarter turn across the box from one edge to the opposite one, which rounds off a room's corner; rotate or invert it to suit. **Simple Patch Mesh...** asks for a width and a height (odd, 3 to 31) and makes a flat grid across the top of the selected brush, or ahead of the camera.
 
@@ -42,13 +31,13 @@ Every shape is made with **Collision** on.
 
 ## The Curves panel
 
-The panel opens over the Properties pane, like the Terrain Editor; its top-left button floats it in a window of its own, and **Close** closes it. There is only ever one. It edits the primary selection when that is a curve ("Editing *name*."), and otherwise says "Select a curve to edit it, or create one below. Select a brush first to make the shape fill it." Every change is one undo step.
+*In 4.0* the panel is a window beside the 3D view. **Close** closes it, and there is only ever one. It edits the primary selection when that is a curve ("Editing *name*."), and otherwise says "Select a curve to edit it, or create one below. Select a brush first to make the shape fill it." Every change is one undo step.
 
 | Group | Controls |
 |---|---|
 | **Type** | **Cylinder**, **Bevel**, **Mesh** (a 3 x 3 grid). The **Curve** menu has the other shapes. |
 | **Bend** | **Angle:** (a slider from -180 to 180 and a box from -360 to 360 degrees), **Circle radius:**, **Position along:**, **Side:** (**This side** / **Other side**), **Apply (Enter)** and **Cancel (Esc)**. Live only while Bend mode is on (below). |
-| **Control Points** | **Grid Size:** (columns x rows and sections), **Row:** and **Column:** to choose one control point, its **X:**, **Y:** and **Z:**, and **Edit Points in Views (Vertex mode)** (key `3`) to drag the points in the 2D and 3D views. |
+| **Control Points** | **Grid Size:** (columns x rows and sections), **Row:** and **Column:** to choose one control point, its **X:**, **Y:** and **Z:**, and a button that turns on the points in the views, to drag them in 2D and 3D (`Esc` leaves). A drag box takes several points and may start over another brush (*new in 4.0*). |
 | **Patch Settings** | **Horizontal:** and **Vertical:** subdivisions per section (1 to 32), **Collision**, **Cap Texture (flat)**. |
 | **Operations** | **Thicken... (Ctrl+T)**, **Transpose (Ctrl+Shift+M)**, and **Redisperse** with **Rows**, **Columns**, **Rows (Intermediate)** or **Columns (Intermediate)**. |
 
@@ -62,7 +51,7 @@ The panel opens over the Properties pane, like the Terrain Editor; its top-left 
 | **Insert > Insert (2) Columns** / **Insert (2) Rows** | `Ctrl+Shift+Num++` / `Ctrl+Num++` | Two columns or rows at the start. |
 | **Insert > Add (2) Columns** / **Add (2) Rows** | | Two at the end: the last section split in two. |
 | **Delete > First (2) Columns** / **First (2) Rows** | | Removes the first two. |
-| **Delete > Last (2) Columns** / **Last (2) Rows** | `Ctrl+Shift+Num+-` / `Ctrl+Num+-` | Removes the last two. |
+| **Delete > Last (2) Columns** / **Last (2) Rows** | `Ctrl+Shift+Num+-` / `Ctrl+Num+-` | Removes the last two. *In 4.0* the main keyboard's `+` and `-` do the same as the keypad's. |
 | **Invert** | `Ctrl+I` | Shows the curve's other side. |
 | **Matrix > Transpose** | `Ctrl+Shift+M` | Rows become columns. |
 | **Matrix > Redisperse > Rows** / **Columns** / **Rows (Intermediate)** / **Columns (Intermediate)** | `Ctrl+E` (Rows) | Spaces the control points evenly. |
@@ -111,20 +100,20 @@ The copy faces the other way and takes the curve's material, colour, subdivision
 | `Up` / `Down` | Make the circle one grid step bigger or smaller (also the mouse wheel over it in a 2D view) |
 | `Tab` | Put the circle on the curve's other side |
 
-The circle's radius is a whole number of grid steps, or a half, quarter or eighth of one for the tightest bends, so a smaller grid gives smaller circles. The whole bend is one undo step.
+The circle's radius is a whole number of grid steps, or a half, quarter or eighth of one for the tightest bends, so a smaller grid gives smaller circles. The whole bend is one undo step; an Undo during a bend takes back only the bend.
 
 Caps and seam strips are made with **Collision** off; tick it on them if they must be solid.
 
 ## Texturing
 
-Every plane of a curve carries the curve's one material, so the **Surface Inspector** and Fio's other texture tools apply to a curve as they do to a brush. A curve has one face, keyed `curve`, which is its whole surface. A curve may have a colour or tint, like any brush.
+Every plane of a curve carries the curve's one material, so the **Surface Inspector** and Fio's other texture tools apply to a curve as they do to a brush. A curve has one face, keyed `curve`, which is its whole surface. A curve may have a colour or tint, like any brush. A `tools/mirror` texture on a curve is only a picture: a [mirror](https://github.com/ViciousSquid/Fio/wiki/Mirrors) needs a flat face.
 
 ## Seams between curves
 
-Curves that touch along a whole edge (a boundary row or column of one has the same control points as a boundary row or column of the other, within 0.001 units) stay separate patches but meet without a crack or a shading seam (`engine/patch_seams.py`):
+Curves that touch along a whole edge (a boundary row or column of one has the same control points as a boundary row or column of the other, within 0.001 units) stay separate patches but meet without a crack or a shading seam:
 
 * **Subdivisions.** The subdivisions along shared edges are linked, through chains of curves, and every linked set takes the finest of them, so there is no T-junction.
-* **Normals.** Where the two surfaces join smoothly (their visible normals within `SMOOTH_DEGREES` = 30 degrees), the edge vertex takes the normalised sum of the normals of every curve meeting there. A sharper join is a crease and stays hard.
+* **Normals.** Where the two surfaces join smoothly (their visible normals within 30 degrees), the edge vertex takes the normalised sum of the normals of every curve meeting there. A sharper join is a crease and stays hard.
 
 A curve that touches nothing has no seam. The seam is runtime data (`_seam`) and is never saved.
 
@@ -132,7 +121,7 @@ A curve that touches nothing has no seam. The seam is runtime data (`_seam`) and
 
 A curve's own brush is never part of the solid world. Its planes are only the box of its control points, which holds the surface and gives the curve its bounds for picking, culling, the render table and Big World's cell index.
 
-With **Collision** on, a rough triangle mesh of the surface collides: each section at `COLLISION_SUBDIVISIONS` = 4 each way (fewer if the curve is drawn coarser), and one panel along any direction the surface runs straight. An arch's opening stays open. The mesh is filed like a Prop's **Mesh** collision, so the player, monsters, physics bodies, shots, bots, the [Spatial Grid](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) and the `showcollision` console command take it as they take a model's. A hidden curve does not collide.
+With **Collision** on, a rough triangle mesh of the surface collides: each section at 4 each way (fewer if the curve is drawn coarser), and one panel along any direction the surface runs straight. An arch's opening stays open. The mesh is filed like a Prop's **Mesh** collision, so the player, monsters, physics bodies, shots, the [Spatial Grid](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid) and the `showcollision` console command take it as they take a model's. A hidden curve does not collide.
 
 For Soma bodies a curve is a surface, not a solid: it has two sides and no inside. A body that reaches or crosses it is pushed back out to the side its centre is on. See [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics).
 
@@ -159,3 +148,7 @@ A curve is saved in the map's `brushes` like any brush, with its `patch` block:
 ```
 
 The points are row-major, in the brush's own frame (relative to `pos`). `preset` names what made the curve and is informational. The brush's `geometry.planes` are derived from the block. When a map loads, the block is checked: a malformed one (wrong sizes, a point count that does not match, non-finite numbers) is dropped and the brush stays the convex brush its planes describe; a missing plane set is derived again; a curve whose id is not a UUID is given a new one. See [Map format (.json)](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json)).
+
+## Source
+
+`patch.rs`, `patch_mesh.rs`, `patch_tools.rs`, `patch_seams.rs` and `patch_corner.rs` in `fio-rs/crates/fio-geometry/src`; `curves.rs` and `curve_bend.rs` in `fio-editor/src`; `curves_ui.rs` and `curve_mesh.rs` in `fio-app/src`.

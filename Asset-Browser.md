@@ -1,32 +1,36 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Asset Browser
 
-The **Asset Browser** (`editor/asset_browser.py`) is the dock under the 3D view where textures, models, maps and sounds are picked. It has four tabs: **Textures**, **Models**, **Maps** and **Audio**. **View > Asset Browser** shows or hides it.
+The **Asset Browser** is the dock under the 3D view where textures, models, maps and sounds are picked. It has four tabs: **Textures**, **Models**, **Maps** and **Audio**. **View > Asset Browser** shows or hides it.
 
-Every tab except Maps has a **☰** button that opens a folder panel on the left. It lists the tab's folders, then each `.fiopak` pack that holds files of the tab's kind, named after the pack, with its own folders under it. Packs are read in place, never extracted.
+*In 4.0* each tab's buttons stand in a narrow strip down the left edge of the dock, instead of a bar above the tiles; point at one for its name. Every tab except Maps has a **☰** button, left of the tabs, that opens a folder panel. It lists the tab's folders, then each `.fiopak` pack that holds files of the tab's kind, named after the pack, with its own folders under it. Packs are read in place, never extracted.
 
-**Thumbnail size** is Medium, Small or Smallest (the default). Choose it by right-clicking blank space between the tiles, or from **View > Thumbnail Size**. The choice is saved as `[AssetBrowser] thumbnail_size`.
+**Thumbnail size** is Medium, Small or Smallest (the default). Choose it from **View > Thumbnail Size**. The choice is saved as `[AssetBrowser] thumbnail_size`.
 
 ## Textures
 
-Click a texture to select it. The bar above the tiles holds:
+Click a texture to select it. The strip holds:
 
 | Control | What it does |
 | --- | --- |
-| **FACE** | Turns Face Mode on and off. In Face Mode, click a face in the 3D view to put the selected texture on it and open the Surface Inspector on that face; drag a face to move its plane (Ctrl-drag shears it). **Esc** leaves Face Mode |
-| **INSPECT** | Opens or closes the Surface Inspector (also **T**) |
-| Tint button | Tints the selected brush |
-| Decal button | The Decal tool: the grid shows `textures/decals`; pick an image, then click a surface in the 3D view to place it. Click the button again to go back to the folder you were in ([Decals](https://github.com/ViciousSquid/Fio/wiki/Decals)) |
+| **Texture Lock** (a padlock) | On (shut, orange): textures go with their brush, and stretch as it is resized. Off (open): they stay where they are while the brush is moved or resized. See [Surface Inspector and Texturing](https://github.com/ViciousSquid/Fio/wiki/Surface-Inspector-and-Texturing#texture-lock) |
+| **FACE** (a cube) | Turns Face Mode on and off (also **F**). In Face Mode, click a face in the 3D view to put the selected texture on it and open the Surface Inspector on that face. **Esc** leaves Face Mode |
+| **FIT** (four arrows) | Fits the texture to the face, or to the selected brush's faces |
+| **Tint** | Opens the colour picker for the selected brush. The brush takes the colour as you let go of the mouse. On a textured brush it tints the textures |
+| **DECAL** | The Decal tool: the grid shows `textures/decals`; pick an image, then click a surface in the 3D view to place it. Click the button again to go back to the folder you were in ([Decals](https://github.com/ViciousSquid/Fio/wiki/Decals)) |
 
-Right-click the empty space beside the Tint and Decal buttons to make them small or large.
+*New in 4.0:*
+
+- **Middle-click** a face in the 3D view to pick it without Face Mode; the next texture you click goes on it.
+- **Drag** a texture from its tile onto a face in the 3D view.
 
 Shift, scale, rotation, Fit, Natural and Axial mapping, and texturing every face of a brush at once, are all in the Surface Inspector: see [Surface Inspector and Texturing](https://github.com/ViciousSquid/Fio/wiki/Surface-Inspector-and-Texturing).
 
 <img src="https://github.com/user-attachments/assets/fd4ea706-55bb-4122-a020-b0554e5a3bc3" width="350">
 
 - The top level of the tab leaves out the `decals`, `effects`, `cookies` and `terrain` folders: images the engine and its tools use, not brush textures. Each still shows when its folder is opened.
-- The `tools` folder holds the tool textures (`tools/nodraw.jpg`, `tools/clip.jpg`, `tools/gui.png`). A `nodraw` face is never drawn ([Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) applies it to hidden faces); see [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures). The trigger and gravity textures are never listed: a brush gets them from its checkbox.
+- The `tools` folder holds the tool textures (`tools/nodraw.jpg`, `tools/clip.jpg`, `tools/gui.png` and, *new in 4.0*, `tools/mirror.jpg`, which makes a face a [mirror](https://github.com/ViciousSquid/Fio/wiki/Mirrors)). A `nodraw` face is never drawn ([Autocaulk](https://github.com/ViciousSquid/Fio/wiki/Autocaulk) applies it to hidden faces); see [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures). The trigger and gravity textures are never listed: a brush gets them from its checkbox.
 - An animated GIF plays when its tile is clicked and stops when it is clicked again.
 - Texture folders dropped into `assets/textures` appear in the folder panel. A map's textures are loaded with the map, not all at start-up.
 
@@ -34,7 +38,7 @@ Shift, scale, rotation, Fit, Natural and Axial mapping, and texturing every face
 
 Browses the OBJ and GLB models in `assets/models`. Each tile is a shaded, textured render of the model; set `[AssetBrowser] WireframePreviews = True` in `settings.ini` for wireframe previews instead. A tile's border tells the file type: orange for GLB, green for OBJ.
 
-Select a model and press **Add to Scene** to add it as a model [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) just ahead of the editor camera. Models reached only through a Prop preset (the oil barrel and its variants) or used only by the engine are not listed.
+Select a model and press **+** to add it as a model [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop) just ahead of the editor camera. *In 4.0* a double-click does the same, and you can drag a model from its tile into a view. Models reached only through a Prop preset (the oil barrel and its variants) or used only by the engine are not listed.
 
 A Z-up OBJ is turned Y-up when it loads; `# fio:up=y` (or `=z`) in the file overrides the guess.
 
@@ -42,12 +46,13 @@ A Z-up OBJ is turned Y-up when it loads; `# fio:up=y` (or `=z`) in the file over
 
 ## Maps
 
-Lists the maps in `maps/`; double-click loads one. Click the **Showing:** link to switch the tab to **Packages**, where double-click plays a [`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive).
+Lists the maps in `maps/`; double-click loads one. The strip switches the tab between **Maps** and **Packages**; 4.0 lists packages ([`.fiopak`](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive)) but does not play them.
 
 ## Audio
 
-Lists the sounds a [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker) can play, as a list of name, length and a play button. Click the **Showing:** link to switch between **Sounds** (`assets/sounds`) and **Music** (`assets/music`); Speakers play only from those two folders.
+Lists the sounds a [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker) can play, as a list of name, length and a play button. The strip switches between **Sounds** (`assets/sounds`) and **Music** (`assets/music`); Speakers play only from those two folders.
 
 - The play button previews the sound, and becomes a stop button while it plays.
-- **Give to Speaker** sets the selected sound as the `sound_file` of every selected Speaker, as one undo step. Double-clicking a sound does the same.
+- **Give to Speaker** sets the selected sound as the `sound_file` of every selected Speaker, as one undo step.
+- **+** (*new in 4.0*) adds a new Speaker with the selected sound ahead of the editor camera.
 - Sounds the engine plays by itself in normal gameplay (gunshots, splashes, pain cries) are not listed: a mapper does not place them.

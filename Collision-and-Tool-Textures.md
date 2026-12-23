@@ -1,19 +1,17 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Collision and Tool Textures
 
-This page covers two things that decide what collides with what: the **tool textures** (clip, nodraw, trigger, gravity and GUI), which mark what a brush or face *is* rather than how it looks, and the **Simplified** collision of models, which makes a Prop collide as a few convex pieces instead of its triangles.
+This page covers two things that decide what collides with what: the **tool textures** (clip, nodraw, trigger, gravity, GUI and mirror), which mark what a brush or face *is* rather than how it looks, and the **Simplified** collision of models, which makes a Prop collide as a few convex pieces instead of its triangles.
 
-| Owner | File |
+| Owner | File (in `fio-rs/crates`) |
 |---|---|
-| Tool texture names, the pack, old names, opacity | `engine/tool_textures.py` |
-| Which brush kinds exclude each other; clip and nodraw rules; `clip_filters` | `engine/brush_kinds.py` |
-| Clip or nodraw on every face, or on one | `engine/brush_faces.py` (`is_clip`, `solid_tool_kind`, `is_nodraw_texture`) |
-| The actors a trigger detects and a clip brush blocks | `engine/actor_filters.py` |
-| Generating a Simplified shape from a model | `engine/collision_simplify.py` |
-| A model's collision file and the brushes it is edited as | `engine/collision_file.py` |
-| **Edit**, **Save** and **Discard** on a model's collision | `editor/collision_edit.py` |
-| Building the collision Play uses | `engine/logic_collision.py`, `engine/spatial_grid.py` ([Spatial Grid](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid)) |
+| Tool texture names, old names | `fio-geometry/src/tool_textures.rs` |
+| Which brush kinds exclude each other; clip and nodraw rules | `fio-geometry/src/kinds.rs`, `faces.rs` |
+| Generating a Simplified shape from a model | `fio-physics/src/collision_simplify.rs` |
+| A model's collision file | `fio-physics/src/collision_file.rs` |
+| **Edit**, **Save** and **Discard** on a model's collision | `fio-editor/src/collision_edit.rs` |
+| Building the collision Play uses | `fio-physics/src/grid.rs` ([Spatial Grid](https://github.com/ViciousSquid/Fio/wiki/Spatial-Grid)) |
 
 ## Tool textures
 
@@ -24,8 +22,9 @@ This page covers two things that decide what collides with what: the **tool text
 | Trigger | `tools/trigger.jpg` | A trigger's faces. |
 | Gravity | `tools/gravity.jpg` (white "Gravity" on purple) | A gravity volume's faces. |
 | GUI | `tools/gui.png` | A GUI surface: unlike the others it is drawn, with the GUI the brush holds for that face shown over it (`gui_faces` on the brush). See [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor). |
+| Mirror | `tools/mirror.jpg` | *New in 4.0.* A face that reflects the world. It too is drawn. See [Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors). |
 
-They live under `assets/textures/tools/` inside `assets/editor_tools.fiopak`, which is read in place like any other pack. A face names one by its `tools/` name, for example `tools/clip.jpg`. `python tools/make_editor_tools_pack.py` rebuilds the pack: it draws the gravity and GUI textures and copies clip, nodraw and trigger from the pack as it is.
+They live under `assets/textures/tools/` inside `assets/editor_tools.fiopak`, which is read in place like any other pack. A face names one by its `tools/` name, for example `tools/clip.jpg`.
 
 The **Asset Browser** never lists the trigger and gravity textures. A brush gets them when it becomes a trigger or a gravity volume, from its checkbox or menu, and the textures its faces had before come back when it stops being one (they are kept in the brush's `plain_face_textures`, which is saved with the map).
 
@@ -33,7 +32,7 @@ Clip, nodraw, trigger and gravity always tile at their natural size (one texel a
 
 ### Old names
 
-Older maps name tool textures at the top of the textures folder (`nodraw.jpg`, `textures/clip.jpg`, `/assets/textures/nodraw.jpg`, any case or slash) and give a gravity volume the trigger texture. Every map is checked as it loads, in the editor and in the player, whatever its version (`tool_textures.migrate_brush`): those names become the `tools/` names, and a gravity volume's faces take `tools/gravity.jpg`, its earlier face textures kept in `plain_face_textures`. The next save writes the new names. Nothing else changes, and the map version does not. A texture of the same name in another folder is left alone.
+Older maps name tool textures at the top of the textures folder (`nodraw.jpg`, `textures/clip.jpg`, `/assets/textures/nodraw.jpg`, any case or slash) and give a gravity volume the trigger texture. Every map is checked as it loads, whatever its version those names become the `tools/` names, and a gravity volume's faces take `tools/gravity.jpg`, its earlier face textures kept in `plain_face_textures`. The next save writes the new names. Nothing else changes, and the map version does not. A texture of the same name in another folder is left alone.
 
 ## Nodraw on some faces
 
@@ -57,13 +56,13 @@ A brush with clip on every face is a **clip brush**; one with nodraw on every fa
 | Line of sight (monsters) | not blocked | blocked |
 | Light | not blocked (casts no shadow) | blocked |
 
-A map saved with a clip or nodraw brush that is also something else is mended at load (`brush_kinds.sanitise`) and a warning is printed; it is never refused.
+A map saved with a clip or nodraw brush that is also something else is mended at load and a warning is printed; it is never refused.
 
 ### Blocks
 
 A clip brush's **Clip** box has **Blocks:** with **Player**, **Physics Props** and **Monsters**, all three ticked by default. A clip brush is solid only to the actors that are ticked. The map stores this as `clip_filters`, a list of `player`, `props` and `monsters`; with no `clip_filters` it blocks all three. A nodraw brush has no Blocks setting, because it blocks everything.
 
-When the collision grid is built, each clip brush gets a runtime `_passes` mask of what goes through it: bullets, projectiles and sight always (`PASS_SHOTS` 8), plus `PASS_PLAYER` 1, `PASS_PROPS` 2 or `PASS_MONSTERS` 4 for each actor its Blocks leaves out. Every query of the grid can say which of these it is, so a player move ignores a clip brush that lets the player through.
+The player, props, monsters and shots each ask only what is solid to them, so a player's move ignores a clip brush that lets the player through.
 
 ### Trigger filters
 
@@ -102,12 +101,12 @@ Maps keep the shape they saved. A Prop record that names no shape is Mesh. A Pro
 
 ### prop_physics always collides as Simplified
 
-Every `prop_physics` collides as its Simplified shape, whether it is new, converted from a Prop or loaded, whatever the map, a preset or a plugin saved (`engine/prop_entity.py`: `PROP_PHYSICS_COLLISION_SHAPE = 'simple'`, held by `physics_collision_shape`). Its Physics tab shows the **Collision Shape** row disabled at **Simplified**; **Show** and **Edit** still work on it. Two kinds of body are exempt: a brush made `prop_physics` (its own faces or box) and an explosion's shards (`is_debris`, which keep their tuned box). See [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics).
+Every `prop_physics` collides as its Simplified shape, whether it is new, converted from a Prop or loaded, whatever the map or a preset saved. Its Physics tab shows the **Collision Shape** row disabled at **Simplified**; **Show** and **Edit** still work on it. Two kinds of body are exempt: a brush made `prop_physics` (its own faces or box) and an explosion's shards (`is_debris`, which keep their tuned box). See [Physics](https://github.com/ViciousSquid/Fio/wiki/Physics).
 
 ### Where the pieces come from
 
 1. **The model's collision file**, when it has one (below).
-2. **Generated** from the model (`engine/collision_simplify.py`), when the result is usable.
+2. **Generated** from the model when the result is usable.
 3. **The model's own triangles**, when neither is possible.
 
 Generation cuts the model's bounds into a grid of `RESOLUTION` = 16 cells along its longest side and marks every cell a triangle passes through. It closes holes up to `CLOSE_CELLS` = 3 cells across within each slice (a railing's posts become a wall, a walkway open to the sky stays open), fills space the outside cannot reach (a barrel's inside), merges the solid cells into boxes, and pulls each exposed box face back to the model's surface. With more than `MAX_BOXES` = 48 boxes it tries a coarser grid (`FALLBACK_RESOLUTION` = 10); past that there is no simplified shape. A model whose own triangles are already fewer than the boxes would need has none either.
@@ -137,10 +136,10 @@ A model's collision file is `<model>.collision.json` beside the model (`catwalk_
 The **Collision** tab of a Prop, and the Physics tab of a `prop_physics`, have:
 
 * **Show**: draws the selected model's collision in the 2D and 3D views as Play builds it: Simplified pieces in green outline, Mesh in cyan, AABB in yellow. Changing the choice redraws it at once. It is saved as `[Display] show_model_collision`.
-* **Edit**: puts the model's collision into the scene as clip brushes, one per piece, where the Prop is. The pieces are the collision file's, else the generated ones (even ones Play would not use), else one box around the model. They are ordinary brushes marked `collision_of` with the Prop's id: move, resize, the gizmo, **Vertex**/**Edge**/**Face** modes, adding and deleting corners, cloning and deleting all work, with undo. A copy of a piece is a piece of the same Prop. While any pieces are in the scene, Play collides with them instead of the Prop. While editing, the button reads **Select Pieces**.
+* **Edit**: puts the model's collision into the scene as clip brushes, one per piece, where the Prop is. The pieces are the collision file's, else the generated ones (even ones Play would not use), else one box around the model. They are ordinary brushes marked `collision_of` with the Prop's id: moving, cloning and deleting work, with undo. Their corners, edges and faces can be edited too. A copy of a piece is a piece of the same Prop. While any pieces are in the scene, Play collides with them instead of the Prop. While editing, the button reads **Select Pieces**.
 * **Save**: takes the pieces back into the model's space, writes the model's collision file and takes them out of the scene.
 * **Discard**: takes the pieces out and writes nothing.
 
 Edit, Save and Discard are each one undo step. A selected piece's Properties page has a **Collision** box ("A piece of the collision of *name* ...") with **Save**, **Discard** and **Select Model**.
 
-Corner editing works on any brush, not only collision pieces: in **Vertex** mode **Delete** removes the selected corners and the brush becomes the hull of the corners left (a brush that would be left flat is kept as it was), and **Ctrl**+drag on an edge pulls a new corner out of it.
+The corners of any brush can be moved in **Vertex** mode (`Shift+V`).

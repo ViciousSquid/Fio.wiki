@@ -1,8 +1,8 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Prop
 
-A **Prop** is a world object drawn as a model or a camera-facing sprite. There are two kinds, both in `engine/prop_entity.py` (runtime in `engine/prop_runtime.py`):
+A **Prop** is a world object drawn as a model or a camera-facing sprite. There are two kinds:
 
 * **Prop** (`type: "prop"`) is scenery. It collides (Off, AABB, Mesh or Simplified) and does nothing else: it is never simulated, carried, collected or blown up. Every model added from the Asset Browser is a plain Prop.
 * **`prop_physics`** (`type: "prop_physics"`) is the Prop that does: it is simulated by [Soma](https://github.com/ViciousSquid/Fio/wiki/Physics), and only it can be carried, collected or explode. It is a Prop in every other way and has every I/O input, output and handler a Prop has.
@@ -18,7 +18,7 @@ A **Prop** is a world object drawn as a model or a camera-facing sprite. There a
 
 **Convert To → Prop Physics** keeps the Prop's model, look, name and connections and adds a prop_physics's defaults: solid, pulled by gravity, carryable. **Convert To → Prop** makes a prop_physics still scenery that only collides; its physics, carrying, collecting and exploding settings are dropped. A selection with both kinds offers both, each converting the Props it applies to.
 
-A plain Prop has none of the prop_physics settings: loading a `prop` record strips them. A `prop` record that asks for anything only a prop_physics does (`physics_enabled`, `carry_enabled`, `collect_enabled` or `explosive`) loads as a `prop_physics`. A record of the old `model` entity type loads as a plain Prop, solid with AABB collision, as it was saved. Maps can be migrated in bulk with `tools/migrate_prop_physics.py`.
+A plain Prop has none of the prop_physics settings: loading a `prop` record strips them. A `prop` record that asks for anything only a prop_physics does (`physics_enabled`, `carry_enabled`, `collect_enabled` or `explosive`) loads as a `prop_physics`. A record of the old `model` entity type loads as a plain Prop, solid with AABB collision, as it was saved.
 
 ## Representation
 
@@ -47,7 +47,7 @@ A plain Prop chooses its collision on its **Collision** tab:
 
 A plain Prop with no collision set is solid as **Mesh**. A model newly placed from the editor starts as **Simplified** while `settings.ini` `[Settings] simplified_collision` is `True` (the shipped value), else **Mesh**; the presets keep their AABB. `collision_size` (`[0, 0, 0]`: derive from the model) overrides the box.
 
-**Every prop_physics collides as its Simplified shape**, whether new, converted or loaded, whatever the map or a plugin asks for. Its **Collision Shape** row shows **Simplified** and cannot be changed. Only bodies the engine makes keep their own shapes: a brush made prop_physics, and an explosion's shards.
+**Every prop_physics collides as its Simplified shape**, whether new, converted or loaded, whatever the map asks for. Its **Collision Shape** row shows **Simplified** and cannot be changed. Only bodies the engine makes keep their own shapes: a brush made prop_physics, and an explosion's shards.
 
 Simplified pieces come from the model's collision file, `<model>.collision.json` beside the model, when it has one, and are generated otherwise. **Show** draws them and **Edit** puts them in the scene as clip brushes to edit with every brush tool; **Save** writes the file, **Discard** writes nothing. The file belongs to the model, so every Prop showing it collides the same way. See [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures).
 
@@ -57,7 +57,7 @@ A prop_physics's **Properties** tab starts with **Interaction**: **Carryable** a
 
 | Key | Default | Meaning |
 | :--- | :--- | :--- |
-| `carry_enabled` | `true` for a newly placed prop_physics | The player can pick it up |
+| `carry_enabled` | `true` for a newly placed prop_physics | The player can pick it up, if it weighs under 200 kg |
 | `carry_reach`, `carry_distance` | `110`, `55` | Pick-up reach; holding distance (Advanced tab) |
 | `carry_offset` | `[0, -6, 0]` | Held offset (Advanced) |
 | `drop_velocity`, `drop_angular_velocity` | `0`, zeros | Motion given on dropping (Advanced) |
@@ -67,7 +67,8 @@ A prop_physics's **Properties** tab starts with **Interaction**: **Carryable** a
 | `collect_value` | `25` (ammo: `8`) | Amount |
 | `collect_key_name` | `blue_key` | Key given for `key`: `blue_key`, `red_key`, `yellow_key` |
 | `collect_activation` | `walk_over` | `walk_over` or `use` |
-| `collect_respawns`, `collect_respawn_time` | `false`, `20` s | Whether and when it comes back |
+| `collect_by` | `everyone` | **Who can collect?**: `everyone`, `players` or `monsters`. Monsters take health, ammo, keys and weapons, and only those set to [collect them](https://github.com/ViciousSquid/Fio/wiki/Monster). *New in 4.0* |
+| `collect_respawns`, `collect_respawn_time` | `false`, `20` s | Whether and when it comes back. It comes back where it was placed, wherever it was taken (one attached to a mover stays with it) |
 | `collect_custom_sprite` | `""` | Sprite override (health pickups only) |
 | `collect_lit` | `true` | The pickup's sprite is shaded by the lights around it (see [Items](https://github.com/ViciousSquid/Fio/wiki/Items)) |
 | `collect_collected` | `false` | Runtime state, saved in save games |
@@ -77,11 +78,13 @@ A prop_physics's **Properties** tab starts with **Interaction**: **Carryable** a
 | `bounciness`, `rolls`, `topples` | `0.0`, `false`, barrels `true` | Material; see [Soma physics](https://github.com/ViciousSquid/Fio/wiki/Physics) |
 | `explosive` and the `explosion_*`, `burn_time`, `fuse`, `wreck` settings | `false` | See [Effects, Explosions and Shaker](https://github.com/ViciousSquid/Fio/wiki/Effects-Explosions-and-Shaker#explosive-props-barrels) |
 
+*New in 4.0:* a brush made prop_physics can be carried too. **Carryable** is on its **Physics** tab, with the same reach, distance, offset and drop settings.
+
 Mass is kilograms everywhere. A map or save without the top-level `mass_unit: "kg"` marker was written in the old unit (the standard body weighing 1): each stored mass is multiplied by 20 once as it is read, and the file carries the marker when saved again.
 
 ## Animation: Rotate
 
-A model Prop (either kind) can rotate about one of its own axes, set on the **Animation** tab and previewed there (`engine/model_rotate.py`). The angle is runtime state, never saved: leaving Play puts every model back as it was placed. A solid model's collision turns with it.
+A model Prop (either kind) can rotate about one of its own axes, set on the **Animation** tab and previewed there. The angle is runtime state, never saved: leaving Play puts every model back as it was placed. A solid model's collision turns with it.
 
 | Key | Default | Meaning |
 | :--- | :--- | :--- |
@@ -118,16 +121,14 @@ A model Prop (either kind) can rotate about one of its own axes, set on the **An
 | :--- | :--- |
 | `OnCarried` / `OnDropped` | The player picks it up / lets go |
 | `OnRest` | A physics body comes to rest |
-| `OnCollected` | It is collected. The activator is the collector (the player, or a plugin's actor) |
+| `OnCollected` | It is collected. The activator is the player, or the monster that took it |
 | `OnRespawn` | A collected Prop returns |
 | `OnBurn` | An explosive prop catches fire |
 | `OnExplode` | An explosive prop explodes |
 | `OnRotateStarted` / `OnRotateStopped` | A model starts rotating / comes to rest (a Turn model: at either end) |
-| `OnTidied` | Fired by the [Tidy plugin](https://github.com/ViciousSquid/Fio/wiki/Tidy-Plugin) |
+| `OnTidied` | The Prop was put away in a Tidy Receptacle ([Tidy](https://github.com/ViciousSquid/Fio/wiki/Tidy-Plugin)) |
 
-## For plugins
-
-`PropSession.collect_prop(prop, grant=..., collector=...)` collects a Prop for a non-player actor: `grant(kind, amount, item)` applies the reward and may refuse; the Prop domain still owns consumption, physics, I/O and respawn. The Deathmatch bots use it. Call it on the logic thread.
+## In the map file
 
 ```json
 {"type": "prop_physics", "pos": [60, 16, 40],
@@ -135,7 +136,7 @@ A model Prop (either kind) can rotate about one of its own axes, set on the **An
                 "collect_type": "item", "collect_item": "gun2"}}
 ```
 
-Tests: `tests/physics/`, `tests/engine/test_prop_physics.py`, `tests/editor/test_prop_convert_menu.py`, `tests/e2e/test_custom_items.py`, `tests/logic/`.
+Code: `props.rs`, `pickups.rs` and `model_rotate.rs` in `fio-rs/crates/fio-sim/src`.
 
 ## See also
 

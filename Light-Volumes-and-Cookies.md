@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Light Volumes and Cookies
 
@@ -7,27 +7,24 @@ Two ways to shape light beyond a plain point [Light](https://github.com/ViciousS
 * A **Light Volume** lights exactly a box and nothing outside it, from a light source that can be anywhere. Use it to light a shaft from above without lighting the room beside it, or to light one side of a wall and stop at a doorway.
 * A **light cookie** is an image a point Light projects onto everything around it, in every direction, like a lamp shade with a picture on it.
 
-Both work in the classic renderer and in [HD_High](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer).
+Both work in the Classic renderer and in [Advanced](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) (HD_High in 3.6).
 
 ## Light Volume
 
 | | |
 | :--- | :--- |
-| Class | `editor/things.py: LightVolume` |
 | `type` in the map | `light_volume` |
-| Lighting | `engine/light_volumes.py`; the shaders' light hook (`LIGHT_VOLUME_GLSL` in `engine/shaders.py`) |
-| 2D handles | `editor/light_volume_handles.py`; 3D view drawing `engine/view_light_volumes.py` |
 | Make one | 2D view: right-click a selected brush → **Convert To:** → **Light Volume**, or tick **Light volume** in the brush's **Behaviours** |
 
 A Light Volume is made from a brush. **Convert To → Light Volume** replaces the brush with a Light Volume filling its world box (an angled or turned brush included), its light source at the centre. The brush was only the sizing guide and is removed; one undo puts it back. A locked brush is refused.
 
-It has no icon. In the 2D views it is its box with eight handles (four corners and the middle of each edge) and a marker for its light source. Dragging a handle moves those sides and keeps the opposite ones, as a brush's handles do; the light source stays where it is in the world while the box changes around it. Dragging the marker moves the source in the view's plane. Both snap while grid snap is on, and a whole drag is one undo step. No edge goes below 8 units. In the 3D view the box is dashed in the light's colour with a marker at the source; selected, the box is solid and a dotted line joins its centre to the source.
+It has no icon. In the 2D views and the 3D view it is its box, with a marker for its light source; click the box's outline or the marker to select it. Move it like any entity, and set its size and the place of the source under **Volume Size** and **Light Source**. In a 2D view, drag its handles to move its sides, and the marker to move the source.
 
 ### How it lights
 
 Light falls on each surface from the source: which way a surface faces it, and the shadows it casts, are the source's. How bright the light is depends only on where in the box the surface is. A surface leaning away from the source is dimmer, as from any lamp; raising the source lights a floor more evenly. The box is lit to its faces (a floor it rests on is inside it), and the light softens out over 16 units past them rather than stopping at a hard line.
 
-The volume is a row of the frame's light list, like any Light, so it counts towards the same light budget. Its reach (the radius every light has) is the distance from the source to the box's farthest corner. A map without light volumes compiles none of their code into its shaders.
+The volume is a row of the frame's light list, like any Light, so it counts towards the same light budget. Its reach (the radius every light has) is the distance from the source to the box's farthest corner.
 
 ### Properties
 
@@ -61,7 +58,7 @@ A Light Volume has no I/O inputs or outputs of its own.
 
 ## Light cookies
 
-A point Light with **Project Image (Cookie)** ticked and a **Cookie Image** set projects that image's colours through 360 degrees (`engine/light_cookies.py`). The image is square and laid out as an octahedral direction map: every direction out of the light is one texel, so the picture stretches with distance as a projected picture does, and softens towards the light's radius.
+A point Light with **Project Image (Cookie)** ticked and a **Cookie Image** set projects that image's colours through 360 degrees. The image is square and laid out as an octahedral direction map: every direction out of the light is one texel, so the picture stretches with distance as a projected picture does, and softens towards the light's radius.
 
 Orientation (Y is up):
 
@@ -83,7 +80,7 @@ So the floor under a light shows the picture the right way round in the editor's
 
 Without **Casts Shadows** a cookie light lights through walls, as any light without shadows does.
 
-**Cost.** An ordinary light pays nothing. Each image is loaded once into one shared texture array (512×512 a layer on the desktop, 256×256 on low-power GPUs), up to 64 images; lights past that light without a cookie. There is no extra pass or draw call, and the shader samples the image only for a light that has one.
+**Cost.** An ordinary light pays nothing. Each image is loaded once into one shared texture array (512×512 a layer), up to 64 images; lights past that light without a cookie. There is no extra pass or draw call, and the shader samples the image only for a light that has one.
 
 ## See also
 

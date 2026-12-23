@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 <img width="50" height="50" alt="image" src="https://github.com/user-attachments/assets/cd16b58e-d215-4af0-8e57-8ae26089c443" />
 
@@ -10,16 +10,7 @@ To light exactly a box and nothing outside it, use a [Light Volume](https://gith
 
 | | |
 | :--- | :--- |
-| Class | `editor/things.py: Light` |
 | `type` in the map | `light` |
-| Render projection | `engine/entity_table.py: EntityTable` columns `light_color` (3 × float32), `light_params` (intensity, radius), `light_enabled`, `light_casts_shadows` |
-| Light selection per frame | `engine/renderer/core/visibility.py: _get_active_lights`, `engine/renderer/core/light_stream.py: LightStream` |
-| Upload and shadows | `engine/renderer/forward/lighting.py` |
-| Input handlers | `editor/io_handlers.py` (`light_*`), logic thread |
-| Fades | `engine/logic_timing.py: LogicTiming.start_light_fade`, `update_light_fades` |
-| Mover parenting | `engine/logic_parenting.py: LogicParenting._init_parented_lights`, `_update_parented_lights` |
-| Paths | `engine/light_paths.py: LightPaths` |
-| Cookies | `engine/light_cookies.py` |
 | Editor icon | `assets/sprites/light.png` |
 | Place it | 2D view right-click → **Light** |
 
@@ -28,7 +19,7 @@ To light exactly a box and nothing outside it, use a [Light Volume](https://gith
 | Key | Type | Default | Editor | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `colour` | `[r, g, b]`, 0–255 | `[255, 255, 255]` | colour picker | Light colour. The renderer divides by 255 and clamps each channel to 0–1; a malformed value is read as white. The key is spelled `colour` (a stray `color` key, present in some shipped maps, is ignored) |
-| `intensity` | float | `1.0` | *Intensity* spin box | Brightness multiplier. `SetBrightness` clamps to 0–10 and Ctrl+wheel to 0.1–10; the spin box itself does not clamp |
+| `intensity` | float | `1.0` | *Intensity* spin box | Brightness multiplier. `SetBrightness` clamps to 0–10; the spin box itself does not clamp |
 | `radius` | float, world units | `512.0` | *Radius* spin box | Distance at which the light's contribution reaches zero |
 | `state` | string | `"on"` | *Enabled* checkbox | `"on"` or `"off"`. The renderer treats the strings `1`, `true`, `yes`, `on` (any case) and boolean `true` as on, everything else as off |
 | `show_radius` | bool | `false` | *Show Radius* checkbox | Draw the radius circle in the 2D views (editor only). Legacy string values `"True"` / `"False"` are accepted |
@@ -44,10 +35,8 @@ To light exactly a box and nothing outside it, use a [Light Volume](https://gith
 | `path_target` | string | `""` | **Follow Path** checkbox + **Path Start** list | The PathNode the light travels to first. Empty: the light stays put |
 | `path_speed` | float | `64.0` | **Path Speed** (0–100000 u/s) | World units a second, times each node's Speed |
 | `path_start_on` | bool | `true` | **Start moving with Play** checkbox | Off: the light waits where it is for `StartPath` |
-| `hidden` | bool | absent | — | Set by `Hide` / `Show` / `ToggleVisibility` / `Kill`. A hidden light does not light or take a shadow slot **in Play**; in the editor it still lights |
+| `hidden` | bool | absent | — | Set by `Hide` / `Show` / `ToggleVisibility` / `Kill`. A hidden light does not light or take a shadow slot **in Play**; in the editor it still lights, unless **Settings > Editor > Hidden lights give no light** is on |
 | `name`, `id`, `io_enabled` | | | | Common to all Things |
-
-Editor shortcuts with a Light selected in a 2D view: **Shift + wheel** changes `radius` in steps of 32 (minimum 32); **Ctrl + wheel** changes `intensity` in steps of 0.1 (0.1–10).
 
 The path rows are disabled while the light is attached to a mover.
 
@@ -84,23 +73,21 @@ The path rows are disabled while the light is attached to a mover.
 
 ## Runtime behaviour
 
-**Fades.** The *nominal intensity* is captured the first time `FadeIn` or `FadeOut` runs on a light in a play session: its current `intensity`, or `1.0` if that is 0. It is held on the instance (`_fade_nominal`), never saved, and cleared at Play start. `LogicTiming.update_light_fades` interpolates `intensity` linearly each logic tick. A duration of 0 (or a negative one) applies the end state at once; in that case `FadeOut` does **not** fire `OnTurnedOff`. Starting a new fade replaces the one in progress and continues from the current intensity. Fades are cleared when Play starts and stops.
+**Fades.** The *nominal intensity* is captured the first time `FadeIn` or `FadeOut` runs on a light in a play session: its current `intensity`, or `1.0` if that is 0. It is never saved, and forgotten when Play starts. `intensity` changes evenly over the time given. A duration of 0 (or a negative one) applies the end state at once; in that case `FadeOut` does **not** fire `OnTurnedOff`. Starting a new fade replaces the one in progress and continues from the current intensity. Fades are cleared when Play starts and stops.
 
 After a `FadeOut` the light's `intensity` is 0. `TurnOn` only sets `state`, so it will not bring the light back; use `FadeIn` (a duration of `0` is instant) or `SetBrightness`.
 
-**Which lights are drawn.** Lights and light-emitting Effects share one list (`EntityTable.light_slots`). A light contributes when its `state` is on and, in Play, it is not hidden.
+**Which lights are drawn.** Lights, light-emitting Effects and glowing brushes share one list. A light contributes when its `state` is on and, in Play, it is not hidden.
 
-* In the editor every such light is submitted.
-* In Play only lights within `ACTIVE_LIGHT_RANGE` = 2048 units of the player are used, nearest first (`LightStream`), so a map may contain more lights than the shaders can evaluate. A lit light stays lit until it is 2304 units away (`DEACTIVATION_RANGE`, hysteresis), and its rendered intensity eases to zero over the last 256 units inside the activation boundary; the authored `intensity` is not changed.
-* Shader capacity is `MAX_LIGHTS` = 128 per frame (`engine/shaders.py`); water and terrain shaders use the nearest 8 (`MAX_LIGHTS_WATER`, `MAX_LIGHTS_TERRAIN`), the main brush shaders 48 (`MAX_LIGHTS_ARM`) when the renderer is in low-power mode, and the Android player 32 (`MAX_LIGHTS_PLAYER`).
-* The [HD_High renderer](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) uses Forward+ when 10 or more lamps are in the frame: lamps are sorted into clusters (a 32 × 32 grid over the floor plan, 4 layers high), each listing at most 32 lamps, and a pixel only tests its cluster's lamps. Where a cluster is reached by more lamps than that, or with fewer than 10 lamps, every lamp is tested.
-* Shadows: of the active lights with `casts_shadows`, the `MAX_SHADOW_LIGHTS` = 8 nearest the camera get a depth cube-map each, at the light's own `shadow_map_size` or the global one.
+* Up to 128 lights are drawn in a frame. Lights past that are left out, the first in the map being kept.
+* The world is divided into a grid of 32 × 32 cells over the floor plan, each knowing which lights reach it, so a surface is only lit by the lights near it. *New in 4.0:* both renderers do this, and a cell has no limit of its own.
+* Shadows: of the lights with `casts_shadows`, the 8 nearest the camera get a depth cube-map each, at the light's own `shadow_map_size` or the global one.
 
 **Attached lights.** At Play start each light with a non-empty `parent_mover` is bound to the first mover brush (`is_mover`) of that name; a missing mover prints a warning and the light stays where it is. Each logic tick the light is moved to the mover's centre plus `parent_offset`. When Play stops the light returns to its authored position. `maps/dLight_Test.json` and `maps/dLight2_Test.json` are worked examples. A light attached to a mover ignores its path.
 
 **Paths.** A light whose `path_target` names a PathNode glides from where it was placed to that node, then on along each node's `next_node`, at `path_speed` times each node's Speed, pausing for each node's Wait Time. A chain that leads back to an earlier node loops for ever; at the end of an open chain the light stays and fires `OnPathEnd`. Unlike a mover, a light glides at constant speed rather than easing in and out of each node. Only its position moves, and it returns to where it was placed when Play stops.
 
-**Persistence.** I/O inputs write the authored properties (`state`, `intensity`, `colour`, `casts_shadows`). Unless *Settings → Play Modes → Restore the world when leaving Play* is on, the editor keeps those values after Play and a subsequent save writes them.
+**After Play.** I/O inputs write the light's own properties (`state`, `intensity`, `colour`, `casts_shadows`). Stop puts the authored values back, unless *Settings → Play Modes → Restore the world when leaving Play* is off.
 
 ## In the map file
 
@@ -121,13 +108,9 @@ From `maps/Light_Test.json`:
 }
 ```
 
-## Known inconsistencies
+## Source
 
-* The Property editor's *Enabled* checkbox reads `state` with `bool(value)`, so it shows as checked for both `"on"` and `"off"`, and it writes a boolean (`true` / `false`) rather than the string. The renderer accepts the boolean, but the `Toggle` handler compares against the string `"on"`: on a light whose `state` is boolean `true`, the first `Toggle` calls `TurnOn` (no visible change) and only the second turns it off; `FadeIn` likewise treats it as off and restarts from black.
-
-## Tests
-
-`tests/renderer/test_light_budget.py` (shader light caps), `tests/renderer/test_light_fade.py` (range fade and streaming), `tests/renderer/test_entity_table.py`, `tests/io/test_io_contract.py`, `tests/console/test_console_undo_and_io.py`.
+`scene.rs`, `lightgrid.rs` and `shadow_maps.rs` in `fio-rs/crates/fio-app/src`; `light_paths.rs` and `parenting.rs` in `fio-sim/src`; the inputs in `fio-logic/src/handlers.rs`.
 
 ## See also
 

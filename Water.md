@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Water
 
@@ -6,17 +6,8 @@ A water brush is a brush the player swims in, drawn with moving waves, a tinted 
 
 | | |
 | :--- | :--- |
-| What makes a brush water | `is_water: true`, or `shader: "Water"`, or any face textured with a water texture — `engine/constants.py: is_water_brush`, which the renderer, physics and AI all use, so a brush can never look like water but collide like a solid |
+| What makes a brush water | `is_water: true`, or `shader: "Water"`, or any face textured with a water texture |
 | Make one | Select a brush → [Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor) → **Shader: Water**. Its settings appear under **Water Properties**, filled with the defaults below |
-| Quality flag | `engine/constants.py: water_high_quality` (default on) |
-| Render columns | `engine/render_table.py`: `water_tint`, `water_params`, `water_plane`, `water_wave_spread`, `water_high_quality` |
-| Pass | `engine/renderer/forward/passes.py: draw_water_brushes` — one draw per brush, blended, after the opaque world. The [HD_High renderer](https://github.com/ViciousSquid/Fio/wiki/HD_High-Renderer) has its own water pass (`engine/renderer/hd_high/passes.py: draw_water_brushes`), drawn from the same brush settings |
-| Shaders | `engine/shaders.py`: `water.vert`, `water.frag` — shared with the [Android player](https://github.com/ViciousSquid/Fio/wiki/Fio-Player-(Android)) |
-| Flow | `engine/constants.py: water_flow_vector`, `water_flow_speed` |
-| Caustics | `engine/water_caustics.py` |
-| Joins | `engine/water_joins.py` |
-| Drops on the lens | `engine/lens_water.py` |
-| Benchmark | `tools/bench_water.py` (see *Measuring*) |
 | Worked examples | `maps/DevTest.json`, `maps/MonsterTest.json`, `maps/_SHOWCASE.json` (one water brush each) |
 
 ## Properties
@@ -46,7 +37,7 @@ A water brush is a brush the player swims in, drawn with moving waves, a tinted 
 
 | | High quality | Cheap |
 | :--- | :---: | :---: |
-| Waves, refraction of what is under the surface, tint, lighting (up to 8 lights) | ✓ | ✓ |
+| Waves, refraction of what is under the surface, tint | ✓ | ✓ |
 | The sky (or a [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe)'s snapshot) reflected | ✓ | ✓ |
 | Depth-based colour: deeper water reads darker and more tinted | ✓ | |
 | Shoreline foam where the water meets geometry | ✓ | |
@@ -61,7 +52,7 @@ Caustics cast on the surroundings are a light standing in the water, one per bod
 
 ### The probe that comes with High quality
 
-Ticking *High quality* on a water brush that did not have it places a [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe) over the water: centred above the brush, 100 units (the standing player's collision hull height, `WATER_PROBE_HEIGHT`) above its top surface, its radius covering the brush (at least 512). The probe's `water_brush` property is the brush's `id`. Unticking it deletes that probe — only that one: a probe you placed yourself has no `water_brush` and is never touched. The flag and the probe are one undo step, and ticking it again never makes a second probe. The probe is an ordinary entity afterwards: move it or change its radius as you like.
+Ticking *High quality* on a water brush that did not have it places a [Reflection Probe](https://github.com/ViciousSquid/Fio/wiki/Reflection-Probe) over the water: centred above the brush, 100 units (the standing player's collision hull height) above its top surface, its radius covering the brush (at least 512). The probe's `water_brush` property is the brush's `id`. Unticking it deletes that probe — only that one: a probe you placed yourself has no `water_brush` and is never touched. The flag and the probe are one undo step, and ticking it again never makes a second probe. The probe is an ordinary entity afterwards: move it or change its radius as you like.
 
 Water whose *High quality* was already on (the default for new water) gets no probe until the box is switched off and on again; place one by hand where it is wanted (2D view right-click → **Reflection Probe**).
 
@@ -74,7 +65,7 @@ Two [console commands](https://github.com/ViciousSquid/Fio/wiki/Console-commands
 
 ## Touching water brushes
 
-Box water brushes placed side by side, with their tops at the same height, join without a seam (`engine/water_joins.py`). Along the sides they share, the waves run across (blending both brushes' wave height, spacing and flow to their average at the shared edge), no shore foam is drawn and the walls between them are left out. Only axis-aligned, unrotated box water joins.
+Box water brushes placed side by side, with their tops at the same height, join without a seam. *In 4.0* the whole body of touching water is one surface: waves, foam and height run through it, blending each brush's wave height, spacing and flow, also round L and T shapes and where several brushes meet at a corner. No shore foam is drawn between them and the walls between them are left out. Only axis-aligned, unrotated box water joins.
 
 ## Drops on the lens
 
@@ -109,23 +100,10 @@ The sky behind the world is drawn from a cube map made once when the image loads
 
 ## Performance
 
-- One draw per water brush.
 - High-quality box water does not shade the side-wall pixels its own top surface hides (39 % of the water's fragments looking down into DevTest's pool). They write alpha 0 rather than `discard`, so the water keeps early depth testing.
 - Caustics and foam are worked out on the top surface only, where they show.
 - The sky reflection, and a probe's, cost one texture read per pixel.
 - Choose cheap for water the player never looks at closely; it skips the depth copy and the reflection trace.
-
-### Measuring
-
-`tools/bench_water.py` draws fixed scenes from fixed cameras at a fixed water clock, and reports what the water pass costs, the fragments it shades and its overdraw:
-
-```
-xvfb-run -a python tools/bench_water.py --scenes devtest,monster,showcase,pool --sky cloudy --quality expensive
-xvfb-run -a python tools/bench_water.py --images before/          # one PNG per camera
-xvfb-run -a python tools/bench_water.py --diff before/            # compare against them
-```
-
-`--sky` is `cloudy`, `space` or `none`; `--quality cheap` caps every brush cheap, as `r_waterquality cheap` does.
 
 ## In the map file
 
@@ -148,9 +126,9 @@ From `maps/DevTest.json` (texture keys trimmed):
 
 Keys left out take the defaults in the table above; `water_high_quality` absent means on.
 
-## Tests
+## Source
 
-`tests/visual/test_water_quality.py`, `tests/visual/test_water_sky_reflection_gl.py` (the sky reflected by both qualities, custom skies, the covered-wall skip changing no pixel), `tests/renderer/test_water_sky_reflection.py` (the shader contract), `tests/visual/test_reflection_probe_gl.py`, `tests/visual/test_sky_panorama_gl.py`, `tests/editor/test_water_quality_checkbox.py`, `tests/renderer/test_shader_portability.py` (every shader compiled for desktop GL and GLES).
+`passes/water.rs`, `water_joins.rs`, `water_caustics.rs` and `lens_water.rs` in `fio-rs/crates/fio-app/src`.
 
 ## See also
 

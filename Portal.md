@@ -1,8 +1,8 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Portal
 
-A **Portal** (`type: "portal"`, class `editor.things.Portal`) is a window onto another place that the player can walk through. Two portals are linked through `portal_target`. Place one with 2D view right-click on empty space → **Portal → Portal (single)**, or **Portal Pair (linked)** for two portals already cross-linked and facing each other. Example: `maps/Portal_Test.json`. Rendering: [Portal Rendering ‐ Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview).
+A **Portal** (`type: "portal"`) is a window onto another place that the player can walk through. Two portals are linked through `portal_target`. Place one with 2D view right-click on empty space → **Portal → Portal (single)**, or **Portal Pair (linked)** for two that lead to each other. The console's `portal_create` makes them too. Example: `maps/Portal_Test.json`. Rendering: [Portal Rendering ‐ Technical Overview](https://github.com/ViciousSquid/Fio/wiki/Portal-Rendering-%E2%80%90-Technical-Overview).
 
 <img src="https://github.com/ViciousSquid/Fio/blob/2.2.0.2408/assets/__portal.gif" width="300">
 
@@ -31,13 +31,15 @@ In the editor a portal shows its aperture as a wireframe, not a sprite.
 
 ## Going through
 
-Place a portal on a wall, flush with it or a little in front, as Portal 2's linked portal doors are. While a portal and its partner are open, it cuts a hole in the wall behind it for the player (`engine/portal_holes.py`), so the player walks into it and through. Closed, the wall is solid again, and a player standing in the hole is pushed back out in front of it. The hole is cut only for a portal whose frame lies along the world axes, and only out of box-shaped walls.
+Place a portal on a wall, flush with it or a little in front, as Portal 2's linked portal doors are. While a portal and its partner are open, it cuts a hole in the wall behind it for the player, so the player walks into it and through. Closed, the wall is solid again, and a player standing in the hole is pushed back out in front of it. The hole is cut only for a portal whose frame lies along the world axes, and only out of box-shaped walls.
 
 Walking through A puts the player at B with position, velocity and view turned by the rotation between the two portals. There is no transit cooldown: coming out of B the player moves away from it, and walking straight back in takes them back to A. Gravity stays world-down.
 
 * **Physics bodies** (`prop_physics` and physics brushes) go through an open pair as the player does; a body bigger than the aperture does not.
+* **What the player is carrying** goes through with them. *New in 4.0:* one too big for the aperture, as it is turned at that moment, sticks on the frame, still in the player's hands, and holds the player back until they let go of it or turn it to fit. (3.6 dropped it.)
 * **Projectiles** go through.
-* **Monsters** hear a player's transit at both ends, and see, shoot and chase through an open pair when it is the shorter way to their target (`engine/portal_sight.py`). A monster's `portal_aware` setting also lets it use a PathNode seen only through a portal ([Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)).
+* **Views:** up to four portals show their view at once. A portal seen through a portal, or in a [mirror](https://github.com/ViciousSquid/Fio/wiki/Mirrors), shows no view.
+* **Monsters** hear a player's transit at both ends, and see, shoot and chase through an open pair when it is the shorter way to their target. A monster's `portal_aware` setting also lets it use a PathNode seen only through a portal ([Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)).
 
 ## Riding a mover
 
@@ -45,7 +47,7 @@ With **Attach to Mover**, a portal rides its mover rigidly in Play: its place an
 
 ## Linked portals share one active state
 
-Portals linked by `portal_target` -- either way round, and through chains of links -- are always all active or all inactive (`editor/portal_links.py`). `Enable`, `Disable` and `Toggle` on one switch them all, as do the console commands, the property panel and linking (the newly linked portal takes the edited portal's state). Only the portal that was sent the input fires its output. A map or save whose linked portals disagree loads with all of them inactive.
+Portals linked by `portal_target` -- either way round, and through chains of links -- are always all active or all inactive. `Enable`, `Disable` and `Toggle` on one switch them all, as do the console commands, the property panel and linking (the newly linked portal takes the edited portal's state). Only the portal that was sent the input fires its output. A map or save whose linked portals disagree loads with all of them inactive.
 
 ## Inputs
 
@@ -59,4 +61,4 @@ Portals linked by `portal_target` -- either way round, and through chains of lin
 | `OnTeleport` | Something passes through |
 | `OnPlayerEnter` | Once per transit when the player passes through |
 
-Console: `portal_list`, `portal_create <name1> <name2> [x y z]`, `portal_link <name> <target>`, `portal_color <name> <R> <G> <B>`, `portal_enable <name>`, `portal_disable <name>`, `portal_delete <name> [and_pair]`. Runtime: `engine/logic_portals.py`, `engine/portal_transform.py`, `engine/portal_holes.py`, `engine/portal_sight.py`.
+Console: `portal_list`, `portal_create <name1> <name2> [x y z]`, `portal_link <name> <target>`, `portal_color <name> <R> <G> <B>`, `portal_enable <name>`, `portal_disable <name>`, `portal_delete <name> [and_pair]`. Code: `portals.rs` and `body_transit.rs` in `fio-rs/crates/fio-sim/src`, `portal_holes.rs` in `fio-physics/src`.

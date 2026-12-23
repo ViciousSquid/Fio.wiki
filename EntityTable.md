@@ -1,4 +1,12 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+The table exists, with the same column names, but the renderer gets plain columns of numbers published after a tick. There are no slots to lease and no Python objects behind them. A test compares the columns byte for byte with 3.6's.
+
+Code: `entity_table.rs`, `entity_rows.rs` and `publish.rs` in `fio-rs/crates/fio-sim/src`. [Debug Tables](https://github.com/ViciousSquid/Fio/wiki/Debug-Tables) shows it.
+
+---
 
 # EntityTable
 

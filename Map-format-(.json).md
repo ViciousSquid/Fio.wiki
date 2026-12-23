@@ -1,8 +1,8 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0, which reads and writes the same maps as Fio 3.6. The code named on this page is 3.6's; in 4.0 it is `level.rs`, `validation.rs` and `terrain_stamp.rs` in `fio-rs/crates/fio-format/src`, and `load.rs` in `fio-world/src`.
 
 # Map format (.json)
 
-A Fio map is one UTF-8 JSON document, plus an optional `<map name>.paint` file beside it holding its terrain paint. It is the serialised form of `editor/editor_state.py: EditorState` and is loaded directly by the editor, by Play and by the standalone player; there is no compiled or baked level format. This page is the schema of **map version 5**, the version this build writes: every top-level key, the brush and entity records, what is checked on load, what loading migrates from older versions, and what is rewritten on save.
+A Fio map is one UTF-8 JSON document, plus an optional `<map name>.paint` file beside it holding its terrain paint. It is the serialised form of `editor/editor_state.py: EditorState` and is loaded directly by the editor and by Play; there is no compiled or baked level format. This page is the schema of **map version 5**, the version this build writes: every top-level key, the brush and entity records, what is checked on load, what loading migrates from older versions, and what is rewritten on save.
 
 ## Versions
 
@@ -27,6 +27,20 @@ A missing, non-numeric or zero `version` is read as 0 (`EditorState.is_legacy_fa
 | Export for older builds | `engine.brush_faces.export_legacy_level(level)` | Returns `(level, lossy)`: a version-3 copy (through version 4 first). `lossy` lists, per brush id, what version 3 cannot express (`'#i.uv_natural'` for a Natural cut face, `'tiling'` for an angled brush with `texture_tiling`). Not used by any save path. |
 
 Coordinates are world units in a right-handed, Y-up system. The face names used throughout are: `east`/`west` = +X/−X, `top`/`down` = +Y/−Y, `north`/`south` = +Z/−Z (`engine/brush_geometry.py: _BOX_FACES`).
+
+## What 4.0 adds
+
+The version is still 5. These keys are new; 3.6 keeps them in the file but does nothing with them.
+
+| Where | Key | Meaning |
+| --- | --- | --- |
+| Fog brush | `fog_style` | `volumetric` for the volumetric look; absent or `standard` for the plain one ([Fog](https://github.com/ViciousSquid/Fio/wiki/Fog)) |
+| Fog brush | `fog_distance` | How far one sees into the fog, in units; 0 or absent: worked out from `fog_density` and the size |
+| Any brush | `mirror_fade_distance` | Where its [mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors) have faded out; absent: the cull distance |
+| Physics brush | `carry_enabled` and the other carry settings | Whether and how the player can carry it ([Physics](https://github.com/ViciousSquid/Fio/wiki/Physics)) |
+| GUI | `needs_key`, `key_name` and the other settings of the [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor) | A screen that needs a key, and moving pictures |
+
+4.0 does not read `fog_noise_scale`; it keeps it.
 
 ## Top-level keys
 
@@ -96,7 +110,7 @@ A brush is a plain JSON object. In memory it is the same `dict`, with runtime ca
 | `operation` | string | No | none | `"subtract"` marks a subtractive brush; the editor's CSG tools write `"add"` on the pieces they create. |
 | `io_connections` | list of objects | No | `[]` | Output connections; see [I/O connections](#io-connections). Written only when the brush has at least one. |
 
-The special texture names: `caulk.jpg` (`engine/render_table.py: TEX_SKIP`) is never drawn. The tool textures live in `assets/editor_tools.fiopak` and are named `tools/clip.jpg`, `tools/nodraw.jpg`, `tools/trigger.jpg`, `tools/gravity.jpg` and `tools/gui.png` (`engine/tool_textures.py`). A nodraw face is drawn in the editor and skipped in Play. A brush with clip on every face is a clip brush and one with nodraw on every face a nodraw brush: both are plain solid brushes, never drawn in Play. Trigger and gravity volumes take their texture automatically. A `tools/gui` face is a GUI screen (see [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor)). See [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures). A brush whose faces are all `default.png` or `caulk.jpg` is "untextured" and drawn in its `colour` (`engine.brush_faces.is_textured`).
+The special texture names: `caulk.jpg` (`engine/render_table.py: TEX_SKIP`) is never drawn. The tool textures live in `assets/editor_tools.fiopak` and are named `tools/clip.jpg`, `tools/nodraw.jpg`, `tools/trigger.jpg`, `tools/gravity.jpg`, `tools/gui.png` and, *new in 4.0*, `tools/mirror.jpg` (`engine/tool_textures.py`). A nodraw face is drawn in the editor and skipped in Play. A brush with clip on every face is a clip brush and one with nodraw on every face a nodraw brush: both are plain solid brushes, never drawn in Play. Trigger and gravity volumes take their texture automatically. A `tools/gui` face is a GUI screen (see [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor)). See [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures). A brush whose faces are all `default.png` or `caulk.jpg` is "untextured" and drawn in its `colour` (`engine.brush_faces.is_textured`).
 
 On an angled brush the per-tag objects are not a face's record. Entries for tags that one of its planes carries are removed on load (`engine.brush_faces.drop_tag_copies`) without being consulted. Entries for tags no plane carries are left alone; they come back into use if the brush is reduced to a box.
 
@@ -466,16 +480,3 @@ This document passes `validate_level` and loads; every omitted field takes the d
 ## Generating maps from code
 
 Any tool may write this format directly. The repository's own writers are `editor/procedural_generator.py: create_map_data` (see [Procedural level generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator)), `plugins/bigworld/tools/generate_world.py` and `plugins/tidy/tools/make_example_map.py`. The shipped maps in `maps/` are real examples of every section; `maps/README.md` lists what each demonstrates.
-
-## Undo and redo
-
-Undo checkpoints are not map documents but use the same record forms: `EditorState.save_state` pushes `EditorState.snapshot()` (the brushes with the same private keys stripped, the things and the selection) before an operation changes the scene, and `restore_state` rebuilds the scene from one. `undo()` always keeps the bottom entry of the stack (the base written by `load_from_data`). Tests: `tests/undo_redo/`.
-
-## Tests
-
-| Area | Files |
-| --- | --- |
-| Round trip, loading, refusal | `tests/persistence/test_map_round_trip.py`, `test_level_loading.py`, `test_level_validation.py`, `test_malformed_map_refusal.py`, `test_unknown_entity_preservation.py`, `test_logic_round_trip.py`, `test_restore_invalidation.py`, `test_shipped_map_references.py` |
-| Atomic writes | `tests/persistence/test_atomic_saves.py`, `test_atomic_output_hardening.py` |
-| Version migration | `tests/brush_model/test_map_compatibility.py` (versions 3, 4 and 5), `test_face_precedence.py` (the `PRECEDENCE` rule), `test_local_frame.py`, `test_placement.py`, `test_runtime_transform.py` (play state never written) |
-| Plane geometry | `tests/geometry/` |

@@ -1,4 +1,4 @@
-> Applies to Fio 3.6.0.0.
+> Applies to Fio 4.0.
 
 # Logic Entities
 
@@ -12,7 +12,7 @@
 
 **Logic entities** are Things with no presence in the game world. They exist only as nodes in the [I/O system](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System): they receive inputs, hold a little state, and fire outputs. None of them is evaluated per frame except the timer's countdown; everything else happens because a connection delivered an input.
 
-| Entity | Class (`editor/things.py`) | `type` in the map | Purpose | Reference |
+| Entity | Class | `type` in the map | Purpose | Reference |
 | :--- | :--- | :--- | :--- | :--- |
 | LogicRelay | `LogicRelay` | `logic_relay` | Pass an event on, gated by enabled / fire-once | this page |
 | LogicGate | `LogicGate` | `logic_gate` | Combine several signals with AND / OR / XOR / NAND / NOR | this page |
@@ -25,17 +25,16 @@
 
 ## Placing and wiring
 
-Right-click an empty spot in a 2D view (`editor/view_2d.py`):
+Right-click an empty spot in a 2D view:
 
 * **Logic Entities** submenu — *LogicRelay*, *LogicTimer*, *LogicGate*, *LogicCommand*, *State Store* (a LogicState).
 * **Nodes** submenu — *_Camera* (a LogicCamera) and *PathNode*.
 * **Spawner** and **Shaker** are in the top level of the menu.
 
-Wire them from the Property editor's **I/O** tab, the [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) (`Ctrl+L`), the Logic Wizard (`Ctrl+Shift+W`) or `Ctrl+K` linking. A connection has an output, a target (name and UUID), an input, a parameter, a delay and a fire-once flag — see [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System).
+Wire them from the Property editor's **I/O** tab, the [Logic Graph Editor](https://github.com/ViciousSquid/Fio/wiki/Logic-Graph-Editor) (`Ctrl+L`), the Logic Wizard (`Ctrl+Shift+W`), or by dragging from one to the other with `Ctrl+K`. A connection has an output, a target (name and UUID), an input, a parameter, a delay and a fire-once flag — see [Triggers & The I/O Logic System](https://github.com/ViciousSquid/Fio/wiki/Triggers-&-The-I-O-Logic-System).
 
 All Things share these keys: `name`, `id` (UUID), `type`, `io_enabled` (default `true`; when `false` the entity sends and receives nothing). Logic entities also honour the generic inputs `Hide`, `Show`, `ToggleVisibility`, `Kill`, `SetTint` and `ClearTint`, which only set flags on them.
 
-Handlers for every input below are in `editor/io_handlers.py: register_all_input_handlers` and run on the logic thread.
 
 ------------------------------------------------
 
@@ -55,7 +54,7 @@ Fires `OnTrigger` whenever its `Trigger` input is called, unless it is disabled 
 | `Disable` | — | `disabled = true` |
 | `Toggle` | — | Flips `disabled` |
 | `Reset` | — | Clears the fire-once latch |
-| `CancelPending` | — | Removes every queued delayed event whose source name equals this relay's name |
+| `CancelPending` | — | Removes every queued delayed event this relay sent |
 
 | Output | Payload | Fired when |
 | :--- | :--- | :--- |
@@ -64,8 +63,8 @@ Fires `OnTrigger` whenever its `Trigger` input is called, unless it is disabled 
 Notes:
 
 * The relay is transparent to parameters: a value arriving on `Trigger` is passed through to connections on `OnTrigger` whose own parameter is blank.
-* The fire-once latch is the property `_relay_fired`. It is separate from a *connection's* `fire_once` flag, and unlike that flag it is **not** cleared when Play starts: a one-shot relay that has fired stays latched until it receives `Reset` (and the key is written to the map if the level is saved in that state).
-* `CancelPending` matches by source **name**, so it also cancels events queued by another entity that shares the relay's name. It has no effect when it is itself delivered through a delayed connection (see *Known limitations* on the I/O page).
+* The fire-once latch is the property `_relay_fired`. It is separate from a *connection's* `fire_once` flag, and unlike that flag it is **not** cleared when Play starts: a one-shot relay that has fired stays latched until it receives `Reset` (it is put back as authored when Play stops).
+* *New in 4.0.* `CancelPending` goes by UUID: it cancels this relay's own events only. (Fio 3.6 goes by **name**, so it also cancels those of another entity that shares the relay's name.) It has no effect when it is itself delivered through a delayed connection (see *Known limitations* on the I/O page).
 
 ```json
 {"type": "logic_relay", "pos": [0, 0, 0],
@@ -88,9 +87,9 @@ Holds a **set of asserted input signals** and, every time a signal changes, test
 
 The 2D icon follows the type (`assets/sprites/logic_<type>.png`).
 
-**Signals.** Each signal has a name: the input's parameter, or — when the parameter is blank — the UUID of the entity that fired the connection (`IOManager.current_source_id()`), or `anonymous` when there is none (for example `ent_fire` from the console). Two sources wired without parameters are therefore two distinct signals.
+**Signals.** Each signal has a name: the input's parameter, or — when the parameter is blank — the UUID of the entity that fired the connection, or `anonymous` when there is none (for example `ent_fire` from the console). Two sources wired without parameters are therefore two distinct signals.
 
-**Expected count.** `expected = max(1, N)` where `N` is the number of connections in the scene that call this gate's `Trigger` input (addressed by UUID or by name; counted from the cached reverse index, `io_system.count_incoming_connections`). Connections to `ClearInput`, `ToggleInput`, `Reset` and the rest are not counted.
+**Expected count.** `expected = max(1, N)` where `N` is the number of connections in the scene that call this gate's `Trigger` input (addressed by UUID or by name; counted from an index of every connection). Connections to `ClearInput`, `ToggleInput`, `Reset` and the rest are not counted. *New in 4.0:* a connection whose UUID is another object's is not counted, though it has this gate's name, so gates that share a name work.
 
 | `logic_type` | `OnTrigger` when (`active` = number of asserted signals) |
 | :--- | :--- |
@@ -100,7 +99,7 @@ The 2D icon follows the type (`assets/sprites/logic_<type>.png`).
 | `NAND` | `active < expected` |
 | `NOR` | `active == 0` |
 
-Any other value is treated as `OR` and logs an error. The editor's *Logic Type* combo also lists `NOT` and `XNOR`; neither is implemented, so both behave as `OR`.
+Any other value is treated as `OR` and logs an error. The editor's *Logic Type* list may also show `NOT` and `XNOR`; neither is implemented, so both behave as `OR`.
 
 | Input | Parameter | Effect |
 | :--- | :--- | :--- |
@@ -121,7 +120,7 @@ Notes:
 * Evaluation happens on **every** `Trigger`, `ClearInput`, `ToggleInput` and `Evaluate`, so an `OR` gate fires `OnTrigger` each time any source triggers it, and an `AND` gate fires `OnFalse` for each signal that arrives before the last one. Put a fire-once connection or a fire-once LogicRelay after the gate when the result must act once.
 * A disabled gate ignores `Trigger`, `ClearInput`, `ToggleInput` and `Evaluate` (signals are not recorded). `Reset` works regardless.
 * If two `Trigger` connections send the **same** explicit signal name, they assert one signal but count as two expected inputs, so an `AND` gate cannot close.
-* Signal sets are kept in `IOManager.gate_inputs`, keyed by the gate's UUID. They are session state: cleared when Play starts and stops, and not written to maps or save games.
+* Signal sets are kept by the gate's UUID. They are session state: cleared when Play starts and stops, and not written to maps or save games.
 * Worked example: the Logic Wizard's *Puzzle Door (Multi-Switch)* and *Arena Battle* scenarios wire triggers or monster deaths into an `AND` gate that opens a door.
 
 ```json
@@ -142,14 +141,14 @@ Counts down `interval` seconds and fires `OnTimer`, repeating unless `one_shot` 
 | | |
 | :--- | :--- |
 | Properties | `interval` (1.0), `timer_enabled` (false), `start_on` (false), `one_shot` (false) |
-| Inputs | `Enable`, `Start`, `Disable`, `Stop`, `Toggle`, `FireTimer`, `SetTime`, `ResetTimer` |
+| Inputs | `Enable`, `Start`, `Disable`, `Stop`, `Toggle`, `FireTimer`, `SetTime`, `ResetTimer`, `SetScreenText`, `ShowOnScreen`, `HideOnScreen`, `ToggleOnScreen` |
 | Outputs | `OnTimer`, `OnFinished` |
 
 ------------------------------------------------
 
 ## <img width="45" height="45" alt="LogicCommand" title="LogicCommand" src="https://github.com/user-attachments/assets/4e08659a-720d-40af-a127-483dec2171dc" /> LogicCommand
 
-Queues a [console command](https://github.com/ViciousSquid/Fio/wiki/Console-commands) for the UI thread. Full reference: **[LogicCommand](https://github.com/ViciousSquid/Fio/wiki/LogicCommand)**.
+Queues a [console command](https://github.com/ViciousSquid/Fio/wiki/Console-commands) to run on the next frame. Full reference: **[LogicCommand](https://github.com/ViciousSquid/Fio/wiki/LogicCommand)**.
 
 | | |
 | :--- | :--- |
@@ -161,7 +160,7 @@ Queues a [console command](https://github.com/ViciousSquid/Fio/wiki/Console-comm
 
 ## <img width="45" height="45" alt="LogicState" title="LogicState" src="https://github.com/user-attachments/assets/fec15fb9-afa8-4b7b-8bd2-b3bf3e7e723f" /> LogicState
 
-Typed key/value state shared by `store_name` across levels, with arithmetic, comparison and change events. Full reference: **[LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState)**.
+Typed key/value state shared by `store_name` across worlds, with arithmetic, comparison and change events. Full reference: **[LogicState](https://github.com/ViciousSquid/Fio/wiki/LogicState)**.
 
 | | |
 | :--- | :--- |
@@ -206,7 +205,7 @@ Creates `spawn_count` new entities each time `Spawn` is called. Full reference: 
 
 | Property | Type | Default | Meaning |
 | :--- | :--- | :--- | :--- |
-| `spawn_type` | string | `Monster` | A key of `editor.things.ENTITY_TYPES` (matched case-insensitively as a fallback) |
+| `spawn_type` | string | `Monster` | An entity class, in any case |
 | `target_node` | string | `""` | PathNode whose position is used; if blank or not found the spawner's own position is used |
 | `max_spawn` | int | `0` | Total spawns allowed; `0` is unlimited |
 | `spawn_count` | int | `1` | Entities created by each `Spawn` (editor range 1–64) |
@@ -218,7 +217,12 @@ Creates `spawn_count` new entities each time `Spawn` is called. Full reference: 
 | :--- | :--- | :--- |
 | `Spawn` | — | Spawns `spawn_count` entities (fewer if `max_spawn` would be passed) and indexes them into the running world |
 | `Enable` / `Disable` | — | Clear / set `disabled` |
+| `Toggle` | — | Flips `disabled` |
 | `SetTargetNode` | PathNode name | Sets `target_node` (blank ignored) |
+| `SetSpawnType` | entity class | Spawns this kind from now on |
+| `SetSpawnCount` | int | Entities made by each `Spawn` |
+| `SetMaxSpawn` | int | The most it will ever make; 0 is no limit |
+| `ResetCount` | — | Forgets how many it has made |
 
 | Output | Fired when |
 | :--- | :--- |
@@ -248,16 +252,13 @@ Shakes the screen when its `Shake` input arrives, from any connection (a trigger
 | :--- | :--- |
 | `OnShake` | It starts a shake |
 
-Source: `editor/things.py: Shake`, `engine/shake.py` (`ShakeRuntime`, run by the logic thread as `shake_runtime`).
-
 ------------------------------------------------
 
 ## Developer notes
 
-* **Declarations** are in `editor/io_system.py: register_default_io`; **handlers** in `editor/io_handlers.py`. `io_system.audit_io_coverage` reconciles the two and `tests/io/test_io_contract.py` asserts on it.
-* Enabled state for relays, gates, spawners and commands is the shared `disabled` flag, written through `engine.spatial.set_authored_flag` so it survives Big World parking.
-* Session-only state: gate signals (`IOManager.gate_inputs`), timer countdowns (`LogicTiming.timer_states`), the camera sequence (`cutscene_runtime.state`).
-* Tests: `tests/logic/test_logic_primitives.py` (relay, gate, timer), `tests/logic/test_logic_composition.py`, `tests/logic/test_logic_camera.py`, `tests/logic/test_cutscene_io.py`, `tests/logic/test_logic_state.py`, `tests/persistence/test_logic_round_trip.py`.
+* **Inputs and outputs** are declared in `fio-rs/crates/fio-logic/src/registry.rs`; what each input does is in `handlers.rs` beside it, with `timing.rs` for timers and `store.rs` for LogicState.
+* Enabled state for relays, gates, spawners and commands is the shared `disabled` flag.
+* Session-only state: gate signals, timer countdowns, the camera sequence.
 
 ## Related
 

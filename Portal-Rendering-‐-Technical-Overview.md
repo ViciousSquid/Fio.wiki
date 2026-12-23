@@ -1,4 +1,12 @@
-> Applies to Fio 3.6.0.0.
+> This page describes Fio 3.6 (Python). For 4.0 (Rust), read **In Fio 4.0** first.
+
+## In Fio 4.0
+
+Portals are not drawn with the stencil. Each view through a portal is drawn into a picture of its own, from behind the partner portal and cut at its plane, and then laid over the opening. [Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors) work the same way. Which views are drawn, how far they fade and how many there may be are as in 3.6.
+
+Code: `portal_views.rs` and `portal_gfx.rs` in `fio-rs/crates/fio-app/src`; walking through is in `fio-sim/src`.
+
+---
 
 # Portal Rendering - Technical Overview
 
