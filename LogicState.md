@@ -17,10 +17,10 @@
 | :--- | :--- | :--- | :--- |
 | `store_name` | string | the entity's name when it was created | Which store this entity is a view of. Not updated when the entity is renamed |
 | `initial_data` | object | `{}` | Designer defaults: `{key: value}` with JSON-native values. Used only when no store of this name exists yet (see *Persistence*) |
-| `capacity` | int | absent → 25 | Maximum number of keys; never below 1. The editor's spin box allows 1–4096 |
+| `capacity` | int | absent → 100 | Maximum number of keys; never below 1. (Before 4.0 the default was 25.) The editor's spin box allows 1–4096 |
 | `name`, `id`, `io_enabled` | | | Common to all Things |
 
-The Properties tab shows a **Store** field, a **Capacity** spin box and a table with columns *Key*, *Type* (inferred, read-only), *Value* and *State*. Editing the table writes `initial_data` only; live values are displayed, not edited. *State* is `default` (a designer default nothing has written), `set` (written, equal to the default), `changed` (written, different from the default) or `runtime` (created at run time, no default). **Refresh Live Values** redraws the table, **Add Key** appends `new_key` (`new_key_2`, …), **Remove Selected** deletes a row, and a **Preset key** row appears when a plugin suggests keys for the store.
+The Properties tab shows a **Store** field, a **Capacity** spin box and a table with columns *Key*, *Type* (inferred, read-only), *Value* and *State*. Editing the table writes `initial_data` only; live values are displayed, not edited. *State* is `default` (a designer default nothing has written), `set` (written, equal to the default), `changed` (written, different from the default) or `runtime` (created at run time, no default). To watch them in Play, [pin the console](https://github.com/ViciousSquid/Fio/wiki/Debug-console) and choose its Properties tab. **Refresh Live Values** redraws the table, **Add Key** appends `new_key` (`new_key_2`, …), **Remove Selected** deletes a row, and a **Preset key** row appears when a plugin suggests keys for the store.
 
 ## Value types
 
@@ -144,7 +144,7 @@ A store holds only numbers it can save. Integers must lie in the signed 64-bit r
 
 ## Persistence
 
-* **The store** lives for as long as Fio runs, and is not cleared when Play starts or stops or when a world is loaded. That is how state crosses a [WorldChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): the next world's LogicState of the same store name adopts it.
+* **The store** outlives its world: when Play goes on in another world, every store goes along, and one that world has no LogicState for is kept until Play is back where there is one. With **Restore the world when leaving Play** on, each Play you start begins with the authored values; with it off, Stop leaves the stores as they are and the next Play of the open world goes on from there. Opening a world in the editor clears them. That is how state crosses a [WorldChanger](https://github.com/ViciousSquid/Fio/wiki/LevelChanger): the next world's LogicState of the same store name adopts it.
 * **At the start** of a world, a store that already exists is used as it is, even one that `ClearAll` left empty; otherwise `initial_data` is copied. An entity with an empty `store_name` keeps its values to itself.
 * **Loading a save game** puts each store's saved values back, exactly as they were.
 

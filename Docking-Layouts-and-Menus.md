@@ -28,7 +28,15 @@ The same right-click menu lists every button with a tick. Untick one to take it 
 
 ### The 2D views
 
-**File > Settings… > Editor > Layout** (*new in 4.0*) chooses between **Radiant-inspired**, one 2D Views panel with Top, Side and Front tabs, and **Hammer-inspired**, where Top, Side and Front are panels of their own.
+**File > Settings… > Editor > Layout** (*new in 4.0*) chooses between **Radiant-inspired**, one 2D Views panel with Top, Side and Front tabs, and **Hammer-inspired**, the four views at once in a square, as in Hammer: 3D and Top, with Front and Side beneath. It changes as soon as you press OK.
+
+In the Hammer-inspired layout:
+
+- Properties and the Console stand over the Asset Browser, to the right of the views.
+- The Scene Hierarchy starts folded to a thin strip on the left. Its arrow opens it.
+- Drag the lines between the views to resize them.
+
+Each layout keeps its own arrangement of panels, so you can switch between them without losing either.
 
 ### Tool windows
 
@@ -36,12 +44,12 @@ The same right-click menu lists every button with a tick. Untick one to take it 
 
 ## Layouts
 
-The layout is the place and size of every panel and of the toolbar, and the Scene Hierarchy's width and collapsed state.
+The layout is the place and size of the window, of every panel and of the toolbar, and the Scene Hierarchy's width and collapsed state.
 
 | Action | Where | Key | What it does |
 |---|---|---|---|
 | **Save Layout** | **View** menu | `Ctrl+Shift+S` | Saves the current layout to `settings.ini`. The Debug Console says "Layout saved." |
-| **Restore Layout** | **View** menu | none | Puts back the saved layout without restarting. With nothing saved, the Debug Console says "No saved layout found. Save a layout first." |
+| **Restore Layout** | **View** menu | `Ctrl+Shift+L` | Puts back the saved layout, and the window's size and place, without restarting. With nothing saved, the Debug Console says "No saved layout found. Save a layout first." |
 | **Reset Layout** | **View** menu | `Ctrl+Shift+R` | Asks first, then removes the saved layout and puts back Fio's default arrangement. |
 
 The layout is also saved when Fio closes, so the editor opens as you left it. It is kept in `[Layout]` in `settings.ini`, apart from the layout of Fio 3.6, so the two do not disturb each other. The keys are fixed.

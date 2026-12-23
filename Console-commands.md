@@ -44,7 +44,7 @@ A [`logic_command`](https://github.com/ViciousSquid/Fio/wiki/LogicCommand) entit
 | `stop` | none | Stops Play and returns to the editor. Prints a note if Play is not running. User-only. |
 | `condump` | `[N]` | Writes the console history, or only its last `N` messages, as plain text to `logs/console.txt`. If that file exists the name becomes `console_1.txt`, `console_2.txt` and so on: a file is never overwritten. The history is the logger's buffer of the newest 1000 messages, without the `condump` line itself. User-only. |
 | `clear` | none | Clears the console and its history. |
-| `bind` | `<key> <command...>` | Binds a key to a console command line, kept in the `[KeyBindings]` section of `settings.ini`. If the key is already bound you are asked before it is replaced. User-only. |
+| `bind` | `<key> <command...>` | Binds a key to a console command line, kept in the `[KeyBindings]` section of `settings.ini`. If the key is already bound you are asked before it is replaced. On a Mac, `Ctrl` here is the Command key. User-only. |
 | `bind` | none | Opens the dialog to bind a key: press the key, then type the command. |
 | `fps` | none | Shows or hides the FPS counter. Saved as `[Display] show_fps`, unless run by map logic. |
 | `map` | `<name>` | Opens `maps/<name>.json` (`.json` is added if missing). The file must be inside `maps/`; anything else is refused with `map: '<name>' is outside the maps folder`. In the editor the unsaved-changes question applies. In Play the world changes without leaving Play; a world that cannot be opened, or that has no PlayerStart, leaves you where you are and says why. |
@@ -137,6 +137,8 @@ A frozen body stays where it is and cannot be carried. Clicking another target s
 | --- | --- | --- | --- |
 | `god` | | none | Play only. Toggles invincibility; turning it on turns `buddha` off. |
 | `buddha` | | none | Play only. Health cannot drop below 2; turning it on turns `god` off. |
+| `nav_record` | | `[mesh \| patrol \| pause \| resume \| undo \| node \| stop]` | Play only. Records navigation as you walk: a mesh for monsters, or a patrol's stops. `undo` takes back the last stretch, `node` leaves a node where you stand, `stop` finishes. Only you can run it, never a map. |
+| `nav_show` | | `[on \| off \| toggle \| next \| prev \| all \| patrols \| movers \| <mesh>]` | Play from the editor only. Shows the map's navigation over the game, as `N`, `[` and `]` do. Only you can run it, never a map. |
 | `noclip` | | none | Play only. Switches the player's collision and gravity off and on, to fly through the world. It prints `Noclip: OFF` when you can fly and `ON` when physics is back on. |
 | `physics` | | `[on\|off]` | Play only. Sets the same thing by name: `on` walks, `off` flies. No argument toggles. |
 | `setpos` | `teleport` | `<x> <y> <z>` | Play only. Moves the player to a finite world position, zeroes velocity and tells the portal runtime the player teleported. |
@@ -162,7 +164,7 @@ A frozen body stays where it is and cannot be carried. Clicking another target s
 | --- | --- | --- | --- |
 | `give` | | `<who> <what> [amount]` | See [give and hurt](#give-and-hurt). |
 | `take` | | `<who> <what> [amount]` | See [take](#take). |
-| `hurt` | | `<who> <amount>` | See [give and hurt](#give-and-hurt). |
+| `hurt` | | `<who> <amount> [by <whom>] [with <kind>]` | See [give and hurt](#give-and-hurt). |
 | `push` | | `<who> <way> <speed>` | See [push](#push). |
 | `angle` | | `[who] <degrees>`, or `[who] <entity>` | Turns the player that far to the right (a negative number: left), or to face an entity, given by name, UUID or `!player`. With `<who>` (name or UUID) it turns that entity: a Monster, PlayerStart, Prop, model or Portal. To set a Monster's heading outright, use `setprop <name> angle <degrees>`. |
 | `respawn` | `monster_revive` | `<who> [place]` | Brings back the player, a Monster or a Prop, at the place or, with none, where it began. The player comes back with full health, no armour and everything carried, and faces the way a PlayerStart does. A Monster gets back the health, ammo and items it began with, is shown, and fires `OnRespawn`. In the editor it makes a dead Monster alive again where it is. |
@@ -170,6 +172,7 @@ A frozen body stays where it is and cannot be carried. Clicking another target s
 | `speed` | | `<world\|sky\|who> <times>` | See [speed](#speed). |
 | `sound` | | `<file> [place]` | Plays a sound once, as a Speaker would, with no Speaker: at the place, heard up to 512 units away, or everywhere. The file is one in `assets/sounds` (`hit.mp3`) or `assets/music` (`music/theme.ogg`); put it in quotes if its name has blanks. For a loop, or a sound to be stopped again, use a [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker). A `.fiopak` takes the sounds its commands name. |
 | `pause` | | `[on\|off]` | Opens or closes the pause menu, as **Esc** does. The world stands still behind it, so no timer or wire can close it again. |
+| `quitgame` | | none | Asks the player whether to quit the game, with the question the pause menu's Quit asks. Yes stops Play and leaves kiosk mode; it never closes Fio. After a No a map or a game cannot ask again for 10 seconds. |
 | `each` | | `<type or tag> <command>` | See [each](#each). |
 
 ### give and hurt
@@ -186,7 +189,9 @@ A frozen body stays where it is and cannot be carried. Clicking another target s
 
 A Monster takes items only with its inventory on, and fires `OnItemGiven`.
 
-`hurt` goes by the game's own rules: the player's armour takes its share and `god` still protects; a Monster fires `OnDamaged` and, at 0, `OnDeath`, and blames nobody; an explosive Prop catches fire or goes off. A negative amount heals.
+`hurt` goes by the game's own rules: the player's armour takes its share and `god` still protects; a Monster fires `OnDamaged` and, at 0, `OnDeath`, and blames nobody unless told whom; an explosive Prop catches fire or goes off. A negative amount heals.
+
+`by` says who did it, as if they had struck: the victim turns on them, `OnDeath` names them, and nobody else is blamed. `with` says how: `bullet`, `melee`, `projectile`, `explosion`, `impact`, `fall`, `crush`, `trigger`, `fluid` or `command`. So a wire or a game's own code can make a sword or a spell: `hurt Goblin 20 by !player with melee`.
 
 ```text
 Shop.OnGuiPress      → Cmd.RunCommand   (parameter: "give !player key Vault")

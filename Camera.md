@@ -15,6 +15,7 @@ A **LogicCamera** (`type: "logic_camera"`) takes the view away from the player f
 | `speed` | float | `200.0` | Travel speed along the path. |
 | `fov_override` | float | `0.0` | Field of view; `0` keeps the default. |
 | `look_ahead` | bool | `true` | Face the next node while travelling. |
+| `show_player` | bool | `true` | *New in 4.0.* The player's character is seen where the player stands. |
 | `lookat_return_time` | float (s) | `5.0` | Time to return after a `LookAt`. |
 
 ## Inputs and outputs
@@ -55,5 +56,6 @@ Play is seen through one of three cameras. Choose it in **View > Camera** or wit
 - The player and, *in 4.0*, the monsters are drawn from above, lying on the ground and turning the way they face.
 - *In 4.0* monsters are always the player's size from above, whatever their sprite size.
 - Shots go level, there is no gun or crosshair, and the item in hand is shown in the corner.
+- On a [Big World](https://github.com/ViciousSquid/Fio/wiki/BigWorld-Plugin) map the camera never floats higher than the activation radius, and what is live follows what the screen shows.
 
 The mode is kept in a [saved game](https://github.com/ViciousSquid/Fio/wiki/Save-Games). Code: `fio-rs/crates/fio-sim/src/play_camera.rs`.

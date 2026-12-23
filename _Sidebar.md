@@ -62,6 +62,7 @@
   - [Portal](https://github.com/ViciousSquid/Fio/wiki/Portal)
 - **Actors and items**
   - [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
+  - [Navigation](https://github.com/ViciousSquid/Fio/wiki/Navigation)
   - [PathNodes](https://github.com/ViciousSquid/Fio/wiki/PathNodes)
   - [Spawner](https://github.com/ViciousSquid/Fio/wiki/Spawner)
   - [Prop](https://github.com/ViciousSquid/Fio/wiki/Prop)
@@ -109,6 +110,7 @@
 <details><summary><b>Files and settings</b></summary>
 
 - [Map format (.json)](https://github.com/ViciousSquid/Fio/wiki/Map-format-(.json))
+- [Game Code](https://github.com/ViciousSquid/Fio/wiki/Game-Code)
 - [.fiopak archive](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive)
 - [settings.ini Reference](https://github.com/ViciousSquid/Fio/wiki/settings.ini-Reference)
 

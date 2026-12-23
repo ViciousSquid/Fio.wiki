@@ -5,15 +5,43 @@ Fio 4.0 is Fio rewritten in Rust. It opens and saves the same maps as 3.6 and pl
 
 ## NEW
 
+- **Navigation.** Monsters find their way round walls, through doors and portals, and up in lifts. Walk the map and Fio draws the mesh behind you. `N`, `[` and `]` show it in Play. [Navigation](https://github.com/ViciousSquid/Fio/wiki/Navigation)
+- **Game code.** A game can bring code of its own in its `.fiopak`. Fio runs it in a sandbox: it can't read your files, use the internet or run other programs. [Game Code](https://github.com/ViciousSquid/Fio/wiki/Game-Code)
+- **A GUI on the player's screen**, for a timer, a scoreboard, an inventory or a conversation. [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor#a-gui-on-the-players-screen)
+- **Bars** in the GUI Editor, for health or progress. [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor#bars)
+- **The death screen** can have your own words, or be turned off for one of your own. [Player Start](https://github.com/ViciousSquid/Fio/wiki/Player-Start#the-death-screen)
+- **Cutscenes show the player** when the camera looks at them. [Cutscenes](https://github.com/ViciousSquid/Fio/wiki/Cutscenes)
+- **Game keys.** Player Start can give its game keys of its own, with an output for each. [Player Start](https://github.com/ViciousSquid/Fio/wiki/Player-Start#game-keys)
+- **Who did it.** `OnDeath`, `OnDamaged` and `OnPlayerDeath` say who, as `{value}`. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
+- **Monsters stand on terrain**, and walk up and down it. [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain)
 - **Mirrors.** Any flat face with the `tools/mirror.jpg` texture reflects the world, and the player. [Mirrors](https://github.com/ViciousSquid/Fio/wiki/Mirrors)
 - **Fog.** A fog brush can be **Volumetric**: it drifts and lamps glow in it. **Opaque Distance** sets how far one sees into it. The standard look is plainer and quieter. [Fog](https://github.com/ViciousSquid/Fio/wiki/Fog)
 - **Texture Lock.** The padlock in the Asset Browser: off, textures stay where they are while a brush is moved or resized. [Surface Inspector and Texturing](https://github.com/ViciousSquid/Fio/wiki/Surface-Inspector-and-Texturing#texture-lock)
 - **Surface Inspector** has a button on the toolbar.
 - **The toolbar** is in coloured groups, with new buttons: **Rotate 90°**, **Drop to Floor**, **Merge**, **Snap to grid** and **Isolate**. Terrain and the level generator have a button each. [Getting started](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation)
+- **Your unsaved work is kept** before a game that brings code of its own is played.
+- **Links out of a project.** `assets`, `maps`, `cutscenes` or `navigation` may be a link to another folder or disk. Any other link that leads out of the project is not followed.
+- **LogicState holds 100 keys** by default (it was 25). Its Capacity can still be set from 1 to 4096.
+- **Monsters' AI tab.** What a monster hears, its team, patrol, supplies and inventory have a tab of their own in the Property Editor.
+- **A simpler Terrain Editor.** Four tabs (Shape, Look, Grass, Place) in place of seven, with sections that fold and only the settings that do something. [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain#editor-panel)
+- **Strata walls for Blocks terrain.** The rock layers at a terrain's edge now have a blocky version: whole blocks of sandstone, shale and chalk, with fossils and gold. Switch it on under *Look > Strata*; `Terrain_Test_medium` shows it. In both kinds the top layer is now the ground's own grass, sand or snow, fading into the rock below. [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain)
+- **Terrain on top of terrain.** Right-click a terrain in the Scene Hierarchy > **Add Terrain on Top** for a raised plateau with cliffs. `Terrain_Stacked_Test` shows one, with ramps and cut steps up to it. [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain#terrains-in-a-map)
+- **Vertex, Edge and Face tools work on terrain.** Select a terrain, press `3`, `4` or `5`, and drag a point, an edge or a square up or down. [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain#vertices-edges-and-faces)
+- **Export a heightmap** from the Terrain Editor: a 16-bit greyscale picture of the ground, black lowest and white highest. Loading one keeps all its shades. [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain#heightmap-overlay)
+- **The 1970s are one pack.** `assets/theme_1970s.fiopak` holds the 1970s maps with all their models, textures and sounds. Take the file away and they are gone; everything else works as before. [Packs](https://github.com/ViciousSquid/Fio/wiki/.fiopak-archive#theme-packs)
+- **Maps in packs.** A `.fiopak` in `assets/` can hold maps as well.
+- **Ogg sounds** with three to eight channels are mixed down to two. [Speaker](https://github.com/ViciousSquid/Fio/wiki/Speaker)
+- **Your own fonts** can be used in GUI screens, as in text decals. [GUI Editor](https://github.com/ViciousSquid/Fio/wiki/GUI-Editor)
+- **Strata walls are solid.** They stop the player, monsters, props and shots. You used to be lifted straight to the top.
+- **Terrain is see-through from below.** Its underside and the insides of its walls are not drawn.
+- **Panels on a second monitor.** Drag a panel by its title past the edge of the window and it gets a window of its own. [Getting started](https://github.com/ViciousSquid/Fio/wiki/Getting-started--&-Basic-Navigation)
+- **Snap to Grid.** The magnet, **Ctrl+G** and **Edit > Snap to Grid** move what is selected onto the grid.
+- **Settings.** **OK** puts every change in force at once. The Apply & Restart button is gone.
+- **The Curves panel** is a tab beside Properties, off the 2D views, with a **Pipe Bender** button. [Curves](https://github.com/ViciousSquid/Fio/wiki/Curves)
 - **Packages carry a whole world.** Exported `.fiopak` files now include GUI pictures, files named in connections, texture maps, worlds reached by a `map` command, and assets imported in an installed Fio; and they look right in a Fio that has other files of the same names.
 - **"Level" is now "world"** throughout the editor: Load World, Save World As, World generator, **WorldChanger** (was LevelChanger). Maps keep the old names inside (`levelchanger`, `ChangeLevel`), so old maps and Fio 3.6 are unaffected. `spawn levelchanger` still works.
 - **Fio opens with no map.** **Play** then asks which map to open.
-- **Fio opens in grey**, with only **Play** in colour. The colour fades in after five seconds, or as soon as you open a map or play.
+- **Fio opens in grey**, with only **Play** in colour. The colour fades in after three seconds, or as soon as you open a map or play.
 - **Right-click the toolbar** to choose which buttons it has, and where it is.
 - **The Plugins menu** is gone. Big World is switched on by its own entity, in the right-click menu of a 2D view, and Tidy by a map that uses it.
 - **A strip over the 3D view** has the buttons for the tool or object in hand: move, rotate, scale, vertex, edge, face, Room, Hollow, and the Clip tool's choices.
@@ -36,7 +64,7 @@ Fio 4.0 is Fio rewritten in Rust. It opens and saves the same maps as 3.6 and pl
 - **Human monsters** come in a hazmat suit, or a suit of any colour you pick, and each can wear a helmet, a hazmat hood or neither. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
 - **Monsters and pickups.** A monster can have limited ammo, collect health and ammo, and go looking for them when it runs low. All off by default. A pickup that respawns comes back where it was placed. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
 - **Monsters carry things.** An inventory, off by default: weapons they pick up and switch between, keys that open doors, and anything else you name, given, taken and asked for by I/O. [Monster](https://github.com/ViciousSquid/Fio/wiki/Monster)
-- **Your character** is one of them, chosen in Settings > Appearance, for each player. It replaces the glasses. [Settings Window](https://github.com/ViciousSquid/Fio/wiki/Settings-Window)
+- **Your character** is one of them, chosen in Settings > Appearance, for each player. It replaces the glasses. Marine wears no backpack as a player; as a monster he does. [Settings Window](https://github.com/ViciousSquid/Fio/wiki/Settings-Window)
 - **Loading:** the splash, and the panel shown while a map opens, say what is being loaded. A map's pictures and models are ready before it can be played. Turn that off in Settings > Editor > Cache to open very large maps at once.
 - **Hollow** is on a brush's right-click menu too.
 - **Tinted textures.** A brush's colour tints its textures. [Brushes](https://github.com/ViciousSquid/Fio/wiki/Basic-concept--Brushes)
@@ -45,6 +73,9 @@ Fio 4.0 is Fio rewritten in Rust. It opens and saves the same maps as 3.6 and pl
 - **Colours** are picked the same way everywhere: a wide button of the colour, which opens the picker.
 - **The console** shows each output's value, who set it off, and why an input did nothing. [Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console)
 - **macOS** has its menus along the top of the screen.
+- **The window** says which map is open, with a `*` when it has unsaved changes, and comes back at the size and place you left it. [Docking, layouts and menus](https://github.com/ViciousSquid/Fio/wiki/Docking-Layouts-and-Menus)
+- **Help > Keys** has a search box.
+- **Pin the console** and it stays under the game in Play, with Properties beside it, live. [Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console)
 - **Procedural sky:** its clouds drift in Play, and so do their shadows. [HD Sky and Daylight](https://github.com/ViciousSquid/Fio/wiki/HD-Sky-and-Daylight)
 
 ## CHANGED
@@ -1122,7 +1153,7 @@ Breaking changes and upgrade notes
 
 ### v1.3.1.0
 
-* **NEW:** [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicKeyValueStore) — persists up to 25 key/value pairs across map transitions
+* **NEW:** [LogicKeyValueStore](https://github.com/ViciousSquid/Fio/wiki/LogicState) (LogicState since 4.0) — persists up to 25 key/value pairs across map transitions
 
 **Optimizations:**
 * Vectorized brush frustum culling with NumPy (replaced per-brush Python loop)

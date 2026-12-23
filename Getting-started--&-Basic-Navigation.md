@@ -12,20 +12,20 @@ This page walks you through the editor window, the toolbar and the right-click m
 
 <img src="images/getting-started/editor-default.png" width="900" alt="The Fio editor with its default layout">
 
-*New in 4.0:* Fio opens with no map, and in grey, with only the green **Play** button in colour. The colour fades in after five seconds, or as soon as you open a map or play. While there is no map, **Play** asks you to choose one.
+*New in 4.0:* Fio opens with no map, and in grey, with only the green **Play** button in colour. The colour fades in after three seconds, or as soon as you open a map or play. While there is no map, **Play** asks you to choose one.
 
 | Area | What it is for |
 | --- | --- |
 | **Scene** (left) | Every brush and thing in the map, grouped and searchable ([Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy)). |
 | **3D View** | The world as it looks, and as it plays. |
-| **2D Views** | Top (XZ), Side (YZ) and Front (XY) plans, where most building happens. **Ctrl+Tab** cycles between them. |
+| **2D Views** | Top (XZ), Side (YZ) and Front (XY) plans, where most building happens. **Ctrl+Tab** cycles between them. The grid is drawn coarser as you zoom out, and what you draw still snaps to the step shown in the corner. |
 | **Asset Browser** | Textures, models, maps and audio ([Asset Browser](https://github.com/ViciousSquid/Fio/wiki/Asset-Browser)). |
 | **Properties / Debug Console** | The selected object's settings ([Property editor](https://github.com/ViciousSquid/Fio/wiki/Property-editor)), and the console ([Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console)). |
 | **Menu bar** | File, Edit, Select, View, Filter, Curve, Tools, Debug and Help.  |
 | **Toolbar** (right edge) | The editing tools — see below. |
 | **Bottom bar** | **Grid Size** (how far the 3D view's ground grid reaches, 512 to 16384) and **Cull Dist** (how far you can see, 500 to 20000). The renderer, Classic or Advanced, is chosen in **View > Renderer** (**F11** changes it), and how brushes are drawn (Wireframe, Solid Lit, Textured or Overlay) in **View > Display**. **View > Camera** is Play's [camera](https://github.com/ViciousSquid/Fio/wiki/Camera): First Person, Third Person or Overhead. The snap step is not on the bar: **[** and **]** change it. **Play** is on its right. Messages are in the [Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console). |
 
-Every panel can be resized, closed, or floated in its own window. A floating panel stays where you put it; hold **Shift** while dragging it to dock it again. **View > Reset Layout** puts everything back. See [Docking, Layouts and Menus](https://github.com/ViciousSquid/Fio/wiki/Docking-Layouts-and-Menus) for the menus and saved layouts.
+Every panel can be resized, closed, or floated in its own window. Drag a floating panel past the edge of Fio's window and it becomes a window of the desktop, which can go on a second monitor; Fio opens it there again next time. Drag it back over Fio to bring it in. A floating panel stays where you put it; hold **Shift** while dragging it to dock it again. **View > Reset Layout** puts everything back. See [Docking, Layouts and Menus](https://github.com/ViciousSquid/Fio/wiki/Docking-Layouts-and-Menus) for the menus and saved layouts.
 
 ### Moving around
 
@@ -35,7 +35,7 @@ Every panel can be resized, closed, or floated in its own window. A floating pan
 | **Move** | **W A S D** while holding the right mouse button; **Space** and **C** go up and down, **Shift** is faster | — |
 | **Zoom** | Mouse wheel (moves forwards and back) | Mouse wheel (zooms at the cursor) |
 | **Freelook** | **Z** toggles it on and off (Esc releases the mouse) | — |
-| **Switch view** | — | **Ctrl+Tab** cycles the Top, Side and Front tabs |
+| **Switch view** | — | **Ctrl+Tab** cycles the Top, Side and Front tabs (in the Hammer-inspired layout all three are on show) |
 
 ## The toolbar
 
@@ -60,7 +60,7 @@ The picture is of version 3.6. In 4.0 the buttons are in coloured groups with a 
 | Build | **World generator** (the die) | Opens the world generator ([Procedural world generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator)). |
 | Windows | **Surface Inspector** (T) | Opens and closes the Surface Inspector ([Surface Inspector and Texturing](https://github.com/ViciousSquid/Fio/wiki/Surface-Inspector-and-Texturing)). |
 | Windows | **Cutscenes** | Opens the cutscene wizard ([Cutscenes](https://github.com/ViciousSquid/Fio/wiki/Cutscenes)). |
-| View | **Snap to grid** | Turns snapping to the grid on and off. |
+| View | **Snap to grid** (the magnet) | With something selected, moves it onto the grid at the present grid step, as **Ctrl+G** does. With nothing selected, or all of it on the grid already, turns snapping on and off. |
 | View | **Toggle 3D grid** (G) | Shows or hides the 3D view's ground grid. **[** and **]** halve and double the grid step. |
 | View | **Visgroups & Cordon** | Shows and hides groups of objects, and limits the view to a box ([View Filters and VisGroups](https://github.com/ViciousSquid/Fio/wiki/View-Filters-and-VisGroups)). |
 | View | **Isolate** | Shows only what is selected. Press it again to bring everything back. The map itself is not changed. |
@@ -71,11 +71,12 @@ The picture is of version 3.6. In 4.0 the buttons are in coloured groups with a 
 
 | When | What it has |
 | --- | --- |
+| **A terrain is selected** | Vertex (3), edge (4) and face (5) editing. |
 | **A brush is selected** | **Move**, **Rotate** and **Scale**; vertex (3 or Shift+V), edge (4 or Shift+E) and face (5 or Shift+F) editing; **Room** and **Hollow**. |
 | **Something else is selected** | **Move**, **Rotate** and **Scale**. |
 | **The Clip tool is on** | Which side to keep (**This side**, **Other side** or **Both**), **Cut** and **Start again**. The side that stays is marked in the 2D view. |
 
-- **Vertex, edge and face editing:** drag a corner, an edge or a face of the selected brush. Ctrl-drag shears a face.
+- **Vertex, edge and face editing:** drag a corner, an edge or a face of the selected brush. Ctrl-drag shears a face. On a terrain they go up and down: [Terrain](https://github.com/ViciousSquid/Fio/wiki/Terrain#vertices-edges-and-faces).
 - **Room** asks for a wall thickness, hollows the brush into six walls, and hangs lights from the ceiling (one for every 1024 × 1024 units of floor).
 - **Hollow** makes a hollow shell of the thickness you choose, without lights.
 
@@ -148,7 +149,7 @@ From here, try texturing the walls from the [Asset Browser](https://github.com/V
 
 ## Shortcuts
 
-**Help > Keys...** lists every shortcut that works, and the keys you have bound with the console's `bind`.
+**Help > Keys...** lists every shortcut that works, and the keys you have bound with the console's `bind`. Type in its box to find one.
 
 ### Editing
 
@@ -157,10 +158,11 @@ From here, try texturing the walls from the [Asset Browser](https://github.com/V
 | Ctrl+Z / Ctrl+Y | Undo / redo (Ctrl+Shift+Z redoes too) |
 | Ctrl+C / Ctrl+V | Copy / paste the selection (pasted one grid step away) |
 | Shift+Space | Clone the selection |
+| Ctrl+G | Snap the selection to the grid (**Edit > Snap to Grid**): each brush or curve moves to the nearest grid line, and keeps its size. What is grouped moves together |
 | Del / Backspace | Delete the selection |
 | Esc | Back out of rotate mode, Face Mode or a drag |
 | H / Shift+H | Hide the selection / unhide everything |
-| Arrow keys (Shift: further) | Nudge the selection in the 2D view under the pointer |
+| Arrow keys (Shift: further) | Nudge the selection in the 2D view under the pointer, or else the one in front |
 | Shift+R | Rotate mode on / off |
 | Ctrl+T / Ctrl+I | Select touching / inside |
 | Ctrl+Shift+T / Ctrl+Shift+I | Select partial tall / complete tall |
@@ -174,7 +176,7 @@ From here, try texturing the walls from the [Asset Browser](https://github.com/V
 
 | Keys | Action |
 | --- | --- |
-| Ctrl+Tab | Cycle the 2D view between the Top, Side and Front tabs |
+| Ctrl+Tab | Cycle the 2D view between the Top, Side and Front tabs (Radiant-inspired layout) |
 | Z | Freelook in the 3D view (Esc releases the mouse) |
 | G, [ , ] | Show or hide the grid; halve / double its size |
 | P | Show or hide the Property editor |

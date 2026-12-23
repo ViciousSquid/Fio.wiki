@@ -22,8 +22,9 @@ The per-user folder is `~/Library/Application Support/Fio` on macOS, `%APPDATA%\
 - A value that cannot be read (`font_size = big`) counts as absent: the default is used.
 - 4.0 changes the one line a setting is on, or adds the line to its section; comments, order and keys it does not know stay as they are.
 - Every save writes a temporary file and swaps it in, so a failed write never leaves the file truncated.
+- *In 4.0* a damaged file, with no settings in it that can be read, is set aside as `settings.ini.corrupt` and the console says so. Fio starts with the defaults.
 
-Settings marked *restart* are read only at start-up; **Apply & Restart** in the Settings window saves and restarts Fio. Everything else takes effect when the Settings window is closed with **OK**, or at once when set from a menu, the bottom bar or the console.
+*In 4.0* nothing set in the Settings window needs a restart: it takes effect when the Settings window is closed with **OK**, or at once when set from a menu, the bottom bar or the console.
 
 In the tables, **Shipped** is the value in the repository's `settings.ini` (blank: the key is not in it), and **Default** is what Fio uses when the key is missing.
 
@@ -43,11 +44,11 @@ In the tables, **Shipped** is the value in the repository's `settings.ini` (blan
 | `show_fps` | bool | `True` | `False` | Settings > Display > **Show FPS Counter**; console `fps` | FPS counter in the 3D view |
 | `always_show_sysmon` | bool | `False` | `False` | Settings > Display > **Always Show System Monitor (F3)** | Opens the [System Monitor](https://github.com/ViciousSquid/Fio/wiki/System-Monitor-(SysMon)) expanded at start-up |
 | `always_show_io_debug` | bool | `True` | `False` | Settings > Display > **Always Show IO Debug Console** | Shows the Debug Console tab at start-up. *Not read in 4.0*: the console is always beside Properties |
-| `font_size` | int 8–24 | `11` | `11` | Settings > Display > **UI Font Size** | *Restart.* Editor font size in points |
-| `ui_scale` | `auto` or percent | | `auto` | Settings > Display > **UI Scale** | Size of everything in the editor. A percentage is clamped to 50–200. `auto` is 100%. *In 4.0* it needs no restart |
+| `font_size` | int 8–24 | `11` | `11` | Settings > Display > **UI Font Size** | Editor font size in points |
+| `ui_scale` | `auto` or percent | | `auto` | Settings > Display > **UI Scale** | Size of everything in the editor. A percentage is clamped to 50–200. `auto` is 100% |
 | `vsync` | bool | `True` | `True` | Settings > Advanced > **Enable V-Sync**; console `vsync` / `r_vsync` | Ties drawing to the display. The `vsync` command and the Settings box act at once |
 | `high_dpi_scaling` | bool | `True` | `True` | Settings > Display > **Enable High DPI Scaling** | High-DPI scaling (the editor follows the screen's scale). |
-| `macos_native_menu_bar` | bool | | `True` | By hand | macOS only: menus in the system menu bar at the top of the screen. `False` keeps a menu bar inside the window, as on Windows and Linux. *Not read in 4.0* |
+| `macos_native_menu_bar` | bool | | `True` | By hand | macOS only: menus in the system menu bar at the top of the screen. `False` keeps a menu bar inside the window, as on Windows and Linux. |
 | `big_toolbar_buttons` | bool | `False` | `False` | Settings > Display > **Large Toolbar Buttons** | Larger toolbar icons |
 | `toolbar_hidden` | text | (none) | | Right-click the toolbar | *New in 4.0.* The buttons taken off the toolbar, separated by commas: `select`, `brush`, `clone`, `rotate90`, `drop`, `merge`, `subtract`, `clip`, `curves`, `terrain`, `generator`, `surface`, `cutscenes`, `snap`, `grid3d`, `visgroups`, `isolate` |
 | `ToolbarZoom` | bool | `True` | `False` | Settings > Display > **Toolbar Zoom**; console `ToolbarZoom [on\|off]` | Toolbar icons swell under the cursor, like the macOS Dock. *Not read in 4.0*: there is no Toolbar Zoom |
@@ -69,6 +70,7 @@ In the tables, **Shipped** is the value in the repository's `settings.ini` (blan
 | `physics` | bool | `True` | — | Written with `physics_mode` | The older on/off switch, kept for older Fio builds. `False` means Off whatever `physics_mode` says; with no `physics_mode`, `True` means Soma. |
 | `gore` | int 0–3 | | `1` | Settings > Play Modes > **Gore** | Blood thrown when an actor is shot: 0 Off, 1 Normal, 2 Heavy, 3 Verhoeven ([Gore levels](https://github.com/ViciousSquid/Fio/wiki/Monster#gore)) |
 | `restore_world_on_stop` | bool | `True` | `True` | Settings > Play Modes > **Restore the world when leaving Play** | Stop puts every brush and entity back as it was when Play started. Off, what Play changed stays in the map. *New in 4.0:* on when the key is missing (3.6: off) |
+| `run_game_code` | bool | `True` | `True` | Settings > Play Modes > **Run games' own code** | A game's [own code](https://github.com/ViciousSquid/Fio/wiki/Game-Code) runs in Play, in its sandbox. *New in 4.0* |
 | `save_mode` | `full` / `delta` / `both` | `full` | `full` | Settings > Play Modes > **Default save mode** | How save and quicksave write a play session. See [Save Games](https://github.com/ViciousSquid/Fio/wiki/Save-Games) |
 | `simplified_collision` | bool | `True` | `True` | By hand | Newly placed models collide as their simplified mesh. See [Collision and Tool Textures](https://github.com/ViciousSquid/Fio/wiki/Collision-and-Tool-Textures) |
 
@@ -79,9 +81,9 @@ In the tables, **Shipped** is the value in the repository's `settings.ini` (blan
 | `middle_click_drag` | bool | `True` | value of `MiddleClickDrag`, else `True` | Settings > Mouse > **Middle Click to Drag in 2D Views** | Middle mouse button pans the 2D views. `MiddleClickDrag` (written `middleclickdrag` in the shipped file) is the older name, used only when `middle_click_drag` is missing |
 | `invert_mouse` | bool | `False` | `False` | Settings > Mouse > **Invert Mouse Look** | Moving the mouse forward looks down, in Play and in the editor's right-mouse look |
 | `p2_turn_sensitivity` | int, °/s | `30` | `10` | Settings > Split Screen > **Turn Sensitivity** (30–500) | How fast player 2 turns with the arrow keys or the right stick. *In 4.0* 30 and below, or no value, counts as 150 |
-| `save_layout` | key sequence | | `Ctrl+Shift+S` | By hand | Shortcut of **View > Save Layout**. *Not read in 4.0* |
-| `restore_layout` | key sequence | | `Ctrl+Shift+L` | By hand | Shortcut of **View > Restore Layout**. *Not read in 4.0* |
-| `reset_layout` | key sequence | | `Ctrl+Shift+R` | By hand | Shortcut of **View > Reset Layout**. *Not read in 4.0* |
+| `save_layout` | key sequence | | `Ctrl+Shift+S` | By hand | Shortcut of **View > Save Layout**. |
+| `restore_layout` | key sequence | | `Ctrl+Shift+L` | By hand | Shortcut of **View > Restore Layout**. |
+| `reset_layout` | key sequence | | `Ctrl+Shift+R` | By hand | Shortcut of **View > Reset Layout**. |
 
 ## [Shortcuts]
 
@@ -144,9 +146,9 @@ Kiosk mode is Play with the whole window to itself and the editor hidden (`F1` i
 
 | Key | Type | Shipped | Default | Set in | Meaning |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `character`, `p2_character` | name | | `<None>` | Settings > Appearance > **Character** | Who the first and the second player are: `<None>` (Default), `variant1` (Brute), `hazmat`. |
-| `helmet`, `p2_helmet` | name | | as he comes | Settings > Appearance > **Character** | `<None>`, `variant1` (the soldier's) or `variant2` (the hazmat hood). |
-| `suit_colour`, `p2_suit_colour` | `#rrggbb` | | green | Settings > Appearance > **Suit Colour** | The colour of the default character's suit. |
+| `character`, `p2_character` | name | | `hazmat`, `<None>` | Settings > Appearance > **Character** | Who the first and the second player are: `<None>` (Marine), `variant1` (Brute), `hazmat`. For the first player, `<None>` counts only with a `helmet` or `suit_colour` beside it, as the window writes them. |
+| `helmet`, `p2_helmet` | name | | as he comes | Settings > Appearance > **Character** | `<None>`, `variant1` (the soldier's) or `variant2` (the hazmat hood). Hazmat always wears his. |
+| `suit_colour`, `p2_suit_colour` | `#rrggbb` | | green | Settings > Appearance > **Suit Colour** | The colour of the Marine's suit. |
 | `pickup_style` | `flat` / `neon` | | `flat` | Settings > Appearance > **Pickup style** | Weapon pickups as round coins (`flat`, **Coins** in Settings and the default *in 4.0*) or square glowing tiles (`neon`) |
 | `pickup_rotates` | bool | | `True` | Settings > Appearance > **Rotates** | Weapon pickups spin during Play |
 
@@ -157,6 +159,7 @@ Kiosk mode is Play with the whole window to itself and the editor hidden (`F1` i
 | `property_editor_tooltips` | bool | `True` | `True` | Settings > Editor > Tooltips > **Property Editor** | Tooltips on the Property Editor. |
 | `toolbar_tooltips` | bool | `True` | `True` | Settings > Editor > Tooltips > **Toolbar** | Tooltips on the toolbar. |
 | `texture_lock` | bool | `True` | absent | Asset Browser > Textures > the padlock | On, textures go with their brush and stretch as it is resized; off, they stay where they are. |
+| `navigation_guide` | bool | `True` | absent | Navigation tab > Start here > **Don't show this again** | *New in 4.0.* **Start here** opens by itself with the Navigation tab. Off, the **?** button still opens it. |
 | `autosave_enabled` | bool | | `True` | Settings > Editor > **Enable Autosave** | Autosave the open map on a timer |
 | `autosave_interval` | int, minutes | | `10` | Settings > Editor > **Interval (min)** (5–60) | Autosave interval. The Settings window shows (and saves) one below 5 as 5 |
 | `cache_limit_mb` | int, MB | | `1024` | Settings > Editor > Cache > **Max size** | How large the disk caches may be. The least recently used files go first |
@@ -171,6 +174,11 @@ Written when the layout is saved (**View > Save Layout**, or closing Fio). See [
 | :--- | :--- | :--- | :--- |
 | `docks` | | — | *New in 4.0.* Where each panel is, whether it shows, and the sizes between them |
 | `toolbar` | | right | *New in 4.0.* Where the toolbar is: right, top, bottom, or floating at a place |
+| `window` | | maximised | *New in 4.0.* The window's width, height, left and top in pixels, then `max` (maximised) or `own` |
+| `console_pinned` | | `False` | *New in 4.0.* The console stays in view in Play ([Debug console](https://github.com/ViciousSquid/Fio/wiki/Debug-console)) |
+| `panel_windows`, `panel_windows_hammer` | | | *New in 4.0.* The panels in windows of their own, and where: `name,width,height,x,y;...` |
+| `console_height` | | `0.3` | *New in 4.0.* Its share of the height there, `0.1` to `0.9` |
+| `navigation`, `navigation_hammer` | | expanded | *New in 4.0.* The Navigation tab's size in the Radiant and the Hammer layout: `expanded` or `shrunk`, then the three sizes dragged to (`-` where none was) |
 | `scene_hierarchy_collapsed` | `False` | `False` | Whether the [Scene Hierarchy](https://github.com/ViciousSquid/Fio/wiki/Scene-Hierarchy) dock is collapsed |
 | `scene_hierarchy_width` | `150` | `200` | Its width in pixels |
 

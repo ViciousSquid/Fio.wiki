@@ -401,6 +401,7 @@ Written from `EditorState._logic_graph_positions`, which the graph window update
 | `csg_subtractions` (list of lists) | When terrain cuts exist |
 | `paint_file` | `true` on `terrain_data` when the map has a paint file holding terrain paint |
 | `heightmap_blob` (base64 of a NumPy `.npy` array), `heightmap_strength`, `heightmap_blend` | When a heightmap is loaded |
+| `stacked` (`true`) | When the terrain lies on top of others (*new in 4.0*; 3.6 ignores it) |
 
 The paint (`texture_paint`, `texture_paint_resolution`, `paint_stamps`, `texture_paint_base`) is not written to the map: it goes to `<map name>.paint` beside it (format `terrain_paint`), the other terrains' paint keyed by terrain id. A map saved before paint moved out still carries those keys and they are read.
 
@@ -480,3 +481,28 @@ This document passes `validate_level` and loads; every omitted field takes the d
 ## Generating maps from code
 
 Any tool may write this format directly. The repository's own writers are `editor/procedural_generator.py: create_map_data` (see [Procedural level generator](https://github.com/ViciousSquid/Fio/wiki/Procedural-level-generator)), `plugins/bigworld/tools/generate_world.py` and `plugins/tidy/tools/make_example_map.py`. The shipped maps in `maps/` are real examples of every section; `maps/README.md` lists what each demonstrates.
+
+## What a file may be
+
+*New in 4.0.* A map or a package can come from anyone, so Fio refuses files no real game needs. The console says what was refused and why.
+
+| File | Limit |
+|---|---|
+| Maps, saves and any other `.json` | 200 lists and objects inside one another; 384 MB of memory once read (the largest shipped map takes 56) |
+| Pictures | 16384 x 8192 pixels in all, whichever way round |
+| GIFs | A very long one stops early |
+| Sounds | 60 minutes; 768,000 samples a second |
+| Models | 10,000 materials; in a glTF, 65,536 primitives and 256 MB of buffers |
+| Navigation | 50,000 nodes, 100,000 links, 1,000 links on movers and 1,000 stops on a path; a body no wider or taller than 2,048 units |
+| Doors and movers | They stop at the edge of the world, 10,000,000 units out |
+
+Nothing can be put further out than 10,000,000 units. The console refuses such a place, and a player who gets there is put back where they last were.
+
+What one world holds together has a limit too:
+
+| Together | Limit | Past it |
+|---|---|---|
+| Sounds, decoded | 1.5 GB | Left out |
+| Textures | 4 GB | Shown at 256 pixels at most |
+| Material maps | 4 GB | Drawn flat |
+| Pictures on screens, cutscenes, decals and fires | 2 GB | Left out |
